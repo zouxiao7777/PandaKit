@@ -1,0 +1,39 @@
+Components/BambuObjectColorMatch/Sources/ColorEditorWindow.swift
+  s_7c75be6f3b0967::t_b63705ce402675 117,314,398,416,425-444,474
+Components/BambuObjectColorMatch/Sources/StudioContext.swift
+  s_7c75be6f3b0967::t_f355069fcc6d73 147-148,152-155
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_c3508c22dc9e02 8,142,871,1096,1201-1203
+Info.plist
+  s_7c75be6f3b0967::t_32b87b661ec011 8-9,12
+README.en.md
+  s_7c75be6f3b0967::t_fbe9218aafcc2b 56
+README.md
+  s_7c75be6f3b0967::t_5318f73ca76cd0 56
+Sources/CanvasSelection.swift
+  s_7c75be6f3b0967::t_3ccbc85b3124dd 58
+Sources/FloatingTools.swift
+  s_7c75be6f3b0967::t_a18c197097ef17 9-14,17,23
+Sources/main.swift
+  s_7c75be6f3b0967::t_2f9d674706d0ba 52
+Tests/StudioSelectionTests.swift
+  s_7c75be6f3b0967::t_3e466718e0ed71 1-24
+Tests/test.sh
+  s_7c75be6f3b0967::t_2117a3c9b1116b 12-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2611301834.38",
+  "base_commit_sha": "31d0e4d47765f8cf1b698cd2974f54b7b8073580",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
