@@ -1,0 +1,43 @@
+.gitignore
+  s_7c75be6f3b0967::t_e14dfe4c6d8bfa 1-8
+Components/BambuObjectColorMatch/Sources/ColorEditorWindow.swift
+  s_7c75be6f3b0967::t_2fbc814ce0703c 1-474
+Components/BambuObjectColorMatch/Tests/test_simplify.py
+  s_7c75be6f3b0967::t_f247e2531d07cc 1-71
+Components/BambuPlatePreview/Sources/Input.swift
+  s_7c75be6f3b0967::t_a960716fb6b5bf 1-101
+Components/BambuPlatePreview/Sources/PrintCheckWindow.swift
+  s_7c75be6f3b0967::t_924efbdac961b8 1-342
+README.en.md
+  s_7c75be6f3b0967::t_82d19e5655fd76 1-91
+README.md
+  s_7c75be6f3b0967::t_4a56c8a3884ef6 1-91
+Scripts/package.sh
+  s_7c75be6f3b0967::t_99e5780da1b134 1-37
+Sources/SingleInstance.swift
+  s_7c75be6f3b0967::t_a358d01f4d9b44 1-90
+Sources/main.swift
+  s_7c75be6f3b0967::t_5b983e95bbe64f 1-403
+Tests/PrintCardTests.swift
+  s_7c75be6f3b0967::t_dbfe7903d563e2 1-11
+Tests/SingleInstanceTests.swift
+  s_7c75be6f3b0967::t_c94b5a52864e76 1-30
+Tests/test.sh
+  s_7c75be6f3b0967::t_3c302c35296217 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2611301834.38",
+  "base_commit_sha": "6e59e29e6a5fd3903189c293f79c0f6099937de9",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
