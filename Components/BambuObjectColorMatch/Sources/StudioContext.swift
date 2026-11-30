@@ -142,13 +142,17 @@ struct EditTarget: Codable {
   let pid: pid_t
   let projectIdentity: String?
   let names: Set<String>
-  var needsScreenPermission: Bool? = nil
-
   var selectedRows: [Set<String>]? = nil
+
+  var hasReportedSelection: Bool { !names.isEmpty || !(selectedRows ?? []).isEmpty }
 
   // Each selected Studio row must resolve to exactly one catalog object.
   // OCR alternatives from a single canvas caption are treated as one row.
   func matchedIDs(in catalog: [[String: Any]]) -> [String] {
+    if !hasReportedSelection {
+      guard catalog.count == 1, let id = catalog.first?["id"] as? String else { return [] }
+      return [id]
+    }
     let reported = selectedRows ?? []
     let rows = reported.isEmpty ? [names] : reported
     var ids = Set<String>()

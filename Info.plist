@@ -5,11 +5,11 @@
 <key>CFBundleName</key><string>PandaKit</string>
 <key>CFBundleIdentifier</key><string>local.pandakit.launcher</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>41</string>
-<key>CFBundleShortVersionString</key><string>0.8.31</string>
+<key>CFBundleVersion</key><string>42</string>
+<key>CFBundleShortVersionString</key><string>0.8.32</string>
 <key>CFBundleIconFile</key><string>PandaKit.icns</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
-<key>NSScreenCaptureUsageDescription</key><string>PandaKit 读取 Bambu Studio 发送打印任务窗口的耗材卡，用于核对本次槽位和颜色。</string>
+<key>NSScreenCaptureUsageDescription</key><string>PandaKit 读取当前 Bambu Studio 窗口中的对象名称或打印任务耗材卡，用于对象配色和打印配色核对。</string>
 <key>NSAppleEventsUsageDescription</key><string>PandaKit 将已配色模型添加到所选 Bambu Studio 工程。</string>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>3MF Project</string><key>CFBundleTypeRole</key><string>Editor</string>

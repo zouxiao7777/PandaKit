@@ -55,8 +55,7 @@ enum CanvasSelection {
     }
 
     static func read(pid: pid_t, windowID: CGWindowID) async -> Set<String> {
-        // Only a deliberate Recolor action reaches this permission request.
-        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else { return [] }
+        // ScreenCaptureKit enforces access for the running app when listing windows.
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
             guard let window = content.windows.first(where: {

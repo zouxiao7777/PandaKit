@@ -5,8 +5,7 @@ const copy = {
   ...mixCopy,
   objectTitle: ['对象配色', 'Object Color Match'], projectObject: ['工程对象', 'Project object'],
   openProject: ['打开工程…', 'Open project…'], projectPalette: ['使用此工程的耗材', 'Use this project’s filaments'],
-  chooseObject: ['请选择工程对象', 'Choose a project object'],
-  missingSelection: ['请选择要配色的对象。允许屏幕录制后可读取 Studio 画布上的选区。','Choose an object. Screen Recording access lets PandaKit read the Studio canvas selection.'],
+  chooseObject: ['请点「选择工程对象…」，勾选要配色的对象。', 'Use Choose project objects to select the objects to recolor.'],
   sharedInstances: ['个实例共用配色', 'instances share this paint'],
   applyObject: ['保存回工程', 'Save to project'], saveCopy: ['另存工程副本…', 'Save project copy…'],
   savedObject: ['已保存。请在 Studio 重新打开工程以载入配色。','Saved. Reopen the project in Studio to load the colors.'],
@@ -140,7 +139,7 @@ const copy = {
   regroupHint: ['重新分组会重新计算耗材建议。', 'Regrouping recalculates suggested assignments.'],
 }
 const objectEntry = new URLSearchParams(location.search).get('entry') === 'object'
-let projectFile = '', projectObjects = [], currentObjects = [], needsScreenPermission = false
+let projectFile = '', projectObjects = [], currentObjects = []
 let en = false,
   modelID = '',
   groupID = '',
@@ -869,7 +868,7 @@ function state() {
   const object = projectObjects.find(o => currentObjects.length === 1 && o.id === currentObjects[0])
   if (objectEntry && object?.instances > 1) $('projectName').textContent += '　｜　' + object.instances + ' ' + t('sharedInstances')
   $('empty').textContent = phase ? t(phase) : info ? '' : t(objectEntry
-    ? projectObjects.length ? needsScreenPermission ? 'missingSelection' : 'chooseObject' : 'objectEmpty'
+    ? projectObjects.length ? 'chooseObject' : 'objectEmpty'
     : 'empty')
   $('objectPicker').hidden = !objectEntry || !projectObjects.length
   $('objectList').disabled = exporting || editingSelection
@@ -1094,6 +1093,7 @@ document.addEventListener('keydown', e => {
 function chooseObjects(items, initial, title, allowEmpty, apply) {
   const dialog = $('chooseObjectsDialog'), list = $('chooseObjectsList')
   $('chooseObjectsTitle').textContent = t(title)
+  if (title === 'chooseProjectObjects') native('choosingProjectObjects')
   const selected = new Set(initial)
   const names = new Map()
   for (const item of items) names.set(item.name,(names.get(item.name) || 0)+1)
@@ -1195,10 +1195,12 @@ async function receive(m) {
       return receive({type:'reading'})
     case 'objects':
       projectObjects = m.objects
-      needsScreenPermission = !!m.needsScreenPermission
       phase = ''
       objectMenu()
       break
+    case 'chooseProjectObjects':
+      if (!$('chooseObjectsDialog').open && projectObjects.length) $('objectList').click()
+      return
     case 'selection':
       currentObjects = m.ids || (m.id ? [m.id] : [])
       objectMenu()

@@ -114,6 +114,7 @@ enum Entry {
 }
 
 final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegate {
+  private var canvasLookup: Task<Void, Never>?
   private var keyMonitor: Any?
   var languageChanged: (() -> Void)?
   var root = files.temporaryDirectory.appendingPathComponent(
@@ -310,6 +311,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     shutdown()
   }
   func shutdown() {
+    canvasLookup?.cancel()
     if let keyMonitor { NSEvent.removeMonitor(keyMonitor); self.keyMonitor = nil }
     web?.configuration.userContentController.removeScriptMessageHandler(forName: "host")
     ticket = UUID()
@@ -393,6 +395,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     load(src, target: target)
   }
   func load(_ u: URL, target: EditTarget? = nil) {
+    canvasLookup?.cancel()
     let key = UUID()
     ticket = key
     colors = ColorWorkspace(self)
@@ -410,20 +413,33 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
         DispatchQueue.main.async {
           guard self.ticket == key else { return }
           self.objects = catalog["objects"] as? [[String: Any]] ?? []
-          var response: [String: Any] = ["objects": self.objects.map { obj in
-            obj.filter { ["id", "name", "instances"].contains($0.key) }
-          }]
-          response["needsScreenPermission"] = target?.needsScreenPermission == true
-          self.send("objects", response)
-          let ids = target?.matchedIDs(in: self.objects)
-            ?? (self.objects.count == 1 ? self.objects.compactMap { $0["id"] as? String } : [])
-          if !ids.isEmpty { self.selectObjects(ids) }
+          self.resolveObjects(target: target, key: key)
         }
       } catch {
         DispatchQueue.main.async {
           if self.ticket == key { self.send("error", ["channel": "model", "message": error.localizedDescription]) }
         }
       }
+    }
+  }
+  private func resolveObjects(target: EditTarget?, key: UUID) {
+    send("objects", ["objects": objects.map { $0.filter { ["id", "name", "instances"].contains($0.key) } }])
+    guard !objects.isEmpty else { return }
+
+    let ids = target?.matchedIDs(in: objects)
+      ?? (objects.count == 1 ? objects.compactMap { $0["id"] as? String } : [])
+    if !ids.isEmpty { selectObjects(ids); return }
+    guard let target, !target.hasReportedSelection, let studioWindow = StudioWindow.visible(for: target.pid) else {
+      send("chooseProjectObjects")
+      return
+    }
+
+    canvasLookup = Task { @MainActor in
+      let names = await CanvasSelection.read(pid: target.pid, windowID: studioWindow.id)
+      guard !Task.isCancelled, self.ticket == key else { return }
+      let ids = EditTarget(pid: target.pid, projectIdentity: target.projectIdentity, names: names)
+        .matchedIDs(in: self.objects)
+      if ids.isEmpty { self.send("chooseProjectObjects") } else { self.selectObjects(ids) }
     }
   }
   func selectObjects(_ ids: [String], saved: URL? = nil) {
@@ -455,6 +471,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
       if importing, let u = colors.result { route(.project(u)) }
     case "open": route(.projectPanel)
     case "current": route(.edit(nil))
+    case "choosingProjectObjects": canvasLookup?.cancel()
     case "select":
       let ids = msg["ids"] as? [String] ?? (msg["id"] as? String).map { [$0] } ?? []
       if !ids.isEmpty, canLeave() {

@@ -53,7 +53,7 @@ The editor starts with single-filament matches. Enable mixing to compare blends 
 
 ### Edit an existing object and return to Studio
 
-Save an editable project in Studio, select one or more objects and invoke **Recolor Selected Object**. PandaKit reads selected rows from Studio’s object tree and can use the canvas selection when permission is available. An object list is available if names are ambiguous or the selection cannot be read. Existing objects enter at filament matching and can return to simplification. Add a newly imported model to the chosen project, save an edited project as a copy, or write back to the original with a backup. Reopen the updated project in Studio and slice again.
+Save an editable project in Studio, select one or more objects and invoke **Recolor Selected Object**. When Studio reports no selection and the project contains a single editable object, PandaKit loads it directly. In projects with multiple objects, PandaKit matches selected rows in Studio’s object tree and can read the canvas selection from the same Studio window through macOS. If the selection is unavailable or the names are ambiguous, the project object list opens for manual selection. The list works without Screen Recording access. Existing objects enter at filament matching and can return to simplification. Add a newly imported model to the chosen project, save an edited project as a copy, or write back to the original with a backup. Reopen the updated project in Studio and slice again.
 
 ## Utilities
 

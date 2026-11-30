@@ -6,17 +6,21 @@ struct StudioWindow: Equatable {
     let bounds: CGRect
 
     static func front() -> StudioWindow? {
-        guard let app = NSWorkspace.shared.frontmostApplication, isStudio(app),
-              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+        guard let app = NSWorkspace.shared.frontmostApplication, isStudio(app) else { return nil }
+        return visible(for: app.processIdentifier)
+    }
+
+    static func visible(for pid: pid_t) -> StudioWindow? {
+        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]],
               let win = windows.first(where: {
-                  $0[kCGWindowOwnerPID as String] as? Int32 == app.processIdentifier &&
+                  $0[kCGWindowOwnerPID as String] as? Int32 == pid &&
                       $0[kCGWindowLayer as String] as? Int == 0
               }), let id = win[kCGWindowNumber as String] as? CGWindowID,
               let dict = win[kCGWindowBounds as String] as? NSDictionary,
               let bounds = CGRect(dictionaryRepresentation: dict),
               bounds.width >= 640, bounds.height >= 420 else { return nil }
-        return StudioWindow(pid: app.processIdentifier, id: id, bounds: bounds)
+        return StudioWindow(pid: pid, id: id, bounds: bounds)
     }
 }
 

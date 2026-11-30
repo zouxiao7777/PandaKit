@@ -48,9 +48,8 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private var status: NSStatusItem!
     private var lastStudio: pid_t?
     private var floatingEnabled: Bool { UserDefaults.standard.object(forKey: "floatingTools") as? Bool ?? true }
-    private var toolbarRequest = UUID()
     private lazy var floating = FloatingTools { [unowned self] tool, window in
-        self.openFromToolbar(tool, window: window)
+        self.open(tool, studio: window.pid, object: nil)
     }
     private var english: Bool {
         let language = UserDefaults.standard.string(forKey: "menuLanguage")
@@ -252,25 +251,6 @@ final class Launcher: NSObject, NSApplicationDelegate {
     @objc private func switchLanguage() {
         UserDefaults.standard.set(english ? "zh" : "en", forKey: "menuLanguage")
         refreshLanguage()
-    }
-
-    private func openFromToolbar(_ tool: Tool, window: StudioWindow) {
-        let request = UUID()
-        toolbarRequest = request
-        guard tool == .edit else { open(tool, studio: window.pid, object: nil); return }
-        let projects = StudioProject.running(lastActive: window.pid, all: true).filter { $0.pid == window.pid }
-        let identity = projects.count == 1 ? projects[0].identity : nil
-        Task { @MainActor in
-            let rows = selectedObjectRows(window.pid)
-            var names = Set(rows.flatMap { $0 })
-            if rows.isEmpty {
-                names = await CanvasSelection.read(pid: window.pid, windowID: window.id)
-            }
-            guard request == self.toolbarRequest else { return }
-            let target = EditTarget(pid: window.pid, projectIdentity: identity, names: names,
-                                    needsScreenPermission: names.isEmpty && !CGPreflightScreenCaptureAccess(), selectedRows: rows)
-            self.open(tool, studio: window.pid, object: nil, target: target)
-        }
     }
 
     @objc private func choose(_ sender: NSMenuItem) {
