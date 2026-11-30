@@ -1,0 +1,8 @@
+/build/
+/dist/
+/项目档案/
+/result.json
+.DS_Store
+__pycache__/
+*.pyc
+*.app/

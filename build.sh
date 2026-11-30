@@ -1,0 +1,45 @@
+#!/bin/bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd)
+components="$root/Components"
+dest="${1:-$root/build/PandaKit.app}"
+mkdir -p "$(dirname "$dest")"
+parent=$(cd "$(dirname "$dest")" && pwd)
+dest="$parent/$(basename "$dest")"
+[[ "$dest" == *.app && ! -e "$dest" ]] || { echo "Choose a new .app destination." >&2; exit 1; }
+stage=$(mktemp -d "$parent/.pandakit-build.XXXXXX")
+trap 'rm -rf "$stage"' EXIT
+app="$stage/PandaKit.app"
+content="$app/Contents"
+mkdir -p "$content"/{MacOS,Resources}
+for unit in AutosaveCore Localization; do
+    xcrun clang -arch arm64 -mmacosx-version-min=14.0 -fobjc-arc -c "$components/AutoSave/$unit.m" -o "$stage/$unit.o"
+done
+cp "$components/AutoSave/LICENSE" "$content/Resources/AutoSave-LICENSE.txt"
+xcrun swiftc -O -target arm64-apple-macos14.0 -import-objc-header "$components/AutoSave/AutosaveCore.h" "$root"/Sources/*.swift "$components/BambuPlatePreview"/Sources/*.swift "$components/BambuObjectColorMatch"/Sources/*.swift "$stage/AutosaveCore.o" "$stage/Localization.o" -o "$content/MacOS/PandaKit"
+cp "$root/Info.plist" "$content/"
+iconset="$stage/PandaKit.iconset"
+mkdir "$iconset"
+artwork="$root/Assets/PandaKit.png"
+app_icon="$stage/PandaKit-full-bleed.png"
+xcrun swift "$root/Scripts/render-app-icon.swift" "$artwork" "$app_icon"
+for size in 16 32 128 256 512; do
+    for scale in 1 2; do
+        pixels=$((size * scale))
+        suffix=""
+        if [[ "$scale" == 2 ]]; then suffix="@2x"; fi
+        sips -z "$pixels" "$pixels" "$app_icon" --out "$iconset/icon_${size}x${size}${suffix}.png" >/dev/null
+    done
+done
+iconutil -c icns "$iconset" -o "$content/Resources/PandaKit.icns"
+sips -z 64 64 "$artwork" --out "$content/Resources/PandaKitMark.png" >/dev/null
+cp "$components/BambuPlatePreview/LICENSE" "$content/Resources/PrintColorCheck-LICENSE.txt"
+cp "$root/LICENSE" "$content/Resources/LICENSE.txt"
+"$components/BambuObjectColorMatch/build.sh" "$content"
+"$components/BambuPlatePreview/build.sh" "$content"
+sips -z 256 256 "$artwork" --out "$content/Resources/PrintCheck/AboutIcon.png" >/dev/null
+for worker in color-mixer regions device-reader; do codesign --force --sign - "$content/Resources/Engine/$worker"; done
+codesign --force --sign - "$content/MacOS/plate-paths"
+codesign --force --sign - "$app"
+codesign --verify --deep --strict "$app"
+mv "$app" "$dest"

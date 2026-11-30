@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+input=$1
+dest=$2
+mkdir -p "$dest/Contents/MacOS" "$dest/Contents/Resources"
+cp "$input/Contents/Resources/PandaKit.icns" "$dest/Contents/Resources/"
+python3 - "$input/Contents/Info.plist" "$dest/Contents/Info.plist" <<'PY'
+import plistlib, sys
+from pathlib import Path
+info = plistlib.loads(Path(sys.argv[1]).read_bytes())
+for field in ("LSUIElement", "CFBundleURLTypes", "NSServices", "CFBundleDocumentTypes", "NSScreenCaptureUsageDescription", "NSAppleEventsUsageDescription"):
+    info.pop(field, None)
+info.update(CFBundleName="PandaKit Installer", CFBundleExecutable="PandaKitInstaller", CFBundleIdentifier="local.pandakit.installer")
+Path(sys.argv[2]).write_bytes(plistlib.dumps(info))
+PY
+ditto -c -k --norsrc --noextattr --keepParent "$input" "$dest/Contents/Resources/PandaKit.zip"
+xcrun swiftc -O -target arm64-apple-macos14.0 "$root"/Installer/*.swift "$root/Sources/PandaKitWindow.swift" -o "$dest/Contents/MacOS/PandaKitInstaller"
+codesign --force --sign - "$dest"
+codesign --verify --deep --strict "$dest"

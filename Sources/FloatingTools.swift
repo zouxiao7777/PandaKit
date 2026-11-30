@@ -1,0 +1,257 @@
+import AppKit
+
+struct StudioWindow: Equatable {
+    let pid: pid_t
+    let id: CGWindowID
+    let bounds: CGRect
+
+    static func front() -> StudioWindow? {
+        guard let app = NSWorkspace.shared.frontmostApplication, isStudio(app),
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]],
+              let win = windows.first(where: {
+                  $0[kCGWindowOwnerPID as String] as? Int32 == app.processIdentifier &&
+                      $0[kCGWindowLayer as String] as? Int == 0
+              }), let id = win[kCGWindowNumber as String] as? CGWindowID,
+              let dict = win[kCGWindowBounds as String] as? NSDictionary,
+              let bounds = CGRect(dictionaryRepresentation: dict),
+              bounds.width >= 640, bounds.height >= 420 else { return nil }
+        return StudioWindow(pid: app.processIdentifier, id: id, bounds: bounds)
+    }
+}
+
+private final class ToolPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+}
+
+private final class ToolbarGrip: NSButton {
+    var move: ((NSPoint) -> Void)?
+    var didMove: (() -> Void)?
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let panel = window else { return }
+        let start = NSEvent.mouseLocation
+        let origin = panel.frame.origin
+        var dragged = false
+        while let next = panel.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
+            let cursor = NSEvent.mouseLocation
+            let dx = cursor.x - start.x, dy = cursor.y - start.y
+            if !dragged && hypot(dx, dy) > 4 { dragged = true }
+            if dragged { move?(NSPoint(x: origin.x + dx, y: origin.y + dy)) }
+            if next.type == .leftMouseUp {
+                if dragged { didMove?() } else { performClick(nil) }
+                break
+            }
+        }
+    }
+
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+}
+
+private final class ToolButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self { removeTrackingArea(area) }
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) {
+        layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.09).cgColor
+    }
+    override func mouseExited(with event: NSEvent) { layer?.backgroundColor = nil }
+}
+
+final class FloatingTools: NSObject {
+    private let panel = ToolPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                                  backing: .buffered, defer: false)
+    private let background = NSVisualEffectView()
+    private let grip = ToolbarGrip()
+    private let fold = ToolButton()
+    private let separator = NSBox()
+    private let groupSeparator = NSBox()
+    private var tools = [ToolButton]()
+    private var timer: Timer?
+    private var shown: StudioWindow?
+    private var english = false
+    private var collapsed = UserDefaults.standard.bool(forKey: "toolbarCollapsed")
+    // Fractions of the host window, measured from its top left.
+    private var anchor: NSPoint? {
+        didSet {
+            if let anchor { UserDefaults.standard.set([anchor.x, anchor.y], forKey: "toolbarAnchor") }
+        }
+    }
+    private let run: (Tool, StudioWindow) -> Void
+
+    init(run: @escaping (Tool, StudioWindow) -> Void) {
+        self.run = run
+        if let saved = UserDefaults.standard.array(forKey: "toolbarAnchor") as? [Double],
+           saved.count == 2, saved.allSatisfy({ (0...1).contains($0) }) {
+            anchor = NSPoint(x: saved[0], y: saved[1])
+        }
+        super.init()
+        panel.title = "PandaKit"
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        background.material = .popover
+        background.state = .active
+        background.wantsLayer = true
+        background.layer?.cornerRadius = 9
+        background.layer?.masksToBounds = true
+        panel.contentView = background
+        grip.title = "PandaKit"
+        grip.image = pandaKitMark(side: 19)
+        grip.imagePosition = .imageOnly
+        grip.isBordered = false
+        grip.target = self
+        grip.action = #selector(toggle)
+        grip.move = { [weak self] point in self?.move(to: point) }
+        grip.didMove = { [weak self] in self?.rememberPosition() }
+        background.addSubview(grip)
+        separator.boxType = .separator
+        background.addSubview(separator)
+        groupSeparator.boxType = .separator
+        background.addSubview(groupSeparator)
+        for tool in Tool.Group.allCases.flatMap(\.tools) {
+            let button = ToolButton()
+            button.identifier = NSUserInterfaceItemIdentifier(tool.rawValue)
+            button.image = icon(tool.symbol, size: 14)
+            button.imagePosition = .imageLeading
+            button.font = .systemFont(ofSize: 11, weight: .medium)
+            button.isBordered = false
+            button.wantsLayer = true
+            button.layer?.cornerRadius = 5
+            button.target = self
+            button.action = #selector(choose(_:))
+            tools.append(button)
+            background.addSubview(button)
+        }
+        fold.isBordered = false
+        fold.imagePosition = .imageOnly
+        fold.wantsLayer = true
+        fold.layer?.cornerRadius = 6
+        fold.target = self
+        fold.action = #selector(toggle)
+        background.addSubview(fold)
+    }
+
+    private func icon(_ name: String, size: CGFloat) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: size, weight: .medium))
+    }
+
+    func update(enabled: Bool, english: Bool) {
+        self.english = english
+        let labels = english ? ["AutoSave", "Print Check", "Import", "Recolor"]
+                             : ["自动保存", "打印核对", "导入配色", "对象配色"]
+        for (index, tool) in Tool.allCases.enumerated() {
+            tools[index].title = labels[index]
+            tools[index].toolTip = tool.title(english: english)
+            tools[index].setAccessibilityLabel(tool.title(english: english))
+        }
+        grip.toolTip = english ? "Drag to move. Click to collapse or expand." : "拖动可移动工具条，点击可收起或展开"
+        grip.setAccessibilityLabel(english ? "PandaKit toolbar handle" : "PandaKit 工具条把手")
+        timer?.invalidate()
+        timer = nil
+        if enabled {
+            layout()
+            sync(force: true)
+            let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] _ in self?.sync() }
+            timer.tolerance = 0.08
+            RunLoop.main.add(timer, forMode: .common)
+            self.timer = timer
+        } else {
+            shown = nil
+            panel.orderOut(nil)
+        }
+    }
+
+    private var size: NSSize {
+        let widths = tools.reduce(CGFloat.zero) { $0 + ceil($1.fittingSize.width) + 8 }
+        return NSSize(width: collapsed ? 50 : 68 + widths, height: 34)
+    }
+
+    private func layout() {
+        grip.frame = NSRect(x: 3, y: 3, width: 25, height: 28)
+        var x: CGFloat = 36
+        groupSeparator.isHidden = collapsed
+        for button in tools {
+            if button.identifier?.rawValue == Tool.importModel.rawValue {
+                groupSeparator.frame = NSRect(x: x + 3, y: 9, width: 1, height: 16)
+                x += 8
+            }
+            button.isHidden = collapsed
+            button.layer?.backgroundColor = nil
+            let width = ceil(button.fittingSize.width) + 8
+            button.frame = NSRect(x: x, y: 3, width: width, height: 28)
+            x += width
+        }
+        separator.isHidden = collapsed
+        separator.frame = NSRect(x: 31, y: 9, width: 1, height: 16)
+        fold.frame = NSRect(x: size.width - 22, y: 3, width: 19, height: 28)
+        fold.image = icon(collapsed ? "chevron.right" : "chevron.left", size: 10)
+        let label = collapsed ? (english ? "Expand toolbar" : "展开工具条") : (english ? "Collapse toolbar" : "收起工具条")
+        fold.toolTip = label
+        fold.setAccessibilityLabel(label)
+    }
+
+    private func hostFrame(_ window: StudioWindow) -> NSRect {
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        return NSRect(x: window.bounds.minX, y: top - window.bounds.maxY, width: window.bounds.width, height: window.bounds.height)
+    }
+
+    private func clamped(_ origin: NSPoint, to host: NSRect) -> NSPoint {
+        NSPoint(x: min(max(origin.x, host.minX + 5), host.maxX - size.width - 5),
+                y: min(max(origin.y, host.minY + 5), host.maxY - size.height - 5))
+    }
+
+    private func move(to point: NSPoint) {
+        guard let window = shown else { return }
+        panel.setFrameOrigin(clamped(point, to: hostFrame(window)))
+    }
+
+    private func rememberPosition() {
+        guard let window = shown else { return }
+        let host = hostFrame(window)
+        anchor = NSPoint(x: (panel.frame.minX - host.minX) / host.width,
+                         y: (host.maxY - panel.frame.maxY) / host.height)
+    }
+
+    private func sync(force: Bool = false) {
+        guard let window = StudioWindow.front() else {
+            if panel.isVisible { panel.orderOut(nil) }
+            shown = nil
+            return
+        }
+        guard force || shown != window || !panel.isVisible else { return }
+        shown = window
+        let host = hostFrame(window)
+        let defaultX = max(6, host.width - size.width - (host.width < 1450 ? 165 : 18))
+        let x = host.minX + (anchor.map { $0.x * host.width } ?? defaultX)
+        let y = host.maxY - (anchor.map { $0.y * host.height } ?? 128) - size.height
+        let origin = clamped(NSPoint(x: x, y: y), to: host)
+        panel.setFrame(NSRect(origin: origin, size: size), display: true)
+        panel.orderFrontRegardless()
+    }
+
+    @objc private func toggle() {
+        collapsed.toggle()
+        UserDefaults.standard.set(collapsed, forKey: "toolbarCollapsed")
+        layout()
+        sync(force: true)
+    }
+
+    @objc private func choose(_ sender: NSButton) {
+        guard let id = sender.identifier?.rawValue, let tool = Tool(rawValue: id),
+              let window = shown, StudioWindow.front()?.id == window.id else { return }
+        run(tool, window)
+    }
+}

@@ -1,0 +1,1700 @@
+const $ = (id) => document.getElementById(id)
+const native = (action, attrs = {}) =>
+  window.webkit.messageHandlers.host.postMessage({ action, ...attrs })
+const copy = {
+  ...mixCopy,
+  objectTitle: ['对象配色', 'Object Color Match'], projectObject: ['工程对象', 'Project object'],
+  openProject: ['打开工程…', 'Open project…'], projectPalette: ['使用此工程的耗材', 'Use this project’s filaments'],
+  chooseObject: ['请选择工程对象', 'Choose a project object'],
+  missingSelection: ['请选择要配色的对象。允许屏幕录制后可读取 Studio 画布上的选区。','Choose an object. Screen Recording access lets PandaKit read the Studio canvas selection.'],
+  sharedInstances: ['个实例共用配色', 'instances share this paint'],
+  applyObject: ['保存回工程', 'Save to project'], saveCopy: ['另存工程副本…', 'Save project copy…'],
+  savedObject: ['已保存。请在 Studio 重新打开工程以载入配色。','Saved. Reopen the project in Studio to load the colors.'],
+  objectEmpty: ['打开已保存的 3MF 工程或从 Studio 选择对象。','Open a saved 3MF project or select an object in Studio.'],
+  stacked:['上下布局','Stacked'], sideBySide:['左右布局','Side by side'],
+  splitWidth:['调整预览区与颜色列表的宽度','Resize preview and color list width'],
+  viewColor: ['查看颜色','Inspect color'], pick: ['选取颜色','Pick color'], globalPick: ['全局选取','Global selection'], localPick: ['局部选取','Local selection'],
+  objectPick:['对象选取','Object selection'], chooseByName:['按名称选择…','Choose by name…'],
+  modelGroup:['模型对象','Model objects'], modelPrefix:['模型对象：','Model object: '],
+  chooseModelsTitle:['选择模型对象','Select model objects'], chooseProjectObjects:['选择工程对象…','Choose project objects…'],
+  objectsCount:['已选 {n} 个对象','{n} objects selected'], clearSelection:['清空选区','Clear selection'], confirm:['确定','Confirm'],
+  objectPickHint:['点击模型对象可加入或移出选区。保存时每个对象各占一行。','Click objects to toggle selection. Each saved object gets its own row.'],
+  replaceTitle:['替换对象表面的配色？','Replace surface assignments?'], applyWhole:['应用到整对象','Apply to whole object'],
+  replaceMessage:['「{name}」已有全局或局部配色。要用本次耗材覆盖该对象所有未锁定的表面吗？','“{name}” has global or local surface assignments. Apply this filament to all its unlocked surfaces?'],
+  deleteModelText:['删除「{name}」后，其表面将恢复底层配色。','Deleting “{name}” restores its underlying surface assignments.'],
+  precision: ['选色精度','Precision'], region: ['区域','Region'],
+  scope: ['选取范围','Selection scope'], precisionTip: ['越精细选择范围越窄 · 按键盘 + / − 键可微调','Finer selects less · Use the + / − keys to fine-tune'],
+  browseMode: ['3D 浏览','3D navigation'], previewModes: ['预览操作模式','Preview interaction mode'],
+  modeShortcut: ['轻按 {key} 切换','Tap {key} to switch'],
+  rough: ['粗略','Coarse'], fine: ['精细','Fine'],
+  objectSnapshot:['查看对象快照','Preview model object'],
+  multiRegionName:['多个颜色@区域{n}','Multiple colors @ Region {n}'],
+  regionPaletteTitle:['所选区域包含以下 {n} 种颜色','This region contains {n} colors'],
+  regionOverlapTitle:['如何处理重叠区域？','How should overlapping areas be saved?'],
+  regionOverlapMessage:['当前选区与{names}重叠。覆盖后，重叠部分归入本次保存的区域。保留已有时，只保存其余部分。','This selection overlaps {names}. Overwrite to include the shared area in this region, or keep existing regions and save only the rest.'],
+  keepExisting:['保留已有','Keep existing'], overwriteExisting:['覆盖已有','Overwrite existing'],
+  keptRegions:['已保留已有区域，本次没有需要保存的更改。','Existing regions kept. No changes to save.'],
+  unassigned: ['暂未匹配耗材','No filament assigned'],
+  singleMode: ['当前单选','Single selection'], multiMode: ['当前多选','Multiple selection'],
+  singleHint: ['点击新区域将替换当前选区。','Click a region to replace the current selection.'],
+  multiRegion: ['切换到多选','Switch to multi-select'], undo: ['撤销','Undo'], redo: ['重做','Redo'],
+  commitDraft: ['保存颜色对象','Save color object'], cancel: ['取消','Cancel'],
+  draftHint: ['可连续选取不同区域，保存后统一匹配耗材。','Select regions to assign them the same filament.'],
+  resetPick:['重置','Reset'], resetPickTip:['恢复到本次选取或编辑开始时的选区','Restore the selection at the start of this edit'],
+  sameColorTip:['开启时只选取相连的同色区域。关闭后，选区可以跨越颜色边界。','When on, selection stays within connected areas of the same color. Turn off to select across color boundaries.'],
+  sameColor:['仅选择同色','Same color only'],
+  addArea:['增加选区','Add to selection'], subtractArea:['减少选区','Subtract selection'],
+  replaceHint:['点击替换当前选区，多选可累加或减少范围。','Click to replace the selection. Use multiple regions to add or subtract.'],
+  editHint:['在当前对象上增加或减少选区，完成后保存。','Add or subtract areas, then save the object.'],
+  undoObject:['撤销对象操作','Undo object change'], redoObject:['重做对象操作','Redo object change'],
+  delete:['删除','Delete'], deleteTitle:['删除颜色对象？','Delete color object?'],
+  deleteRegionText:['删除「{name}」后，其区域将恢复底层配色。','Deleting “{name}” restores its underlying surface assignments.'],
+  deleteText:['删除「{name}」后，其区域将归入「{target}」。','Deleting “{name}” will return its faces to “{target}”.'],
+  lockHelp:['请先解锁颜色对象再重新简化。','Unlock the color objects before simplifying again.'],
+  missingLocked:['当前来源缺少已锁定耗材','Locked filament unavailable in this palette'],
+  editArea:['编辑选区','Edit region'], lock:['锁定','Lock'], unlock:['解锁','Unlock'],
+  globalGroup:['全局颜色对象','Global color objects'], localGroup:['局部颜色对象','Local color objects'],
+  objectActions:['对象操作','Object actions'], split:['调整预览区与颜色列表的高度','Resize preview and color list'],
+  lockedColor:['已锁定','Locked'], lockedMissing:['当前来源缺少锁定耗材。请恢复耗材来源，或解锁后重新匹配。','Locked filament unavailable. Restore the source or unlock to rematch.'],
+  unlockRegroup:['解锁颜色对象后可重新简化','Unlock color objects to regroup'],
+  multiRows: ['多选颜色对象','Select color objects'], adopt: ['采用颜色','Use color'],
+  chooseColor: ['请选择','Choose a color'], commitMerge: ['合并所选','Merge selected'],
+  selectedCount: ['已选','Selected'], mergeHint: ['勾选要合并的对象，再选择要保留的颜色和对应耗材。','Select objects, then choose which color and filament assignment to keep.'],
+  globalHint: ['点击模型颜色可定位对应的颜色条目。','Click a model color to find its entry in the list.'],
+  localHint: ['悬停预览边界，点击将高亮部分单独匹配耗材。','Hover to preview the boundary. Click to give the highlighted area its own filament.'],
+  title: ['导入并配色', 'Import and Match Colors'],
+  refine: ['按独立区域细调','Refine individual regions'],
+  edit: ['调整所选对象','Recolor Selected Object'],
+  step1: ['1　简化颜色','1　Simplify colors'], step2: ['2　耗材匹配','2　Match filaments'],
+  raw: ['原模型颜色','Original model colors'], reduced: ['目标打印颜色','Target print colors'],
+  next: ['下一步 · 匹配耗材','Next · Match filaments'], auto: ['自动色数','Auto count'],
+  advanced: ['高级选项','Advanced'], smooth: ['边界平滑度','Boundary smoothness'],
+  gap: ['合并小于此面积占比的色块','Merge patches below this area'],
+  sample: ['使用示例耗材（P1S PLA）','Use example filaments (P1S PLA)'],
+  colors: ['色','colors'], simplify: ['颜色简化','Color simplification'],
+  simplifyHint: ['点色块核对简化结果。拖动旋转，双指滑动平移，捏合缩放。','Click a swatch to inspect detail. Drag to orbit. Pan with two fingers and pinch to zoom.'],
+  reapply: ['参数已调整，点「应用简化」查看结果。','Parameters changed. Apply simplification to update the preview.'],
+  open: ['打开模型…', 'Open Model…'],
+  current: ['取当前工程模型', 'Use Project Model'],
+  library: ['耗材来源…', 'Filament source…'],
+  other: ['从 3MF 读取耗材…', 'Load filaments from 3MF…'],
+  refresh: ['刷新', 'Refresh'], running: ['运行中的工程', 'Running projects'],
+  devices: ['从设备读取实际耗材', 'Filaments on a printer'],
+  searching: ['正在查找已连接的打印机…', 'Finding connected printers…'],
+  noDevices: ['没有发现在线且已连接的打印机', 'No connected printers online'],
+  noProjects: ['没有打开的工程', 'No open projects'],
+  login: ['请先在 Studio 登录拓竹账号，再刷新设备。', 'Sign in to your Bambu account in Studio, then refresh.'],
+  directoryDenied: ['无法获取云端设备列表。请在 Studio 的设备页选中打印机，再刷新。', 'The cloud printer list is unavailable. Select a printer in Studio’s Device tab, then refresh.'],
+  studioDevice: ['Studio 当前设备', 'Current Studio printer'],
+  network: ['设备服务未响应，请检查连接后刷新。','Printer service unavailable. Check the connection and refresh.'],
+  before: ['匹配前 · 模型原色', 'Before · source colors'],
+  after: ['匹配耗材颜色', 'Matched filament colors'],
+  reset: ['复位视角', 'Reset view'],
+  mapping: ['模型颜色与耗材', 'Source colors and filaments'],
+  all: ['全部颜色', 'All colors'],
+  limit: ['目标色数','Target colors'],
+  regroup: ['应用简化','Apply simplification'],
+  source: ['模型原色', 'Source color'],
+  area: ['表面积占比', 'Surface area'],
+  filament: ['匹配的项目耗材', 'Assigned filament'],
+  triple: ['三图对照','Compare all three'], views: ['视图','Views'],
+  back: ['上一步','Back'], add: ['添加到当前工程','Add to current project'],
+  adding: ['正在将配好色的模型添加到 Studio…','Adding the matched model to Studio…'],
+  sent: ['已发送到 Studio 工程','Sent to Studio project'], checkStudio: ['Studio 尚未返回，请先检查对象列表','Studio has not replied. Check its object list'],
+  target: ['目标工程','Destination'], noTarget: ['请先打开目标 Studio 工程','Open the destination Studio project'],
+  height: ['模型高度', 'Model height'],
+  studio: ['在 Studio 中打开', 'Open in Studio'],
+  save: ['另存 3MF…', 'Save 3MF as…'],
+  empty: [
+    '打开 OBJ 等模型可对照原色、简化结果和耗材配色。',
+    'Open a model to compare the original, simplified, and filament colors.',
+  ],
+  hint: [
+    '拖动旋转，双指滑动平移，捏合缩放。点颜色条目可高亮对应区域。',
+    'Drag to orbit. Pan with two fingers and pinch to zoom. Click a color entry to highlight its region.',
+  ],
+  unavailable: ['尚未读到此 Studio 窗口的耗材。请在「耗材来源」里刷新。','This Studio window’s filament list is unavailable. Refresh under Filament source.'],
+  noPalette: ['请选择一个 Bambu 工程作为耗材来源。', 'Choose a Bambu project for its filament list.'],
+  reading: ['正在读取模型和贴图…', 'Reading model and textures…'],
+  grouping: ['正在分析表面原色…', 'Grouping surface colors…'],
+  loadingPalette: ['正在读取项目耗材…', 'Reading project filaments…'],
+  saving: ['正在写入逐面的耗材映射…', 'Writing filament assignments to the mesh…'],
+  saved: ['已保存', 'Saved'],
+  support: ['支撑', 'Support'],
+  mixed: ['混色', 'Mixed'],
+  choose: ['选择耗材', 'Choose a filament'],
+  project: ['耗材来源', 'Filaments'],
+  unitless: [
+    '原模型没有长度单位，请核对模型高度。',
+    'This model has no length unit. Check the model height.',
+  ],
+  review: ['请对照原色检查小面积细节。','Check small details against the original colors.'],
+  projected: [
+    '已按近似色预选，可逐行更改。',
+    'Closest colors are preselected. Adjust the rows as needed.',
+  ],
+  restored: ['已恢复上次保存的配色。', 'Saved color assignments restored.'],
+  active: ['选中源色', 'Selected source color'],
+  faces: ['个三角面', 'faces'],
+  failed: ['读取失败', 'Could not read data'],
+  regroupHint: ['重新分组会重新计算耗材建议。', 'Regrouping recalculates suggested assignments.'],
+}
+const objectEntry = new URLSearchParams(location.search).get('entry') === 'object'
+let projectFile = '', projectObjects = [], currentObjects = [], needsScreenPermission = false
+let en = false,
+  modelID = '',
+  groupID = '',
+  paletteID = '',
+  info = null,
+  groups = [],
+  filaments = [],
+  choices = [],
+  projects = [],
+  library = '',
+  sourceID = '',
+  selected = -1,
+  meshReady = null
+let phase = '',
+  msg = '',
+  err = false,
+  exporting = false,
+  result = '',
+  paletteBusy = false,
+  paletteUnavailable = false,
+  nonce = 0,
+  groupLimit = 4,
+  restored = false
+let step = 1, stats = null, hasGeometry = false, pendingParams = false
+let targetID = '', targetName = '', sentKey = '', pendingInsertion = '', writingToStudio = false
+const paneOrder = ['raw', 'reduced', 'after']
+const defaultPanes = {1:['raw','reduced'], 2:['reduced','after']}
+const preferences = {1:[...defaultPanes[1]], 2:[...defaultPanes[2]]}
+const previousPair = {1:[...defaultPanes[1]], 2:[...defaultPanes[2]]}
+let geometryData = null
+let stage, selection = null, picking = false, revision = 0
+let shortcutStarted = null
+let draft = null, mergeRows = null, reportedDraft = false
+let pickedModels = new Set(), hoveredModel = null
+let pastObjects = [], futureObjects = []
+const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+const nativeModifier = mac && location.protocol === 'match:'
+function modeAvailable() { return !!selection && !mixBusy && !phase && !exporting && !mergeRows }
+function pickEnabled() { return modeAvailable() && picking }
+function localEnabled() { return pickEnabled() && step === 2 && $('pickScope').value === 'local' }
+function modelScope() { return step === 2 && $('pickScope').value === 'object' }
+function countObjects(n) { return t('objectsCount').replace('{n}',n) }
+function pickControls() {
+  const active = pickEnabled()
+  $('previewModes').hidden = !selection || !!phase
+  $('browseMode').disabled = $('pickMode').disabled = !modeAvailable()
+  $('browseMode').setAttribute('aria-pressed',String(!active))
+  $('pickMode').setAttribute('aria-pressed',String(active))
+  $('pickTools').hidden = !active
+  $('pickLabel').textContent = t(step === 1 ? 'viewColor' : 'pick')
+  $('previewDivider').setAttribute('aria-label', t($('workspace').dataset.layout === 'side' ? 'splitWidth' : 'split'))
+  $('pickScope').hidden = step !== 2
+  $('pickScope').querySelector('[value="object"]').disabled = !info?.modelObjects?.length
+  if (modelScope() && !info?.modelObjects?.length) $('pickScope').value = 'global'
+  $('pickScope').disabled = exporting || !!draft || !!mergeRows || pickedModels.size > 0
+  $('modelPickTools').hidden = !modelScope()
+  $('modelPickCount').textContent = countObjects(pickedModels.size)
+  $('saveModels').disabled = $('clearModels').disabled = !pickedModels.size || mixBusy || exporting
+  $('chooseModels').disabled = mixBusy || exporting
+  $('pickScope').setAttribute('aria-label', t('scope'))
+  $('sameColorControl').hidden = step !== 2 || $('pickScope').value !== 'local'
+  $('precisionControl').hidden = step !== 2 || $('pickScope').value !== 'local'
+  if ($('pickTools').hidden || $('sameColorControl').hidden) hideSameColorTip()
+  $('precisionControl').title = t('precisionTip')
+  $('precision').setAttribute('aria-label',t('precision'))
+  $('precisionValue').value = $('precision').value
+  $('precisionDown').disabled = Number($('precision').value) <= 0
+  $('precisionUp').disabled = Number($('precision').value) >= 100
+  $('precisionDown').setAttribute('aria-label',t('precision') + ' −1')
+  $('precisionUp').setAttribute('aria-label',t('precision') + ' +1')
+  $('operationGroup').hidden = $('precisionControl').hidden
+  $('selectionMode').textContent = t(draft?.multiple ? 'multiMode' : 'singleMode')
+  $('multiRegion').hidden = $('precisionControl').hidden || !!draft?.multiple
+  $('multiRegion').disabled = mixBusy || exporting || !!mergeRows
+  $('draftControls').hidden = !draft
+  $('areaOperations').hidden = !draft?.multiple
+  if (draft) {
+    $('resetPick').disabled = !draft.changedFaces
+    $('resetPick').title = t('resetPickTip')
+    $('undoPick').disabled = !draft.parts.length
+    $('redoPick').disabled = !draft.redoParts.length
+    $('commitDraft').disabled = !draft.changedFaces
+    $('commitDraft').textContent = t('commitDraft')
+    $('addArea').setAttribute('aria-pressed',String(draft.operation !== 'subtract'))
+    $('subtractArea').setAttribute('aria-pressed',String(draft.operation === 'subtract'))
+  }
+  $('model').classList.toggle('picking',active)
+  let hint = step === 1 ? 'simplifyHint' : 'hint'
+  if (mergeRows) hint = 'mergeHint'
+  else if (active && step === 2) {
+    if (draft) hint = draft.multiple ? 'draftHint' : 'singleHint'
+    else hint = modelScope() ? 'objectPickHint' : localEnabled() ? 'localHint' : 'globalHint'
+  }
+  $('hint').textContent = t(hint)
+}
+function setPreviewMode(pick) {
+  picking = pick
+  shortcutStarted = null
+  pickControls()
+  if (pickEnabled()) stage?.queueHover()
+  else stage?.clearHover(false)
+}
+function updateShortcut(held, inPreview, standalone, time) {
+  if (!standalone || !inPreview || !modeAvailable() || document.querySelector('dialog[open]')) {
+    shortcutStarted = null
+    return
+  }
+  if (held) {
+    shortcutStarted ??= time
+    return
+  }
+  const started = shortcutStarted
+  shortcutStarted = null
+  if (started !== null && time - started < 350) setPreviewMode(!picking)
+}
+function previewModeKey(e) {
+  if (nativeModifier || e.repeat) return
+  if (e.key !== (mac ? 'Meta' : 'Control')) {
+    shortcutStarted = null
+    return
+  }
+  const inPreview = $('model').matches(':hover') || $('previewModes').matches(':hover,:has(:focus-visible)')
+  const standalone = !e.altKey && !e.shiftKey && !(mac ? e.ctrlKey : e.metaKey)
+  updateShortcut(e.type === 'keydown',inPreview,standalone,e.timeStamp)
+}
+document.addEventListener('pointerdown',() => { shortcutStarted = null },true)
+function localCandidate(face) {
+  return selection.candidate(face, Number($('precision').value), draft, draft?.operation || 'add', $('sameColor').checked)
+}
+function mirrorPointer(pointer) {
+  const layer = $('peerPointers'), count = stage?.panes.length || 0
+  const box = layer.parentElement.getBoundingClientRect()
+  const x = pointer?.clientX - box.left, y = pointer?.clientY - box.top
+  layer.hidden = !(stage?.ranges.length && count > 1 && x >= 0 && x < box.width && y >= 0 && y < box.height)
+  if (layer.hidden) return
+  const width = box.width / count, active = Math.floor(x / width)
+  while (layer.childElementCount < count) {
+    const marker = document.createElement('i')
+    marker.className = 'peerPointer'
+    layer.append(marker)
+  }
+  Array.from(layer.children).forEach((marker,i) => {
+    marker.hidden = i === active || i >= count
+    if (!marker.hidden) marker.style.transform = 'translate(' + (x + (i-active)*width) + 'px,' + y + 'px)'
+  })
+}
+const canvas = $('model')
+for (const event of ['pointerenter','pointermove']) canvas.addEventListener(event,e => mirrorPointer(e.pointerType === 'touch' ? null : e))
+for (const event of ['pointerleave','pointercancel']) canvas.addEventListener(event,() => mirrorPointer(null))
+window.addEventListener('blur',() => mirrorPointer(null))
+function hover(face, pointer) {
+  if (!stage) return
+  const owner = pickEnabled() && face >= 0 ? selection.owner[face] : undefined
+  const local = owner !== undefined && localEnabled()
+  const object = owner !== undefined && modelScope() ? selection.objectAt(face) : null
+  const sourceRow = groups[owner]?.modelObject ? selection.base[face] : owner
+  const next = owner === undefined || local || object ? undefined : step === 1 ? selection.target.ids[face] : sourceRow
+  if (stage.hovered !== next) {
+    stage.hovered = next
+    stage.draw()
+  }
+  if (object && hoveredModel?.id !== object.id) {
+    const faces = selection.facesForObject(object.id)
+    hoveredModel = {id:object.id, faces, edges:new Uint8Array(faces.length)}
+  }
+  stage.previewRegion(object ? hoveredModel : local ? localCandidate(face) : null)
+  const cards = $('pickCards')
+  cards.hidden = owner === undefined || !pointer
+  if (cards.hidden) return
+  const box = stage.canvas.getBoundingClientRect()
+  const paneWidth = box.width / stage.panes.length
+  const offsetX = (pointer.clientX - box.left) % paneWidth
+  const group = groups[owner]
+  const slot = filaments.find(f => f.id === choices[owner]) || group.lockedMaterial
+  if (cards.childElementCount !== stage.panes.length)
+    cards.replaceChildren(...stage.panes.map(() => filamentPicker.createCard('preview-color-card')))
+  stage.panes.forEach((pane,i) => {
+    let info
+    if (pane === 'after') {
+      info = slot ? filamentPicker.details(slot,filaments) : {name:t('unassigned')}
+    } else {
+      let hex = selection.target.colors[selection.target.ids[face]].hex
+      if (pane === 'raw') {
+        const rgb = geometryData.rgb
+        const k = face * 3
+        hex = '#' + ((rgb[k] << 16) | (rgb[k+1] << 8) | rgb[k+2]).toString(16).padStart(6,'0').toUpperCase()
+      }
+      info = {hex, name:colorName(hex,en), series:object?.name}
+    }
+    const card = cards.children[i]
+    filamentPicker.fillCard(card,info)
+    card.style.maxWidth = Math.min(250,paneWidth-8) + 'px'
+    const paneLeft = box.left + i*paneWidth
+    const left = Math.max(4,Math.min(offsetX-card.offsetWidth/2,paneWidth-card.offsetWidth-4))
+    card.style.left = (paneLeft + left) + 'px'
+    card.style.top = Math.max(3,pointer.clientY-card.offsetHeight-12) + 'px'
+  })
+}
+function commitFace(face) {
+  if (!pickEnabled()) return
+  if (face < 0) { if (!draft) select(-1,false); return }
+  const owner = selection.owner[face]
+  if (modelScope()) {
+    const object = selection.objectAt(face)
+    if (!object) return
+    if (pickedModels.has(object.id)) pickedModels.delete(object.id)
+    else pickedModels.add(object.id)
+    showPickedModels()
+    return
+  }
+  if (!localEnabled()) {
+    const row = groups[owner].modelObject ? selection.base[face] : owner
+    select(step === 1 ? selection.target.ids[face] : row,true)
+    return
+  }
+  const candidate = localCandidate(face)
+  if (!candidate) return
+  if (!draft) startDraft(-1,false)
+  draft.add(face, candidate, draft.multiple ? draft.operation : 'replace')
+  stage.markFaces(draft.covered,draft.size)
+  pickControls()
+}
+function showPickedModels() {
+  const mask = new Uint8Array(selection.owner.length)
+  let total = 0
+  for (const object of info.modelObjects) {
+    if (!pickedModels.has(object.id)) continue
+    mask.fill(1,object.start,object.start + object.count)
+    total += object.count
+  }
+  selected = -1
+  stage.markFaces(mask,total)
+  rows()
+}
+$('clearModels').onclick = () => { pickedModels.clear(); showPickedModels() }
+$('saveModels').onclick = () => {
+  if (!pickedModels.size) return
+  const before = objectState(), oldCount = groups.length
+  const saved = selection.saveModelObjects([...pickedModels])
+  for (let i = oldCount; i < groups.length; i++) choices[i] = choices[groups[i].parent] || 0
+  pickedModels.clear()
+  stage.clearHover()
+  if (groups.length !== oldCount) {
+    recordObjectChange(before)
+    regionChanged(saved[0] ?? -1)
+  } else {
+    stage.markFaces(null)
+    selected = saved[0] ?? -1
+    rows()
+  }
+}
+function regionChanged(id) {
+  revision++
+  selected = id
+  stage.setFaceOwners(selection.owner,selection.base,groups)
+  msg = result = ''
+  rows()
+  select(id,true)
+}
+function groupName(g, colors = selection?.colorsForRegion(g) || []) {
+  if (g.modelObject) return t('modelPrefix') + g.objectName
+  if (colors.length > 1) return t('multiRegionName').replace('{n}',g.region)
+  const name = colorName(colors[0] || g.hex,en)
+  return g.region ? name + ' @ ' + t('region') + ' ' + g.region : name
+}
+function sourceLabel(g, colors = selection?.colorsForRegion(g) || []) {
+  const name = groupName(g,colors)
+  return g.modelObject || colors.length > 1 ? name : name + ' · ' + (colors[0] || g.hex)
+}
+try {
+  stage = new MeshPreview($('model'), commitFace, {enabled:pickEnabled, hover})
+} catch (e) {
+  msg = e.message
+  err = true
+}
+function t(key) {
+  return copy[key][en ? 1 : 0]
+}
+function objectState() {
+  if (paletteID) native('rememberPalette',{id:paletteID})
+  return {
+    groups:groups.map(g => ({...g})), edits:selection.edits.slice(), choices:choices.slice(),
+    manual:groups.map(g => manualChoices.has(g)), selected, paletteID, filaments,
+    mixWorkspace, kitWorkspace, mixing:$('allowMix').checked, scope:$('recipeScope').value
+  }
+}
+function recordObjectChange(before) {
+  pastObjects.push(before)
+  futureObjects = []
+  result = msg = ''
+  native('dirty',{value:true})
+}
+function undoObject(redo) {
+  const from = redo ? futureObjects : pastObjects
+  if (!from.length || pickedModels.size || draft || mergeRows || mixBusy || exporting || paletteBusy) return
+  const snapshot = from.pop()
+  const destination = redo ? pastObjects : futureObjects
+  destination.push(objectState())
+  if (snapshot.paletteID !== paletteID) native('restoreObjectPalette',{id:snapshot.paletteID})
+  paletteID = snapshot.paletteID
+  filaments = snapshot.filaments
+  mixWorkspace = snapshot.mixWorkspace
+  kitWorkspace = snapshot.kitWorkspace
+  $('allowMix').checked = snapshot.mixing
+  $('recipeScope').value = snapshot.scope
+  mixedFilaments.restoreMode(snapshot.mixing)
+  groups.splice(0,groups.length,...snapshot.groups.map(g => ({...g})))
+  selection.edits = snapshot.edits.slice()
+  selection.restoreFaces(selection.edits)
+  choices = snapshot.choices.slice()
+  manualChoices = new WeakSet(groups.filter((_,i) => snapshot.manual[i]))
+  revision++
+  stage.clearHover()
+  stage.setFaceOwners(selection.owner,selection.base,groups)
+  selected = snapshot.selected
+  msg = result = ''
+  native('dirty',{value:true})
+  rows()
+}
+function materialIdentity(f, palette) {
+  const identity = row => [row.name,row.hex,!!row.support,row.mixFamily || '']
+  const parts = f.mixed && f.components ? f.components.split(',').map((slot,i) =>
+    [palette.find(row => row.id === Number(slot)), Number(f.ratios.split(',')[i])]) : []
+  return JSON.stringify([identity(f),parts.map(([row,weight]) => [row && identity(row),weight])])
+}
+function rowButton(key, action, disabled) {
+  const button = document.createElement('button')
+  button.textContent = t(key)
+  button.disabled = disabled
+  button.onclick = action
+  return button
+}
+function toggleLock(i) {
+  const g = groups[i], slot = filaments.find(f => f.id === choices[i])
+  const before = objectState()
+  const material = slot && {...slot, identity:materialIdentity(slot,filaments)}
+  selection.setLocked(i,!g.locked,material)
+  recordObjectChange(before)
+  revision++
+  rows()
+}
+function confirmDelete(i) {
+  const target = selection.replacement(i)
+  if (target == null || target < 0 || groups[i].locked) return
+  $('deleteMessage').textContent = t(groups[i].modelObject ? 'deleteModelText' : groups[i].region ? 'deleteRegionText' : 'deleteText').replace('{name}',groupName(groups[i])).replace('{target}',groupName(groups[target]))
+  $('deleteObject').onclick = () => {
+    $('deleteDialog').close()
+    const before = objectState()
+    const next = selection.remove(i,target)
+    choices.splice(i,1)
+    recordObjectChange(before)
+    regionChanged(next)
+    mixedFilaments.discardUnused()
+  }
+  $('deleteDialog').showModal()
+}
+$('keepObject').onclick = () => $('deleteDialog').close()
+$('undoObject').onclick = () => undoObject(false)
+$('redoObject').onclick = () => undoObject(true)
+function suggest() {
+  restored = false
+  const candidates = filaments.filter((f) => !f.support && !f.mixed),
+    labs = candidates.map((f) => hexLab(f.hex))
+  choices = groups.map((g) => {
+    if (g.locked) {
+      const saved = g.lockedMaterial
+      if (!saved) return 0
+      const same = candidates => candidates.find(f => materialIdentity(f,filaments) === saved.identity)
+      return (same(filaments.filter(f => f.id === saved.id)) || same(filaments))?.id || 0
+    }
+    let best = 0,
+      min = Infinity
+    const a = hexLab(g.hex)
+    labs.forEach((b, i) => {
+      const d = a.reduce((s, n, j) => s + (n - b[j]) ** 2, 0)
+      if (d < min) {
+        min = d
+        best = candidates[i].id
+      }
+    })
+    return best
+  })
+  result = ''
+  rows()
+}
+function swatch(hex) {
+  const el = document.createElement('span')
+  el.className = 'swatch'
+  el.style.background = hex || 'transparent'
+  return el
+}
+function confirmMaterial(i, apply) {
+  if (!groups[i].modelObject || !selection.objectConflict(i)) { apply(); return }
+  const dialog = $('replacePaintDialog'), current = selection
+  $('replacePaintMessage').textContent = t('replaceMessage').replace('{name}',groups[i].objectName)
+  dialog.returnValue = ''
+  dialog.onclose = () => { if (selection === current && dialog.returnValue === 'apply') apply() }
+  dialog.showModal()
+}
+function applyMaterialCoverage(i) {
+  if (groups[i].modelObject) selection.applyModelMaterial(i)
+  else if (!groups[i].region) selection.applyGlobalMaterial(i)
+  stage.clearHover(false)
+  stage.setFaceOwners(selection.owner,selection.base,groups)
+  revision++
+}
+let snapshotStage, snapshotObject
+function hideObjectSnapshot() { $('objectSnapshot').hidden = true }
+function showObjectSnapshot(badge, obj) {
+  const tip = $('objectSnapshot')
+  tip.hidden = false
+  tip.querySelector('strong').textContent = obj.name
+  const faces = new Uint32Array(geometryData.f,obj.start*12,obj.count*3)
+  const vertices = new Float32Array(geometryData.v)
+  const changed = snapshotObject !== obj
+  if (changed) {
+    snapshotStage ??= new MeshPreview(tip.querySelector('canvas'),null)
+    const bounds = [Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]
+    for (const vertex of faces) {
+      for (let axis=0; axis<3; axis++) {
+        const v = vertices[vertex*3+axis]
+        bounds[axis] = Math.min(bounds[axis],v)
+        bounds[axis+3] = Math.max(bounds[axis+3],v)
+      }
+    }
+    const rgb = geometryData.rgb.subarray(obj.start*3,(obj.start+obj.count)*3)
+    snapshotStage.panes = ['raw']
+    snapshotStage.geometry(geometryData.v,faces,new Uint8Array(obj.count),bounds,rgb)
+    snapshotStage.colors([{hex:'#FFFFFF'}],[],[])
+    snapshotObject = obj
+  }
+  if (changed || snapshotStage.az !== stage.az || snapshotStage.el !== stage.el ||
+      snapshotStage.fitAspect !== snapshotStage.canvas.clientWidth/snapshotStage.canvas.clientHeight) {
+    snapshotStage.fitFaces(vertices,faces,stage.az,stage.el)
+  }
+  snapshotStage.draw()
+  positionRowTip(badge,tip)
+}
+function positionRowTip(badge,tip) {
+  const rect = badge.getBoundingClientRect(), gap = 7
+  const left = rect.left+(rect.width-tip.offsetWidth)/2
+  const top = rect.top > tip.offsetHeight+gap ? rect.top-tip.offsetHeight-gap : rect.bottom+gap
+  tip.style.left = Math.max(gap,Math.min(left,innerWidth-tip.offsetWidth-gap))+'px'
+  tip.style.top = Math.max(gap,Math.min(top,innerHeight-tip.offsetHeight-gap))+'px'
+}
+function modelBadge(obj) {
+  const badge = document.createElement('button')
+  badge.type = 'button'
+  badge.className = 'modelBadge'
+  badge.setAttribute('aria-label',t('objectSnapshot')+' · '+obj.name)
+  badge.setAttribute('aria-describedby','objectSnapshot')
+  badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#modelCube"/></svg>'
+  badge.onpointerenter = badge.onfocus = () => showObjectSnapshot(badge,obj)
+  badge.onpointerleave = badge.onblur = hideObjectSnapshot
+  badge.onkeydown = e => { if (e.key === 'Escape') hideObjectSnapshot() }
+  return badge
+}
+document.addEventListener('scroll',hideObjectSnapshot,true)
+window.addEventListener('resize',hideObjectSnapshot)
+window.addEventListener('blur',hideObjectSnapshot)
+const paletteTip = $('regionPalette')
+let paletteHideTimer
+function hideRegionPalette() {
+  clearTimeout(paletteHideTimer)
+  paletteTip.hidden = true
+}
+function leaveRegionPalette() {
+  clearTimeout(paletteHideTimer)
+  paletteHideTimer = setTimeout(hideRegionPalette,180)
+}
+function paletteBadge(colors, name) {
+  const badge = document.createElement('button')
+  badge.type = 'button'
+  badge.className = 'paletteBadge'
+  badge.setAttribute('aria-label',name)
+  badge.setAttribute('aria-describedby','regionPalette')
+  badge.append(filamentPicker.colorWheel(colors))
+  badge.onpointerenter = badge.onfocus = () => {
+    clearTimeout(paletteHideTimer)
+    paletteTip.querySelector('strong').textContent = t('regionPaletteTitle').replace('{n}',colors.length)
+    const list = paletteTip.querySelector('ul')
+    list.replaceChildren(...colors.map(hex => {
+      const item = document.createElement('li'), code = document.createElement('code')
+      code.textContent = hex
+      item.append(swatch(hex),document.createTextNode(colorName(hex,en)),code)
+      return item
+    }))
+    paletteTip.hidden = false
+    list.scrollTop = 0
+    positionRowTip(badge,paletteTip)
+  }
+  badge.onpointerleave = leaveRegionPalette
+  badge.onblur = hideRegionPalette
+  badge.onkeydown = e => {
+    if (paletteTip.hidden) return
+    if (e.key === 'Escape') hideRegionPalette()
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      paletteTip.querySelector('ul').scrollBy(0,e.key === 'ArrowDown' ? 32 : -32)
+    }
+  }
+  return badge
+}
+paletteTip.onpointerenter = () => clearTimeout(paletteHideTimer)
+paletteTip.onpointerleave = leaveRegionPalette
+document.addEventListener('scroll',e => { if (!paletteTip.contains(e.target)) hideRegionPalette() },true)
+window.addEventListener('resize',hideRegionPalette)
+window.addEventListener('blur',hideRegionPalette)
+function rows() {
+  hideObjectSnapshot()
+  hideRegionPalette()
+  filamentPicker.close()
+  const available = $('allowMix').checked ? filaments : filaments.filter(f=>!f.mixed)
+  const body = $('rows')
+  body.replaceChildren()
+  const mergeableCount = groups.filter(g => !g.modelObject && !g.locked).length
+  const kind = g => g.modelObject ? 'modelGroup' : g.region ? 'localGroup' : 'globalGroup'
+  for (const group of ['globalGroup','localGroup','modelGroup']) {
+    const members = groups.map((g,i) => ({g,i})).filter(({g}) => kind(g) === group)
+    if (!members.length) continue
+    const header = body.insertRow()
+    header.className = 'objectGroup'
+    const heading = document.createElement('th')
+    heading.colSpan = 4
+    heading.textContent = t(group)
+    header.append(heading)
+    for (const {g,i} of members) {
+      const tr = body.insertRow()
+      tr.dataset.id = i
+      const b = document.createElement('button')
+      b.className = 'rowbtn'
+      b.disabled = pickedModels.size > 0 || !!draft || !!mergeRows && (g.locked || !!g.modelObject)
+      b.onclick = () => {
+        b.focus({ preventScroll: true })
+        if (mergeRows) toggleMergeRow(i)
+        else select(i, false)
+      }
+      const ix = document.createElement('span')
+      ix.className = 'index'
+      ix.textContent = String(i + 1).padStart(2, '0')
+      const named = document.createElement('span')
+      named.className = 'named'
+      const colors = selection.colorsForRegion(g)
+      named.textContent = groupName(g,colors)
+      const source = tr.insertCell()
+      const label = sourceLabel(g,colors)
+      if (mergeRows) {
+        const check = document.createElement('input')
+        check.type = 'checkbox'
+        check.setAttribute('aria-label',label)
+        check.checked = mergeRows.has(i)
+        check.disabled = !!g.locked || !!g.modelObject
+        check.onchange = () => toggleMergeRow(i)
+        source.append(check)
+      }
+      if (g.modelObject || colors.length > 1) {
+        const wrap = document.createElement('div')
+        wrap.className = g.modelObject ? 'modelSource' : 'regionSource'
+        const badge = g.modelObject ? modelBadge(selection.modelsById.get(g.modelObject)) : paletteBadge(colors,label)
+        badge.onclick = () => { if (!b.disabled) mergeRows ? toggleMergeRow(i) : select(i,false) }
+        b.append(named)
+        wrap.append(ix,badge,b)
+        source.append(wrap)
+      } else {
+        const code = document.createElement('span')
+        code.className = 'code'
+        code.textContent = colors[0] || g.hex
+        named.append(code)
+        b.append(ix,swatch(code.textContent),named)
+        source.append(b)
+      }
+      const area = tr.insertCell()
+      area.textContent = (Math.max(0,g.ratio) * 100).toFixed(g.ratio < 0.01 ? 2 : 1) + '%'
+      area.onclick = () => b.click()
+      const target = document.createElement('div')
+      target.className = 'target'
+
+      const pick = document.createElement('select')
+      pick.setAttribute('aria-label',label + ' · ' + t('filament'))
+      pick.add(new Option(t('choose'), '0'))
+      const options = g.locked ? filaments : available
+      for (const f of options) {
+        const label = f.name.replace(/\s*@BBL.*$/, '')
+        pick.add(
+          new Option(
+            f.id +
+              '  ·  ' +
+              label +
+              '  ·  ' +
+              filamentPicker.colorLabel(f) +
+              (f.support ? '  ·  ' + t('support') : f.mixed ? '  ·  ' + t('mixed') : ''),
+            f.id,
+          ),
+        )
+      }
+      pick.value = String(choices[i] || 0)
+      pick.disabled = !!g.locked || mixBusy || !available.length || exporting || !!draft || !!mergeRows || pickedModels.size > 0
+      pick.onfocus = () => select(i, false)
+      pick.onchange = () => {
+        const value = Number(pick.value)
+        pick.value = String(choices[i] || 0)
+        filamentPicker.sync(pick,options)
+        const apply = () => {
+          const before = objectState()
+          choices[i] = value
+          manualChoices.add(g)
+          if (value) applyMaterialCoverage(i)
+          recordObjectChange(before)
+          selected = i
+          err = false
+          rows()
+          mixedFilaments.discardUnused()
+        }
+        if (value) confirmMaterial(i,apply)
+        else apply()
+      }
+      target.append(pick)
+      pick.dataset.clearable = 'true'
+      filamentPicker.sync(pick, options)
+      if (g.lockedMaterial && !choices[i]) {
+        const label = document.createElement('span')
+        label.className = 'lockedMaterial'
+        label.append(swatch(g.lockedMaterial.hex),document.createTextNode(t('missingLocked')))
+        target.replaceChildren(label)
+      }
+      tr.insertCell().append(target)
+      const actions = tr.insertCell()
+      actions.className = 'rowActions'
+      const busy = pickedModels.size > 0 || !!draft || !!mergeRows || mixBusy || exporting || paletteBusy
+      if (g.region) actions.append(rowButton('editArea',() => startDraft(i,true),busy || g.locked))
+      actions.append(rowButton(g.locked ? 'unlock' : 'lock',() => toggleLock(i),busy || !g.locked && !choices[i]))
+      actions.append(rowButton('delete',() => confirmDelete(i),busy || g.locked || (!g.region && !g.modelObject && mergeableCount < 2)))
+    }
+  }
+  select(selected, false)
+}
+function mergeControls() {
+  $('multiRows').hidden = step !== 2 || groups.filter(g => !g.modelObject && !g.locked).length < 2 || !!mergeRows
+  $('multiRows').disabled = pickedModels.size > 0 || !!draft || exporting || mixBusy
+  $('mergeTools').hidden = !mergeRows
+  if (!mergeRows) return
+  const menu = $('mergeColor'), value = menu.value
+  menu.replaceChildren(new Option(t('chooseColor'), ''))
+  const objects = Array.from(mergeRows, i => {
+    const g = groups[i]
+    const slot = filaments.find(f => f.id === choices[i])
+    const material = slot ? filamentPicker.details(slot,filaments) : {name:t('unassigned')}
+    const colors = selection.colorsForRegion(g)
+    const title = sourceLabel(g,colors)
+    const detail = [material.series, material.name, material.hex].filter(Boolean).join(' · ')
+    menu.add(new Option([i+1,title,detail].join(' · '),String(i)))
+    return {value:i, source:{id:i+1,hex:colors[0] || g.hex,colors:colors.length > 1 ? colors : null}, slot, title, detail}
+  })
+  menu.value = value !== '' && mergeRows.has(Number(value)) ? value : ''
+  menu.disabled = mergeRows.size < 2
+  menu.setAttribute('aria-label',t('adopt'))
+  filamentPicker.sync(menu,filaments,objects)
+  $('commitMerge').disabled = menu.disabled || menu.value === ''
+  $('mergeCount').textContent = t('selectedCount') + ' ' + mergeRows.size
+}
+function toggleMergeRow(i) {
+  if (groups[i].locked || groups[i].modelObject) return
+  if (mergeRows.has(i)) mergeRows.delete(i)
+  else mergeRows.add(i)
+  const tr = $('rows').querySelector('[data-id="'+i+'"]'), checked = mergeRows.has(i)
+  tr.querySelector('input').checked = checked
+  tr.querySelector('.rowbtn').setAttribute('aria-pressed',String(checked))
+  tr.classList.toggle('selected',checked)
+  const marked = Uint8Array.from(groups, (_,id) => mergeRows.has(id))
+  const mask = new Uint8Array(selection.owner.length)
+  let count = 0
+  for (let face = 0; face < mask.length; face++) {
+    mask[face] = marked[selection.owner[face]]
+    count += mask[face]
+  }
+  stage.markFaces(mask,count)
+  mergeControls()
+}
+function select(id, scroll) {
+  const entries = step === 1 ? selection?.target.colors : groups
+  selected = Number.isInteger(id) && id >= 0 && id < (entries?.length || 0) ? id : -1
+  for (const tr of $('rows').querySelectorAll('[data-id]')) {
+    const current = mergeRows ? mergeRows.has(Number(tr.dataset.id)) : step === 2 && Number(tr.dataset.id) === selected
+    tr.classList.toggle('selected', current)
+    const b = tr.querySelector('.rowbtn')
+    b.setAttribute('aria-pressed', String(current))
+    if (current && scroll) {
+      tr.scrollIntoView({ block: 'nearest' })
+      b.focus({ preventScroll: true })
+    }
+  }
+  if (stage) {
+    stage.selectByColor = step === 1
+    stage.selected = selected
+    stage.panes = preferences[step]
+    if (groups.length && selection) {
+      const displayed = filaments.slice()
+      const mapped = choices.map((id,i) => {
+        if (id || !groups[i].lockedMaterial) return id
+        displayed.push(groups[i].lockedMaterial)
+        return displayed.length
+      })
+      stage.colors(selection.target.colors, mapped, displayed)
+    }
+    stage.draw()
+  }
+  state()
+}
+function state() {
+  const hasDraft = !!draft || !!mergeRows || pickedModels.size > 0
+  if (hasDraft !== reportedDraft) {
+    reportedDraft = hasDraft
+    native('drafting', {value:hasDraft})
+  }
+  const editingSelection = hasDraft || mixBusy
+  $('mixControls').hidden = step !== 2 || !groups.length
+  $('openMix').hidden = !$('allowMix').checked
+  $('allowMix').disabled = $('loadKit').disabled = editingSelection || exporting || paletteBusy || !paletteID
+  $('openMix').disabled = editingSelection || exporting || paletteBusy || !paletteID
+  $('modelName').textContent = info?.name || t(objectEntry ? 'objectTitle' : 'title')
+  $('modelName').title = $('modelName').textContent
+  const paletteText = library ? t('project') + ' · ' + library : t(paletteUnavailable ? 'unavailable' : 'noPalette')
+  const destinationText = objectEntry ? [t('target'), projectFile].filter(Boolean).join(' · ') : mixWorkspace ? t('mixedDestination') : targetName ? t('target') + ' · ' + targetName : t('noTarget')
+  $('projectName').textContent = objectEntry && !info ? destinationText : step === 2 ? destinationText + '　｜　' + paletteText : paletteText
+  $('projectName').title = $('projectName').textContent
+  const object = projectObjects.find(o => currentObjects.length === 1 && o.id === currentObjects[0])
+  if (objectEntry && object?.instances > 1) $('projectName').textContent += '　｜　' + object.instances + ' ' + t('sharedInstances')
+  $('empty').textContent = phase ? t(phase) : info ? '' : t(objectEntry
+    ? projectObjects.length ? needsScreenPermission ? 'missingSelection' : 'chooseObject' : 'objectEmpty'
+    : 'empty')
+  $('objectPicker').hidden = !objectEntry || !projectObjects.length
+  $('objectList').disabled = exporting || editingSelection
+  $('objectSource').hidden = !objectEntry || !projectFile
+  pickControls()
+  mergeControls()
+  $('objectHistory').hidden = step !== 2 || !groups.length
+  $('undoObject').disabled = !pastObjects.length || editingSelection || exporting || paletteBusy
+  $('redoObject').disabled = !futureObjects.length || editingSelection || exporting || paletteBusy
+  viewControls()
+  document.querySelector('h1').textContent = t(step === 1 ? 'simplify' : 'mapping')
+  $('step1').classList.toggle('active',step === 1)
+  $('step2').classList.toggle('active',step === 2)
+  $('step2').disabled = !groups.length || !!phase || pendingParams || exporting || editingSelection && step !== 2
+  $('step1').disabled = exporting || editingSelection
+  $('next').hidden = step === 2
+  $('next').disabled = $('step2').disabled
+  $('add').hidden = $('back').hidden = $('save').hidden = step === 1
+  $('back').disabled = exporting || editingSelection
+  $('height').parentNode.hidden = step === 1 || objectEntry
+  $('sourcePicker').hidden = step === 1
+  $('tableArea').hidden = step === 1
+  $('simplifyControls').hidden = step !== 1
+  const buttons = (step === 1 && selection ? selection.target.colors : []).map((g,i) => {
+    const b = document.createElement('button')
+    b.append(swatch(g.hex), document.createTextNode(colorName(g.hex,en) + ' · ' + g.hex))
+    b.setAttribute('aria-pressed',String(i === selected))
+    b.onclick = () => select(i === selected ? -1 : i,false)
+    return b
+  })
+  $('chips').replaceChildren(...buttons)
+  $('reset').hidden = !hasGeometry || !!phase
+  const hasLocks = groups.some(g => g.locked)
+  $('regroup').disabled = !info || !!phase || exporting || hasLocks
+  $('regroup').title = hasLocks ? t('lockHelp') : ''
+  for (const id of ['auto','smooth','gap','advanced']) $(id).disabled = hasLocks || exporting || !!phase
+  $('allPreview').hidden = selected < 0 || editingSelection
+  $('all').hidden = step !== 2 || selected < 0 || editingSelection
+  $('status').classList.toggle('error', err)
+  const entry = (step === 1 ? selection?.target.colors : groups)?.[selected]
+  const entryColors = selection?.colorsForRegion(entry) || []
+  const sel =
+    entry
+      ? t('active') +
+        ' ' +
+        (selected + 1) +
+        ' · ' +
+        (entry.modelObject || entryColors.length > 1 ? groupName(entry,entryColors) : entryColors[0] || entry.hex) +
+        ' · ' +
+        entry.faces.toLocaleString() +
+        ' ' +
+        t('faces')
+      : ''
+  $('status').textContent =
+    msg || (pendingParams ? t('reapply') : '') ||
+    (exporting
+      ? t(writingToStudio ? 'adding' : 'saving')
+      : paletteBusy
+        ? t('loadingPalette')
+        : result
+          ? t('saved') + ' · ' + result
+          : sel || (objectEntry && !info ? '' :
+            (!filaments.length
+              ? t(paletteUnavailable ? 'unavailable' : 'noPalette')
+              : info
+                ? [t(step === 1 ? 'review' : restored ? 'restored' : 'projected'), info.unitless ? t('unitless') : '']
+                    .filter(Boolean)
+                    .join(' ')
+                : '')))
+  $('refine').hidden = !result || objectEntry
+  $('openResult').hidden = !result
+  $('save').disabled =
+    exporting || editingSelection ||
+    !!phase ||
+    paletteBusy ||
+    !groups.length ||
+    !paletteID ||
+    choices.length !== groups.length ||
+    choices.some((i) => !i) ||
+    (!objectEntry && !($('height').valueAsNumber > 0 && $('height').valueAsNumber <= 10000))
+  $('open').textContent = t(objectEntry ? 'openProject' : 'open')
+  $('save').textContent = t(objectEntry ? 'saveCopy' : 'save')
+  $('add').textContent = t(objectEntry ? 'applyObject' : mixWorkspace ? 'openMixedProject' : 'add')
+  $('add').disabled = $('save').disabled || (!objectEntry && !mixWorkspace && (!targetID || insertionKey() === sentKey))
+  $('add').title = objectEntry ? projectFile : mixWorkspace ? t('mixHandoff') : targetName || t('noTarget')
+  for (const id of ['open', 'current', 'projects', 'count', 'height','refine','openResult']) $(id).disabled = exporting || editingSelection
+  $('count').disabled = exporting || hasLocks || $('auto').checked
+  $('count').title = t('regroupHint')
+  $('projects').setAttribute('aria-label', t('library'))
+  $('model').setAttribute('aria-label', t('mapping'))
+}
+function insertionKey() {
+  return JSON.stringify([targetID,groupID,paletteID,revision,choices,$('height').valueAsNumber])
+}
+function viewControls() {
+  const panes = preferences[step]
+  const captions = $('paneLabels')
+  const matchedColors = new Set()
+  const slots = new Map(filaments.map(f => [f.id,f]))
+  groups.forEach((group,i) => {
+    if (!group.faces) return
+    const material = slots.get(choices[i]) || group.lockedMaterial
+    if (material?.hex) matchedColors.add(material.hex.toUpperCase())
+  })
+  const counts = {
+    raw:stats?.source,
+    reduced:selection?.target.colors.length,
+    after:selection ? matchedColors.size : null,
+  }
+  const locale = en ? 'en' : 'zh-CN'
+  $('stats').textContent = counts.raw != null && selection
+    ? counts.raw.toLocaleString(locale) + ' → ' + counts.reduced + ' ' + t('colors') : ''
+  const captionKey = document.documentElement.lang + panes.map(key => key + ':' + counts[key]).join('/')
+  if (captions.dataset.key !== captionKey) {
+    captions.dataset.key = captionKey
+    captions.style.gridTemplateColumns = 'repeat(' + panes.length + ',1fr)'
+    captions.replaceChildren(...panes.map(key => {
+      const cell = document.createElement('div'), label = document.createElement('span')
+      label.className = 'caption'
+      label.textContent = t(key)
+      const heading = document.createElement('div')
+      heading.className = 'paneHeading'
+      heading.append(label)
+      const count = counts[key]
+      if (count != null) {
+        const detail = document.createElement('small')
+        detail.className = 'paneCount'
+        detail.textContent = count.toLocaleString(locale) + (en ? (count === 1 ? ' color' : ' colors') : '种颜色')
+        heading.append(detail)
+      }
+      cell.append(heading)
+      return cell
+    }))
+  }
+  $('triple').setAttribute('aria-pressed', String(panes.length === 3))
+  for (const input of $('viewChecks').querySelectorAll('input')) {
+    input.checked = panes.includes(input.value)
+    input.disabled = panes.length === 1 && input.checked
+  }
+}
+function changePanes(panes) {
+  if (!panes.length) return
+  preferences[step] = panes
+  if (panes.length < 3) previousPair[step] = panes
+  mirrorPointer(null)
+  if (stage) { stage.clearHover(); stage.panes = panes; stage.draw() }
+  viewControls()
+}
+$('triple').onclick = () => changePanes(preferences[step].length === 3 ? previousPair[step] : paneOrder)
+$('viewChecks').onchange = () => changePanes([...$('viewChecks').querySelectorAll('input:checked')].map(el => el.value))
+document.addEventListener('pointerdown', e => {
+  if (!$('viewOptions').contains(e.target)) $('viewOptions').open = false
+})
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('viewOptions').open = false })
+let printers = [], deviceStatus = '', deviceMessage = '', discovering = false, devicesRequested = false
+function positionSources() {
+  const panel = $('sourcePanel')
+  if (panel.hidden) return
+  const anchor = $('projects').getBoundingClientRect()
+  panel.style.left = Math.max(6,Math.min(anchor.right-panel.offsetWidth,innerWidth-panel.offsetWidth-6))+'px'
+  panel.style.top = (anchor.bottom+6)+'px'
+  panel.style.setProperty('--source-room', Math.max(0,innerHeight-anchor.bottom-12)+'px')
+}
+window.addEventListener('resize',positionSources)
+new ResizeObserver(positionSources).observe(document.querySelector('body > header'))
+function closeSources() {
+  const panel = $('sourcePanel')
+  if (panel.hidden) return
+  panel.hidePopover?.()
+  panel.hidden = true
+  $('projects').setAttribute('aria-expanded', 'false')
+}
+function sourceCommand(action, data) {
+  closeSources()
+  $('projects').focus()
+  native(action, data)
+}
+function projectMenu() {
+  function list(id, items, action, empty) {
+    const root = $(id)
+    root.replaceChildren()
+    for (const item of items) {
+      const button = document.createElement('button')
+      button.className = 'sourceAction'
+      button.textContent = item.current ? item.name + ' · ' + t('studioDevice') : item.name
+      button.setAttribute('aria-pressed', String(sourceID === (action === 'device' ? 'device-' : '') + item.id))
+      button.onclick = () => sourceCommand(action, {id: item.id})
+      root.append(button)
+    }
+    if (!items.length || (id === 'deviceList' && deviceMessage)) {
+      const note = document.createElement('p')
+      note.textContent = empty
+      root.append(note)
+    }
+  }
+  list('runningList', projects, 'live', t('noProjects'))
+  list('deviceList', printers, 'device', discovering ? t('searching') : deviceMessage ||
+    t(['login','directoryDenied','network'].includes(deviceStatus) ? deviceStatus : 'noDevices'))
+  $('refreshDevices').disabled = discovering
+  $('sourceObject').setAttribute('aria-pressed', String(sourceID === 'object'))
+  $('sourceFile').setAttribute('aria-pressed', String(sourceID === 'file'))
+  $('sourceSample').setAttribute('aria-pressed', String(sourceID === 'sample'))
+}
+$('projects').onclick = () => {
+  if (!$('sourcePanel').hidden) { closeSources(); return }
+  $('sourcePanel').hidden = false
+  $('sourcePanel').showPopover?.()
+  positionSources()
+  $('projects').setAttribute('aria-expanded', 'true')
+  native('listOnly')
+  if (!devicesRequested) { devicesRequested = true; native('devices') }
+}
+$('refreshProjects').onclick = () => native('list')
+$('refreshDevices').onclick = () => native('devices')
+$('sourceObject').onclick = () => sourceCommand('objectPalette')
+$('sourceFile').onclick = () => sourceCommand('project')
+$('sourceSample').onclick = () => sourceCommand('default')
+document.addEventListener('pointerdown', e => { if (!$('sourcePicker').contains(e.target)) closeSources() })
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('sourcePanel').hidden) { closeSources(); $('projects').focus() }
+})
+function chooseObjects(items, initial, title, allowEmpty, apply) {
+  const dialog = $('chooseObjectsDialog'), list = $('chooseObjectsList')
+  $('chooseObjectsTitle').textContent = t(title)
+  const selected = new Set(initial)
+  const names = new Map()
+  for (const item of items) names.set(item.name,(names.get(item.name) || 0)+1)
+  list.replaceChildren()
+  for (const [index,item] of items.entries()) {
+    const label = document.createElement('label'), check = document.createElement('input')
+    check.type = 'checkbox'
+    check.checked = selected.has(item.id)
+    check.onchange = () => {
+      if (check.checked) selected.add(item.id)
+      else selected.delete(item.id)
+      $('acceptObjects').disabled = !allowEmpty && !selected.size
+    }
+    label.append(check,document.createTextNode(item.name))
+    if (names.get(item.name) > 1) {
+      const suffix = document.createElement('small')
+      suffix.textContent = '#' + (title === 'chooseProjectObjects' ? item.id : index+1)
+      label.append(suffix)
+    }
+    list.append(label)
+  }
+  $('acceptObjects').disabled = !allowEmpty && !selected.size
+  dialog.returnValue = ''
+  dialog.onclose = () => { if (dialog.returnValue === 'apply') apply([...selected]) }
+  dialog.showModal()
+}
+function objectMenu() {
+  const one = projectObjects.find(o => currentObjects.length === 1 && currentObjects[0] === o.id)
+  $('objectList').textContent = one?.name || (currentObjects.length ? countObjects(currentObjects.length) : t('chooseProjectObjects'))
+}
+$('objectList').onclick = () => chooseObjects(projectObjects,currentObjects,'chooseProjectObjects',false,ids => {
+  if (ids.length !== currentObjects.length || ids.some(id => !currentObjects.includes(id))) native('select',{ids})
+})
+$('chooseModels').onclick = () => chooseObjects(info.modelObjects,pickedModels,'chooseModelsTitle',true,ids => {
+  pickedModels = new Set(ids)
+  setPreviewMode(true)
+  showPickedModels()
+})
+function language() {
+  document.documentElement.lang = en ? 'en' : 'zh-CN'
+  document.title = t(objectEntry ? 'objectTitle' : 'title')
+  objectMenu()
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t)
+  $('previewModes').setAttribute('aria-label',t('previewModes'))
+  $('pickShortcut').textContent = t('modeShortcut').replace('{key}',mac ? '⌘' : 'Ctrl')
+  $('lang').value = en ? 'en' : 'zh'
+  $('loadKit').title = t('kitHint')
+  projectMenu()
+  rows()
+}
+async function read(id, name) {
+  const r = await fetch('match://app/data/' + id + '/' + name + '.bin')
+  if (!r.ok) throw Error(t('failed'))
+  return r.arrayBuffer()
+}
+async function receive(m) {
+  switch (m.type) {
+    case 'pickModifier': {
+      if (!stage) return
+      const hit = document.elementFromPoint(m.x,m.y)
+      const overModel = hit === $('model')
+      if (overModel) stage.pointer = {clientX:m.x,clientY:m.y}
+      else stage.clearHover()
+      updateShortcut(m.held,overModel || $('previewModes').contains(hit) || $('previewModes').matches(':has(:focus-visible)'),m.standalone,m.time)
+      mirrorPointer(overModel ? stage.pointer : null)
+      if (overModel) stage.queueHover()
+      return
+    }
+    case 'mixResult':
+      if (mixBusy) mixedFilaments.receivePlan(m)
+      else mixedFilaments.receive(m)
+      return
+    case 'language':
+      en = m.en
+      language()
+      return
+    case 'discovering':
+      discovering = true
+      printers = []
+      deviceMessage = ''
+      projectMenu()
+      return
+    case 'devices':
+      discovering = false
+      printers = m.items
+      deviceMessage = m.message || ''
+      deviceStatus = m.status || ''
+      projectMenu()
+      return
+    case 'projects':
+      projects = m.items
+      targetID = m.targetID ?? ''
+      targetName = m.targetName ?? ''
+      projectMenu()
+      state()
+      return
+    case 'objectProject':
+      projectFile = m.name; projectObjects = []; currentObjects = []
+      return receive({type:'reading'})
+    case 'objects':
+      projectObjects = m.objects
+      needsScreenPermission = !!m.needsScreenPermission
+      phase = ''
+      objectMenu()
+      break
+    case 'selection':
+      currentObjects = m.ids || (m.id ? [m.id] : [])
+      objectMenu()
+      break
+    case 'reading':
+      for (const id of ['chooseObjectsDialog','replacePaintDialog','regionOverlapDialog','deleteDialog']) if ($(id).open) $(id).close('cancel')
+      exporting = false
+      $('allowMix').checked = false
+      mixedFilaments.close()
+      mixedFilaments.invalidate()
+      pastObjects = []; futureObjects = []
+      pickedModels.clear(); hoveredModel = null
+      draft = mergeRows = null
+      stage?.clearHover()
+      selection = null; picking = false; shortcutStarted = null; revision = 0
+      for (const n of [1,2]) preferences[n] = previousPair[n] = [...defaultPanes[n]]
+      stats = null; step = 1; hasGeometry = false; pendingParams = false; geometryData = null
+      $('count').value = 4; $('smooth').value = 5; $('smoothValue').value = 5
+      $('gap').value = 0; $('auto').checked = false
+      nonce++
+      modelID = ''
+      groupID = ''
+      info = null
+      groups = []
+      choices = []
+      selected = -1
+      phase = 'reading'
+      msg = ''
+      err = false
+      result = ''
+      stage?.clear()
+      $('height').value = ''
+      rows()
+      break
+    case 'mesh': {
+      modelID = m.id
+      info = m.info
+      $('height').value = info.height
+      const version = nonce
+      meshReady = Promise.all([read(m.id, 'vertices'), read(m.id, 'faces'),read(m.id,'rgb')]).then(([v,f,rgb]) => {
+        if (version === nonce) geometryData = {v,f,rgb:new Uint8Array(rgb)}
+      })
+      meshReady.catch(() => {})
+      break
+    }
+    case 'grouping':
+      mixedFilaments.close()
+      mixedFilaments.invalidate()
+      pastObjects = []; futureObjects = []
+      pickedModels.clear(); hoveredModel = null
+      draft = mergeRows = null
+      stage?.clearHover(); selection = null; revision = 0
+      groupID = ''
+      selected = -1
+      groups = []
+      choices = []
+      result = ''
+      phase = 'grouping'
+      msg = ''
+      err = false
+      groupLimit = m.count
+      if (groupLimit) $('count').value = groupLimit
+      pendingParams = false
+      stats = null
+      stage?.clear()
+      rows()
+      break
+    case 'groups': {
+      const version = nonce
+      if (modelID !== m.mesh) return
+      groupID = m.id
+      try {
+        await meshReady
+        if (version !== nonce || m.id !== groupID) return
+        geometryData.topology ??= Promise.all([read(modelID,'adjacent'),read(modelID,'area'),
+          info.splitNeighbors ? read(modelID,'split-neighbors') : null])
+        const [labels,[adjacent,area,splitNeighbors],base,target] = await Promise.all([
+          read(m.id,'labels'),geometryData.topology,m.hasBase ? read(m.id,'base') : null,
+          m.hasTarget ? read(m.id,'target') : null
+        ])
+        if (version !== nonce || m.id !== groupID) return
+        groups = m.items
+        const {v, f, rgb} = geometryData
+        const ids = groups.length > 256 ? new Uint32Array(labels) : new Uint8Array(labels)
+        selection = new LocalSelection(ids,new Int32Array(adjacent),new Float32Array(area),groups,base ? new Uint32Array(base) : null,rgb, new Uint32Array(splitNeighbors),info.modelObjects || [],target ? new Uint8Array(target) : null)
+        stage.geometry(v,f,ids,info.bounds,rgb,hasGeometry,selection.base,groups,selection.target.ids)
+        hasGeometry = true
+        stats = m.stats
+        if (m.recovered) {
+          step = 2
+          if (stats?.smooth != null) {
+            $('smooth').value = stats.smooth
+            $('smoothValue').value = stats.smooth
+          }
+          if (stats?.gap != null) $('gap').value = stats.gap
+          if (m.limit === 0) { $('auto').checked = true; groupLimit = 0 }
+        }
+        phase = ''
+        msg = ''
+        err = false
+        suggest()
+        if (m.limit) {
+          groupLimit = m.limit
+          $('count').value = groupLimit
+        }
+        if (
+          Array.isArray(m.mapping) &&
+          m.mapping.length === groups.length &&
+          m.mapping.every((id) => filaments.some((f) => f.id === id))
+        ) {
+          choices = m.mapping.slice()
+          restored = true
+          if (m.savedName) { result = m.savedName; msg = t('savedObject') }
+          mixedFilaments.restoredMapping()
+          rows()
+        } else mixedFilaments.ensure()
+      } catch (e) {
+        if (version === nonce && m.id === groupID) {
+          selection = null
+          phase = ''
+          groups = []
+          msg = e.message
+          err = true
+        }
+      }
+      break
+    }
+    case 'paletteUnavailable':
+      pastObjects = []; futureObjects = []
+      mixedFilaments.close()
+      mixedFilaments.invalidate()
+      mixWorkspace = kitWorkspace = false
+      paletteUnavailable = true
+      sourceID = ''; projectMenu()
+      paletteBusy = false
+      paletteID = library = result = ''
+      filaments = []
+      suggest()
+      break
+    case 'readingPalette':
+      pastObjects = []; futureObjects = []
+      mixedFilaments.close()
+      mixedFilaments.invalidate()
+      mixWorkspace = kitWorkspace = false
+      paletteUnavailable = false
+      sourceID = m.sourceID || ''; projectMenu()
+      paletteBusy = true
+      paletteID = ''
+      filaments = []
+      library = m.name
+      result = ''
+      suggest()
+      break
+    case 'palette':
+      mixedFilaments.close()
+      mixedFilaments.invalidate()
+      mixWorkspace = kitWorkspace = false
+      paletteUnavailable = false
+      sourceID = m.sourceID || ''; projectMenu()
+      paletteBusy = false
+      paletteID = m.id
+      filaments = m.items
+      library = m.name
+      msg = ''
+      err = false
+      suggest()
+      mixedFilaments.ensure()
+      break
+    case 'adding':
+    case 'saving':
+      writingToStudio = m.type === 'adding'
+      exporting = true
+      result = ''
+      msg = ''
+      err = false
+      rows()
+      break
+    case 'sent':
+    case 'checkStudio':
+      exporting = false
+      writingToStudio = false
+      sentKey = pendingInsertion
+      msg = t(m.type) + ' · ' + m.target
+      err = m.type === 'checkStudio'
+      rows()
+      break
+    case 'saved':
+      exporting = false
+      result = m.name
+      msg = ''
+      err = false
+      rows()
+      break
+    case 'error':
+      if (m.channel === 'export') exporting = false
+      if (m.channel === 'palette') paletteBusy = false
+      if (m.channel === 'model' || m.channel === 'group') phase = ''
+      msg = m.message
+      err = true
+      rows()
+      break
+  }
+  state()
+}
+$('lang').onchange = (e) => native('language', { en: e.target.value === 'en' })
+$('open').onclick = () => native(objectEntry ? 'open' : 'model')
+$('current').onclick = () => native('editMode')
+function setStep(n) {
+  if (draft || mergeRows || pickedModels.size) return
+  stage?.clearHover()
+  const oldStep = step
+  const oldRows = step === 1 ? selection?.target.colors : groups
+  const hex = oldRows?.[selected]?.hex
+  step = n
+  if (n === 2) mixedFilaments.ensure()
+  const newRows = step === 1 ? selection?.target.colors : groups
+  select(oldStep === step ? selected : newRows?.findIndex(row => row.hex === hex),false)
+}
+$('back').onclick = $('step1').onclick = () => setStep(1)
+$('step2').onclick = $('next').onclick = () => setStep(2)
+$('advanced').onclick = () => {
+  $('advancedPanel').hidden = !$('advancedPanel').hidden
+  $('advanced').setAttribute('aria-expanded',String(!$('advancedPanel').hidden))
+}
+for (const id of ['count','auto','smooth','gap']) $(id).oninput = () => {
+  $('smoothValue').value = $('smooth').value
+  pendingParams = true
+  state()
+}
+$('regroup').onclick = () => {
+  const count = $('auto').checked ? 0 : $('count').valueAsNumber
+  if (!$('auto').checked && !$('count').reportValidity() || !$('gap').reportValidity()) return
+  native('regroup', {count, smooth: Number($('smooth').value), gap: $('gap').valueAsNumber})
+}
+$('allPreview').onclick = $('all').onclick = () => { stage?.clearHover(); select(-1,false) }
+$('reset').onclick = () => { stage?.clearHover(); stage?.reset() }
+$('browseMode').onclick = () => setPreviewMode(false)
+$('pickMode').onclick = () => setPreviewMode(true)
+$('pickScope').onchange = () => {
+  setPreviewMode(true)
+  if (modelScope()) select(-1,false)
+  state()
+}
+const sameColorControl = $('sameColorControl'), sameColorTip = $('sameColorTip')
+function showSameColorTip() {
+  const bounds = sameColorControl.getBoundingClientRect()
+  sameColorTip.hidden = false
+  sameColorTip.style.left = Math.max(6,Math.min(innerWidth-sameColorTip.offsetWidth-6,
+    bounds.left+(bounds.width-sameColorTip.offsetWidth)/2))+'px'
+  sameColorTip.style.top = Math.max(4,bounds.top-sameColorTip.offsetHeight-7)+'px'
+}
+function hideSameColorTip() { $('sameColorTip').hidden = true }
+sameColorControl.addEventListener('pointerenter',showSameColorTip)
+sameColorControl.addEventListener('pointerleave',hideSameColorTip)
+sameColorControl.addEventListener('focusin',showSameColorTip)
+sameColorControl.addEventListener('focusout',hideSameColorTip)
+sameColorControl.addEventListener('keydown',e => { if (e.key === 'Escape') hideSameColorTip() })
+window.addEventListener('blur',hideSameColorTip)
+window.addEventListener('resize',hideSameColorTip)
+document.addEventListener('scroll',hideSameColorTip,true)
+$('sameColor').onchange = () => { selection.last = null; stage?.queueHover() }
+$('precision').oninput = () => { pickControls(); stage?.queueHover() }
+$('multiRegion').onclick = () => {
+  if (!draft) { startDraft(-1,true); return }
+  draft.multiple = true
+  pickControls()
+}
+function startDraft(target, multiple) {
+  const initial = target >= 0 ? Uint8Array.from(selection.owner,id => Number(id === target)) : null
+  draft = new RegionDraft(selection.owner.length,initial,target,multiple)
+  draft.operation = 'add'
+  selected = -1
+  if (target >= 0) $('pickScope').value = 'local'
+  if (multiple || target >= 0) setPreviewMode(true)
+  stage.clearHover(false)
+  stage.markFaces(draft.covered,draft.size)
+  rows()
+}
+for (const [id,operation] of [['addArea','add'],['subtractArea','subtract']]) $(id).onclick = () => {
+  draft.operation = operation
+  selection.last = null
+  pickControls()
+  stage.queueHover()
+}
+for (const [id,action] of [['undoPick','undo'],['redoPick','redo'],['resetPick','reset']]) $(id).onclick = () => {
+  draft[action]()
+  stage.markFaces(draft.covered,draft.size)
+  pickControls()
+  stage.queueHover()
+}
+$('cancelDraft').onclick = () => {
+  const target = draft.target
+  draft = null
+  stage.clearHover()
+  stage.markFaces(null)
+  selected = target
+  rows()
+}
+$('commitDraft').onclick = () => {
+  if (!draft?.changedFaces) return
+  const overlaps = selection.overlappingRegions(draft)
+  if (!overlaps.size) { saveRegionDraft(); return }
+  const dialog = $('regionOverlapDialog'), current = draft
+  const names = Array.from(overlaps,i => {
+    const name = groupName(groups[i])
+    return en ? '“'+name+'”' : '「'+name+'」'
+  }).join(en ? ', ' : '、')
+  $('regionOverlapMessage').textContent = t('regionOverlapMessage').replace('{names}',names)
+  dialog.returnValue = ''
+  dialog.onclose = () => {
+    if (current !== draft) return
+    if (dialog.returnValue === 'keep') saveRegionDraft(overlaps)
+    else if (dialog.returnValue === 'overwrite') saveRegionDraft()
+  }
+  dialog.showModal()
+}
+function saveRegionDraft(preservedRows) {
+  const before = objectState()
+  const saved = selection.saveDraft(draft,preservedRows)
+  selected = draft.target
+  draft = null
+  stage.clearHover()
+  if (!saved) {
+    stage.markFaces(null)
+    msg = t('keptRegions')
+    err = false
+    rows()
+    return
+  }
+  if (saved.parent !== undefined) {
+    choices.push(choices[saved.parent] || 0)
+    if (manualChoices.has(groups[saved.parent])) manualChoices.add(groups[saved.id])
+  }
+  recordObjectChange(before)
+  regionChanged(saved.id)
+}
+$('multiRows').onclick = () => {
+  stage.clearHover()
+  $('mergeColor').value = ''
+  mergeRows = new Set()
+  selected = -1
+  rows()
+}
+$('cancelMerge').onclick = () => {
+  mergeRows = null
+  stage.markFaces(null)
+  rows()
+}
+$('mergeColor').onchange = mergeControls
+$('commitMerge').onclick = () => {
+  if (!mergeRows || mergeRows.size < 2 || $('mergeColor').value === '') return
+  const before = objectState()
+  const {keep, target} = selection.merge([...mergeRows], Number($('mergeColor').value))
+  choices = keep.map(i => choices[i])
+  mergeRows = null
+  recordObjectChange(before)
+  regionChanged(target)
+  mixedFilaments.discardUnused()
+}
+function stepPrecision(delta) {
+  const range = $('precision')
+  range.value = Math.max(Number(range.min),Math.min(Number(range.max),Number(range.value)+delta))
+  range.oninput()
+}
+$('precisionDown').onclick = () => stepPrecision(-1)
+$('precisionUp').onclick = () => stepPrecision(1)
+window.addEventListener('keydown',e => {
+  previewModeKey(e)
+  if (document.querySelector('dialog[open]')) return
+  const textInput = e.target.matches?.('textarea,[contenteditable=true],input:not([type=range]):not([type=checkbox])')
+  if ((mac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 'z' && !textInput) {
+    const button = $(e.shiftKey ? 'redoObject' : 'undoObject')
+    if (!button.hidden && !button.disabled) { e.preventDefault(); button.click() }
+    return
+  }
+  if (!localEnabled() || e.altKey ||
+      (e.target.matches?.('textarea,[contenteditable=true],input:not([type=range]):not([type=checkbox])') &&
+       document.activeElement === e.target)) return
+  const delta = e.key === '+' || e.key === '=' || e.code === 'NumpadAdd' ? 1 :
+    e.key === '-' || e.code === 'NumpadSubtract' ? -1 : 0
+  if (delta) { e.preventDefault(); stepPrecision(delta) }
+},true)
+window.addEventListener('keyup',previewModeKey)
+function releasePreviewShortcut() {
+  shortcutStarted = null
+  stage?.clearHover()
+}
+window.addEventListener('blur',releasePreviewShortcut)
+document.addEventListener('visibilitychange',() => { if (document.hidden) releasePreviewShortcut() })
+const divider = $('previewDivider')
+const workspace = $('workspace'), previewColumn = $('previewColumn')
+const proportions = {stack:0.63, side:null}
+function sideLayout() { return workspace.dataset.layout === 'side' }
+function applySplit() {
+  const side = sideLayout(), mode = workspace.dataset.layout
+  const total = side ? workspace.clientWidth-divider.offsetWidth : workspace.clientHeight-divider.offsetHeight
+  if (total <= 0) return
+  const low = Math.min(side ? 260 : 170,total*.37)/total
+  const high = 1-Math.min(side ? 285 : 125,total*.37)/total
+  const auto = side && proportions.side === null
+  const share = auto ? low : Math.max(low,Math.min(high,proportions[mode]))
+  workspace.toggleAttribute('data-fit-list',auto)
+  // In automatic mode measure against the available room, so changing row layout cannot resize itself in a loop.
+  workspace.classList.toggle('compactList',side ? total*(1-share) < 500 : workspace.clientWidth <= 750)
+  if (auto) {
+    workspace.style.setProperty('--max-list-width',(1-low)*total+'px')
+  } else {
+    workspace.style.setProperty('--preview-share',share+'fr')
+    workspace.style.setProperty('--list-share',(1-share)+'fr')
+  }
+  divider.setAttribute('aria-valuemin',Math.round(100*low))
+  divider.setAttribute('aria-valuemax',Math.round(100*high))
+}
+function reportSplit() {
+  const side = sideLayout()
+  const total = side ? workspace.clientWidth-divider.offsetWidth : workspace.clientHeight-divider.offsetHeight
+  if (total > 0) divider.setAttribute('aria-valuenow',Math.round(100*(side ? previewColumn.offsetWidth : previewColumn.offsetHeight)/total))
+}
+function setLayout(mode) {
+  workspace.dataset.layout = mode
+  const side = sideLayout()
+  $('layoutStack').setAttribute('aria-pressed',String(!side))
+  $('layoutSide').setAttribute('aria-pressed',String(side))
+  divider.setAttribute('aria-orientation',side ? 'vertical' : 'horizontal')
+  divider.setAttribute('aria-label',t(side ? 'splitWidth' : 'split'))
+  document.body.style.setProperty('--split-cursor',side ? 'col-resize' : 'row-resize')
+  stage?.clearHover()
+  mirrorPointer(null)
+  applySplit()
+}
+$('layoutStack').onclick = () => setLayout('stack')
+$('layoutSide').onclick = () => setLayout('side')
+function setPreviewExtent(size) {
+  const side = sideLayout()
+  const total = side ? workspace.clientWidth-divider.offsetWidth : workspace.clientHeight-divider.offsetHeight
+  if (total <= 0) return
+  proportions[workspace.dataset.layout] = Math.max(0,Math.min(1,size/total))
+  applySplit()
+}
+let dividerOffset = 0
+divider.onpointerdown = e => {
+  if (e.button !== 0) return
+  e.preventDefault()
+  const rect = divider.getBoundingClientRect()
+  dividerOffset = sideLayout() ? e.clientX-rect.left : e.clientY-rect.top
+  divider.setPointerCapture(e.pointerId)
+  document.body.classList.add('resizing')
+}
+divider.onpointermove = e => {
+  if (!divider.hasPointerCapture(e.pointerId)) return
+  const rect = workspace.getBoundingClientRect()
+  setPreviewExtent((sideLayout() ? e.clientX-rect.left : e.clientY-rect.top)-dividerOffset)
+}
+divider.onlostpointercapture = () => document.body.classList.remove('resizing')
+divider.onpointerup = e => { if (divider.hasPointerCapture(e.pointerId)) divider.releasePointerCapture(e.pointerId) }
+divider.onkeydown = e => {
+  const keys = sideLayout() ? ['ArrowLeft','ArrowRight'] : ['ArrowUp','ArrowDown']
+  if (!keys.includes(e.key)) return
+  e.preventDefault()
+  const extent = sideLayout() ? previewColumn.offsetWidth : previewColumn.offsetHeight
+  setPreviewExtent(extent + (e.key === keys[0] ? -16 : 16))
+}
+setLayout(workspace.dataset.layout)
+new ResizeObserver(applySplit).observe(workspace)
+new ResizeObserver(reportSplit).observe(previewColumn)
+new ResizeObserver(() => {
+  const pointer = stage?.pointer
+  if (pointer && document.elementFromPoint(pointer.clientX,pointer.clientY) === canvas) {
+    mirrorPointer(pointer)
+    stage.queueHover()
+  } else {
+    stage?.clearHover()
+    mirrorPointer(null)
+  }
+}).observe(canvas)
+$('height').oninput = () => {
+  native('dirty', {value:true})
+  result = ''
+  state()
+}
+$('refine').onclick = () => native('refineResult')
+$('openResult').onclick = () => native('openResult')
+function finish(action) {
+  if (action === 'add') pendingInsertion = insertionKey()
+  native(action, {
+    targetID,
+    group: groupID,
+    palette: paletteID,
+    mapping: choices,
+    regions: selection?.payload() || [],
+    limit: groupLimit,
+    ...(objectEntry ? {} : {height:$('height').valueAsNumber}),
+  })
+}
+$('add').onclick = () => finish(objectEntry ? 'applyObject' : mixWorkspace ? 'mixProject' : 'add')
+$('save').onclick = () => finish(objectEntry ? 'copyObject' : 'export')
+mixedFilaments.bind()
+language()
+native('ready')

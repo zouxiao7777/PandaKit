@@ -1,0 +1,320 @@
+// Run with node --test. Four faces form a strip; a fifth, equally colored
+// triangle touches none of its edges.
+const {test} = require('node:test')
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+const path = require('node:path')
+const src = fs.readFileSync(path.join(__dirname,'../Web/local-selection.js'),'utf8')
+const {LocalSelection,RegionDraft,colorName} = vm.runInNewContext(src + '\n;({LocalSelection,RegionDraft,colorName})',{btoa,atob})
+
+function makeSelection(labels, neighbors, areas, groups, rgb) {
+  const colors = rgb || Uint8Array.from(labels.flatMap(id =>
+    [1,3,5].map(offset => parseInt(groups[id].hex.slice(offset,offset+2),16))))
+  return new LocalSelection(labels,neighbors,areas,groups,null,colors)
+}
+
+function modelSelection() {
+  const objects = [{id:'left',name:'Bolt',start:0,count:4}, {id:'right',name:'Bolt',start:4,count:2}]
+  const groups = [{hex:'#AABBCC',faces:3,ratio:.5}, {hex:'#BBAADD',faces:3,ratio:.5}]
+  return new LocalSelection([0,1,0,1,1,0],new Int32Array(18).fill(-1),new Float32Array(6).fill(1/6),
+                            groups,null,new Uint8Array(18),[],objects)
+}
+
+test('keeping overlapping regions filters both the new faces and the inherited material source', () => {
+  const s = modelSelection()
+  const previous = s.commit(0,{faces:Uint32Array.of(0,1)})
+  const draft = new RegionDraft(s.owner.length)
+  draft.add(0,{faces:Uint32Array.of(0,1,4)})
+  const overlaps = s.overlappingRegions(draft)
+  assert.deepEqual([...overlaps],[previous])
+  const saved = s.saveDraft(draft,overlaps)
+  assert.equal(saved.parent,1)
+  assert.deepEqual(Array.from(s.owner),[previous,previous,0,1,saved.id,0])
+  assert.deepEqual([...s.colorsForRegion(s.groups[saved.id])],['#BBAADD'])
+  assert.deepEqual([...s.colorsForRegion(s.groups[previous])],['#AABBCC','#BBAADD'])
+  const length = s.edits.length
+  assert.equal(s.saveDraft(draft,s.overlappingRegions(draft)),null)
+  assert.equal(s.edits.length,length)
+})
+
+test('editing a region prompts only for another local owner and updates both palettes on overlap', () => {
+  const s = modelSelection()
+  const a = s.commit(0,{faces:Uint32Array.of(0,1)})
+  const b = s.commit(2,{faces:Uint32Array.of(2)})
+  const initial = Uint8Array.from(s.owner,row => row === b)
+  const edit = new RegionDraft(s.owner.length,initial,b)
+  assert.equal(s.overlappingRegions(edit).size,0)
+  edit.add(1,{faces:Uint32Array.of(1,3)})
+  const overlaps = s.overlappingRegions(edit)
+  assert.deepEqual([...overlaps],[a])
+  s.saveDraft(edit,overlaps)
+  assert.deepEqual(Array.from(s.owner),[a,a,b,b,1,0])
+  s.saveDraft(edit)
+  assert.deepEqual(Array.from(s.owner),[a,b,b,b,1,0])
+  assert.deepEqual([...s.colorsForRegion(s.groups[a])],['#AABBCC'])
+  assert.deepEqual([...s.colorsForRegion(s.groups[b])],['#AABBCC','#BBAADD'])
+})
+
+test('model definitions keep explicit paint, can be applied in either order and preserve locked surfaces', () => {
+  const s = modelSelection()
+  assert.equal(s.objectAt(3).id,'left')
+  assert.equal(s.objectAt(4).id,'right')
+  assert.equal(s.objectAt(6),null)
+  assert.deepEqual(Array.from(s.facesForObject('left')),[0,1,2,3])
+  s.applyGlobalMaterial(1)
+  const local = s.commit(2,{faces:Uint32Array.of(2)})
+  s.setLocked(local,true)
+  const [left,right] = s.saveModelObjects(['left','right','left'])
+  assert.deepEqual(Array.from(s.owner),[left,1,local,1,1,right])
+  assert.deepEqual(Array.from(s.saveModelObjects(['right','left'])),[right,left])
+  assert.equal(s.groups.length,5)
+  assert.ok(s.objectConflict(left) && s.objectConflict(right))
+  s.applyModelMaterial(left)
+  assert.deepEqual(Array.from(s.owner),[left,left,local,left,1,right])
+  s.applyGlobalMaterial(0)
+  assert.deepEqual(Array.from(s.owner),[0,left,local,left,1,0])
+  s.setLocked(local,false)
+  s.applyModelMaterial(left)
+  assert.deepEqual(Array.from(s.owner),[left,left,left,left,1,0])
+  assert.equal(s.objectConflict(left),false)
+  const previous = s.edits.slice()
+  s.applyGlobalMaterial(1)
+  assert.deepEqual(Array.from(s.owner),[left,1,left,1,1,0])
+  const final = Array.from(s.owner)
+  s.restoreFaces(previous)
+  assert.deepEqual(Array.from(s.owner),[left,left,left,left,1,0])
+  s.restoreFaces(s.edits)
+  assert.deepEqual(Array.from(s.owner),final)
+  assert.deepEqual(Array.from(s.base),[0,1,0,1,1,0])
+})
+
+test('new local paint uncovers the active model or global on subtraction, deletion and replay', () => {
+  const s = modelSelection()
+  const [left] = s.saveModelObjects(['left'])
+  assert.equal(s.objectConflict(left),false)
+  const local = s.commit(0,{faces:Uint32Array.of(0,1,4)})
+  s.applyGlobalMaterial(0)
+  assert.deepEqual(Array.from(s.owner),[local,local,0,left,local,0])
+  const draft = new RegionDraft(6,Uint8Array.from(s.owner,n=>Number(n===local)),local)
+  draft.add(0,{faces:Uint32Array.of(0,1)},'subtract')
+  s.updateRegion(local,draft)
+  assert.deepEqual(Array.from(s.owner),[0,left,0,left,local,0])
+  const before = s.edits.slice()
+  s.remove(left,s.replacement(left))
+  assert.deepEqual(Array.from(s.owner),[0,1,0,1,2,0])
+  s.remove(2,s.replacement(2))
+  assert.deepEqual(Array.from(s.owner),[0,1,0,1,1,0])
+  s.restoreFaces(before)
+  assert.deepEqual(Array.from(s.owner),[0,left,0,left,local,0])
+  s.restoreFaces(s.edits)
+  assert.deepEqual(Array.from(s.owner),[0,1,0,1,1,0])
+})
+
+test('same-color local picking uses original global colors after applying a whole model', () => {
+  const s = modelSelection()
+  s.neighbors.set([1,-1,-1, 0,2,-1, 1,3,-1, 2,-1,-1])
+  s.saveModelObjects(['left'])
+  assert.deepEqual(Array.from(s.candidate(0,0).faces),[0])
+  assert.deepEqual(Array.from(s.candidate(0,0,null,'add',false).faces),[0,1,2,3])
+  s.applyGlobalMaterial(0)
+  assert.deepEqual(Array.from(s.candidate(1,0).faces),[1])
+})
+
+test('reopened hidden model surfaces are restored when a covering local object is removed', () => {
+  const obj = {id:'saved',name:'Saved',start:0,count:3}
+  const groups = [{hex:'#AAAAAA',faces:0}, {parent:0,modelObject:'saved',hex:'#AAAAAA',underLocal:'AQ==',faces:1},
+                  {region:1,parent:0,hex:'#AAAAAA',faces:2}]
+  const s = new LocalSelection([2,2,1],new Int32Array(9).fill(-1),new Float32Array(3),groups,
+                               Uint32Array.of(0,0,0),new Uint8Array(9),[],[obj])
+  s.remove(2,0)
+  assert.deepEqual(Array.from(s.owner),[1,0,1])
+})
+
+test('local precision expands only along shared edges, and undo restores every source row', () => {
+  const labels = [0,0,1,1,0]
+  const neighbors = new Int32Array([1,-1,-1, 0,2,-1, 1,3,-1, 2,-1,-1, -1,-1,-1])
+  const groups = [{hex:'#32281E',faces:3,ratio:.6},{hex:'#524228',faces:2,ratio:.4}]
+  const selection = makeSelection(labels,neighbors,new Float32Array(5).fill(.2),groups)
+  assert.deepEqual(Array.from(selection.candidate(0,100).faces),[0])
+  const region = selection.candidate(0,0,null,'add',false)
+  assert.deepEqual(Array.from(region.faces),[0,1,2,3])
+  assert.deepEqual(Array.from(region.edges),[6,4,4,6])
+  const id = selection.commit(0,region)
+  assert.deepEqual(Array.from(selection.owner),[id,id,id,id,0])
+  assert.deepEqual(groups.map(g=>g.faces),[1,0,4])
+  assert.equal(groups[id].region,1)
+  assert.deepEqual(Array.from(selection.candidate(1,100).faces),[1])
+  assert.deepEqual(Array.from(selection.candidate(4,0).faces),[4])
+  const encoded = Buffer.from(selection.payload()[0].faces,'base64')
+  assert.deepEqual([0,4,8].map(offset=>encoded.readUInt32LE(offset)),[0,1,2])
+  selection.restoreFaces([])
+  selection.edits = []
+  selection.groups.pop()
+  selection.recount()
+  assert.deepEqual(Array.from(selection.owner),labels)
+  assert.deepEqual(groups.map(g=>g.faces),[3,2])
+  assert.equal(selection.payload().length,0)
+})
+
+test('a draft unions overlapping picks, preserves prior faces on undo and branches after redo', () => {
+  const draft = new RegionDraft(6)
+  const pick = (seed,faces) => draft.add(seed,{faces:Uint32Array.from(faces)})
+  pick(0,[0,1])
+  pick(0,[0,1,2])
+  pick(5,[5])
+  pick(2,[1,2])
+  assert.equal(draft.parts.length,3)
+  assert.deepEqual(Array.from(draft.faces()),[0,1,2,5])
+  draft.undo()
+  draft.undo()
+  assert.deepEqual(Array.from(draft.faces()),[0,1])
+  draft.redo()
+  assert.equal(draft.covered[2],1)
+  pick(4,[4])
+  assert.equal(draft.redoParts.length,0)
+  assert.deepEqual(Array.from(draft.faces()),[0,1,2,4])
+})
+
+test('merging into a local color remaps owners and remaining region parents', () => {
+  const groups = ['#AABBCC','#552211'].map(hex => ({hex,faces:3,ratio:.5}))
+  const selection = makeSelection([0,0,0,1,1,1],new Int32Array(18).fill(-1),new Float32Array(6).fill(1/6),groups)
+  selection.commit(0,{faces:Uint32Array.of(0,4)})
+  selection.commit(1,{faces:Uint32Array.of(1)})
+  const {keep,target} = selection.merge([0,2],2)
+  assert.deepEqual(Array.from(keep),[1,2,3])
+  assert.equal(target,1)
+  assert.deepEqual(Array.from(selection.owner),[1,2,1,0,1,0])
+  assert.equal(groups[2].parent,1)
+  assert.equal(groups[1].region,undefined)
+  assert.deepEqual(groups.map(g=>g.faces),[2,3,1])
+  assert.deepEqual(JSON.parse(JSON.stringify(selection.payload().at(-1))),{merge:[0,2],target:2})
+})
+
+test('model color names follow the interface language', () => {
+  assert.equal(colorName('#F75C02',false),'橙色')
+  assert.equal(colorName('#F75C02',true),'Orange')
+  assert.equal(colorName('#FFFFFF',false),'白色')
+  assert.equal(colorName('#FF0000',false),'红色')
+})
+
+test('filament menus and hover cards agree on registered, inferred and mixed color names', () => {
+  const document = {documentElement:{lang:'zh-CN'}, addEventListener() {}}
+  const pickerScript = fs.readFileSync(path.join(__dirname,'../Web/filament-picker.js'),'utf8')
+  const picker = vm.runInNewContext(pickerScript + '\n;filamentPicker',{document,window:{addEventListener() {}},colorName})
+  const hex = '#E53935'
+  const spool = {id:4,name:'Bambu PLA Basic',hex}
+  const verify = (f,name) => {
+    assert.equal(picker.details(f,[spool]).name,name)
+    assert.ok(picker.colorLabel(f).startsWith(name+' · '))
+    assert.ok(picker.colorLabel(f).endsWith(hex))
+  }
+  verify(spool,'红色')
+  verify({...spool,colorName:'我的朱红'},'我的朱红')
+  const registered = {...spool,colorName:{zh:'朱砂红',en:'Vermilion'}}
+  verify(registered,'朱砂红')
+  const mixed = {...spool,mixed:true,components:'4',ratios:'1'}
+  verify(mixed,'混色·红色')
+  document.documentElement.lang = 'en'
+  verify(registered,'Vermilion')
+  verify(spool,'Red')
+  verify(mixed,'Mixed · Red')
+})
+
+test('same-color boundary, precision endpoints and locked barriers apply to the actual flood', () => {
+  const labels = [0,0,1,1,0]
+  const neighbors = Int32Array.from([1,-1,-1,0,2,-1,1,3,-1,2,-1,-1,-1,-1,-1])
+  const groups = ['#FF0000','#0000FF'].map(hex => ({hex,faces:2,ratio:.5}))
+  groups[0].faces = 3
+  const selection = makeSelection(labels,neighbors,new Float32Array(5).fill(.2),groups)
+  const faces = (p,same) => Array.from(selection.candidate(0,p,null,'add',same).faces)
+  assert.deepEqual(faces(0,true),[0,1])
+  assert.deepEqual(faces(0,false),[0,1,2,3])
+  assert.deepEqual(faces(100,false),[0])
+  selection.setLocked(1,true,{hex:'#0000FF'})
+  assert.deepEqual(faces(0,false),[0,1])
+  assert.equal(selection.candidate(2,0,null,'add',false),null)
+})
+
+test('an editable draft subtracts intersections, replaces in single mode and replays undo and redo', () => {
+  const draft = new RegionDraft(6)
+  const stroke = (seed,faces,op) => draft.add(seed,{faces:Uint32Array.from(faces)},op)
+  stroke(1,[0,1,2],'add')
+  stroke(4,[4,5],'add')
+  stroke(1,[1,2,3,4],'subtract')
+  assert.deepEqual(Array.from(draft.faces()),[0,5])
+  draft.undo()
+  assert.deepEqual(Array.from(draft.faces()),[0,1,2,4,5])
+  draft.redo()
+  stroke(3,[3,4],'replace')
+  assert.deepEqual(Array.from(draft.faces()),[3,4])
+  draft.undo()
+  assert.deepEqual(Array.from(draft.faces()),[0,5])
+  assert.equal(draft.anchor,0)
+})
+
+test('edit, lock, deletion and history replay preserve face ownership and the original global colors', () => {
+  const labels = [0,1,0,1,0]
+  const groups = ['#FF0000','#0000FF'].map(hex => ({hex,faces:0,ratio:0}))
+  const selection = makeSelection(labels,new Int32Array(15).fill(-1),new Float32Array(5).fill(.2),groups)
+  selection.recount()
+  selection.commit(0,{faces:Uint32Array.of(0,1,4)})
+  const edit = new RegionDraft(5,Uint8Array.from(selection.owner,id=>Number(id===2)),2)
+  edit.add(1,{faces:Uint32Array.of(1)},'subtract')
+  selection.updateRegion(2,edit)
+  assert.deepEqual(Array.from(selection.owner),[2,1,0,1,2])
+  const before = selection.edits.slice()
+  selection.setLocked(2,true,{hex:'#CCAACC'})
+  assert.throws(()=>selection.commit(0,{faces:Uint32Array.of(0)}),/Locked/)
+  assert.throws(()=>selection.updateRegion(2,edit))
+  selection.setLocked(2,false)
+  selection.remove(2,0)
+  assert.deepEqual(Array.from(selection.owner),labels)
+  selection.restoreFaces(before)
+  assert.deepEqual(Array.from(selection.owner),[2,1,0,1,2])
+  const since = selection.edits.length
+  const cols = [{hex:'#FF0000',faces:2,ratio:.4},{hex:'#0000FF',faces:1,ratio:.2},{hex:'#FF0000',region:1,parent:0,faces:2,ratio:.4}]
+  groups.splice(0,groups.length,...cols)
+  selection.edits=before
+  selection.merge([1,2],2)
+  selection.restoreFaces(selection.edits)
+  assert.deepEqual(Array.from(selection.owner),[1,1,0,1,1])
+  assert.ok(since>0)
+})
+
+test('precision follows connected texture colors along a stripe, independent of distance', () => {
+  // From 0 a long similar stripe continues through 1, 2 and 3. Face 4
+  // touches the seed directly and has the same simplified color, but a different tint.
+  const labels = [0,0,0,1,0,0]
+  const neighbors = Int32Array.from([1,4,-1, 0,2,-1, 1,3,-1, 2,-1,-1, 0,5,-1, 4,-1,-1])
+  const raw = Uint8Array.from([100,102,103,104,180,100].flatMap(v => [v,v,v]))
+  const groups = [{hex:'#777777'}, {hex:'#888888'}]
+  const selection = makeSelection(labels,neighbors,new Float32Array(6),groups,raw)
+  const faces = (precision,same) => Array.from(selection.candidate(0,precision,null,'add',same).faces)
+  assert.deepEqual(faces(95,true),[0,1,2])
+  assert.deepEqual(faces(95,false),[0,1,2,3])
+  assert.deepEqual(faces(99,true),[0])
+  assert.deepEqual(faces(30,true),[0,1,4,2,5])
+  assert.deepEqual(faces(100,false),[0])
+})
+
+test('reset restores the entry mask and is one undoable selection change', () => {
+  for (const initial of [null, Uint8Array.of(1,0,0,1)]) {
+    const draft = new RegionDraft(4,initial)
+    const original = initial ? [0,3] : []
+    draft.add(1,{faces:Uint32Array.of(1,2)},'replace')
+    draft.reset()
+    assert.deepEqual(Array.from(draft.faces()),original)
+    assert.equal(draft.changedFaces,0)
+    assert.equal(draft.anchor,-1)
+    draft.undo()
+    assert.deepEqual(Array.from(draft.faces()),[1,2])
+    assert.equal(draft.anchor,1)
+    draft.redo()
+    assert.deepEqual(Array.from(draft.faces()),original)
+    draft.add(2,{faces:Uint32Array.of(2)})
+    draft.undo()
+    assert.equal(draft.changedFaces,0)
+    assert.deepEqual(Array.from(draft.faces()),original)
+  }
+})

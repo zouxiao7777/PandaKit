@@ -1,0 +1,41 @@
+--- a/src/slic3r/GUI/MainFrame.cpp
++++ b/src/slic3r/GUI/MainFrame.cpp
+@@ -3028,6 +3028,10 @@
+         [mainFrame](wxCommandEvent &) { mainFrame->view_zoom_to_fit(); }, "", nullptr, [can_change_view]() { return can_change_view(); }, mainFrame);
+ #endif
+ }
++
++#ifdef __APPLE__
++extern "C" void PandaKitStartStudioMenu(void);
++#endif
+ 
+ void MainFrame::init_menubar_as_editor()
+ {
+@@ -3947,6 +3951,9 @@
+     if (helpMenu)
+         m_menubar->Append(helpMenu, wxString::Format("&%s", _L("Help")));
+     SetMenuBar(m_menubar);
++#ifdef __APPLE__
++    PandaKitStartStudioMenu();
++#endif
+ 
+ #endif
+ 
+--- a/src/slic3r/CMakeLists.txt
++++ b/src/slic3r/CMakeLists.txt
+@@ -792,6 +792,7 @@
+ 
+ if (APPLE)
+     list(APPEND SLIC3R_GUI_SOURCES
++            GUI/PandaKitStudioMenu.mm
+             Utils/RetinaHelperImpl.mm
+             Utils/MacDarkMode.mm
+             Utils/MacUtils.mm
+@@ -811,6 +812,7 @@
+             GUI/wxMediaCtrl3.h
+             GUI/WindowShadowMac.mm
+         )
++    set_source_files_properties(GUI/PandaKitStudioMenu.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc" SKIP_PRECOMPILE_HEADERS ON)
+     FIND_LIBRARY(DISKARBITRATION_LIBRARY DiskArbitration)
+ else ()
+     list(APPEND SLIC3R_GUI_SOURCES

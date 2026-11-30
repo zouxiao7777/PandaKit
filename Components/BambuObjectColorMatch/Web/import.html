@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>模型配色匹配</title>
+    <link rel="stylesheet" href="import.css" />
+    <link rel="stylesheet" href="filament-picker.css" />
+  </head>
+  <body>
+    <header>
+      <div class="file">
+        <strong id="modelName">模型配色匹配</strong>
+        <div id="projectName"></div>
+      </div>
+      <div id="objectPicker" hidden><span data-t="projectObject"></span><button id="objectList" type="button" aria-haspopup="dialog"></button></div>
+      <button id="open" data-t="open"></button><button id="current" data-t="edit"></button
+      ><div id="sourcePicker">
+        <button id="projects" aria-expanded="false" aria-controls="sourcePanel" data-t="library"></button>
+        <div id="sourcePanel" popover="manual" hidden>
+          <section><div class="sourceHeading"><strong data-t="running"></strong><button id="refreshProjects" data-t="refresh"></button></div>
+            <div id="runningList"></div></section>
+          <section><div class="sourceHeading"><strong data-t="devices"></strong><button id="refreshDevices" data-t="refresh"></button></div>
+            <div id="deviceList" aria-live="polite"></div></section>
+          <section id="objectSource" hidden><button class="sourceAction" id="sourceObject" data-t="projectPalette"></button></section>
+          <section><button class="sourceAction" id="sourceFile" data-t="other"></button></section>
+          <section><button class="sourceAction" id="sourceSample" data-t="sample"></button></section>
+        </div>
+      </div><select id="lang" aria-label="Language">
+        <option value="zh">中文</option>
+        <option value="en">English</option>
+      </select>
+    </header>
+    <main>
+      <nav class="steps">
+        <button id="step1" data-t="step1"></button><span aria-hidden="true">›</span>
+        <button id="step2" data-t="step2"></button><span class="grow"></span><span id="stats"></span>
+        <div class="layoutSwitch">
+          <button type="button" id="layoutStack" aria-pressed="false" data-t="stacked"></button>
+          <button type="button" id="layoutSide" aria-pressed="true" data-t="sideBySide"></button>
+        </div>
+        <button id="triple" data-t="triple" aria-pressed="false"></button>
+        <details id="viewOptions"><summary data-t="views"></summary>
+          <div id="viewChecks">
+            <label><input type="checkbox" value="raw"><span data-t="raw"></span></label>
+            <label><input type="checkbox" value="reduced"><span data-t="reduced"></span></label>
+            <label><input type="checkbox" value="after"><span data-t="after"></span></label>
+          </div>
+        </details>
+      </nav>
+      <div id="workspace" data-layout="side">
+        <div id="previewColumn">
+          <section class="viewport">
+            <canvas id="model" aria-label="模型颜色比较"></canvas>
+            <div id="paneLabels"></div>
+            <div id="peerPointers" aria-hidden="true" hidden></div>
+            <div id="empty"></div>
+            <div class="viewportActions">
+              <div id="previewModes" role="group" aria-describedby="pickShortcut" hidden>
+                <div class="modeSegments">
+                  <button id="browseMode" type="button" aria-pressed="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path id="modelCube" d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 5v10"/></svg>
+                    <span data-t="browseMode"></span>
+                  </button>
+                  <button id="pickMode" type="button" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5m-6-3 4-4a2 2 0 0 1 3 3l-4 4m-2-3-9 9-1 4 4-1 9-9"/></svg>
+                    <span id="pickLabel"></span>
+                  </button>
+                </div>
+                <small id="pickShortcut"></small>
+              </div>
+              <button id="reset" type="button" data-t="reset" hidden></button>
+            </div>
+          </section>
+          <div class="previewToolbar">
+            <div id="pickTools" hidden>
+              <div class="scopeTools">
+                <select id="pickScope"><option value="global" data-t="globalPick"></option><option value="local" data-t="localPick"></option><option value="object" data-t="objectPick"></option></select>
+                <label class="mixSwitch" id="sameColorControl" hidden><span data-t="sameColor"></span><input type="checkbox" role="switch" id="sameColor" aria-describedby="sameColorTip" checked><span class="switchTrack" aria-hidden="true"></span></label>
+              </div>
+              <div id="modelPickTools" class="toolGroup" hidden>
+                <button id="chooseModels" data-t="chooseByName" aria-haspopup="dialog"></button>
+                <span id="modelPickCount" role="status"></span>
+                <button id="saveModels" class="primary" data-t="commitDraft"></button>
+                <button id="clearModels" data-t="clearSelection"></button>
+              </div>
+              <div id="precisionControl" hidden><span class="precisionScale"><span data-t="rough"></span><button type="button" id="precisionDown">−</button><input id="precision" type="range" min="0" max="100" step="1" value="70"><button type="button" id="precisionUp">+</button><span data-t="fine"></span><output id="precisionValue"></output></span><small data-t="precisionTip"></small></div>
+              <div id="operationGroup" class="toolGroup" hidden>
+                <span id="selectionMode" role="status"></span>
+                <button id="multiRegion" data-t="multiRegion" hidden></button>
+                <div class="operations" id="areaOperations" hidden>
+                  <button id="addArea" data-t="addArea" aria-pressed="true"></button>
+                  <button id="subtractArea" data-t="subtractArea" aria-pressed="false"></button>
+                </div>
+              </div>
+              <div id="draftControls" hidden>
+                <div class="toolGroup historyTools">
+                  <button id="undoPick" data-t="undo"></button><button id="redoPick" data-t="redo"></button><button id="resetPick" data-t="resetPick"></button>
+                </div>
+                <div class="toolGroup"><button id="commitDraft" class="primary"></button><button id="cancelDraft" data-t="cancel"></button></div>
+              </div>
+              <button id="allPreview" class="allColors" data-t="all" hidden></button>
+            </div>
+          </div>
+        </div>
+        <div id="previewDivider" role="separator" aria-orientation="vertical" aria-controls="previewColumn colorPanel" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>
+        <section class="match" id="colorPanel">
+          <div class="bar">
+            <div>
+              <h1 data-t="mapping"></h1>
+              <p id="hint"></p>
+            </div>
+            <span class="grow"></span>
+            <div id="mixControls" hidden>
+              <label class="mixSwitch">
+                <span data-t="allowMix"></span>
+                <input type="checkbox" role="switch" id="allowMix">
+                <span class="switchTrack" aria-hidden="true"></span>
+              </label>
+              <button id="loadKit" data-t="officialKit"></button>
+              <button id="openMix" data-t="editMix" hidden></button>
+            </div>
+            <div id="objectHistory" hidden>
+              <button id="undoObject" data-t="undoObject"></button><button id="redoObject" data-t="redoObject"></button>
+            </div>
+            <button id="multiRows" data-t="multiRows" hidden></button>
+            <button id="all" class="allColors" data-t="all" hidden></button>
+          </div>
+          <div id="mergeTools" hidden>
+            <span id="mergeCount"></span>
+            <span data-t="adopt"></span><div class="mergePicker"><select id="mergeColor"></select></div>
+            <button id="commitMerge" class="primary" data-t="commitMerge"></button>
+            <button id="cancelMerge" data-t="cancel"></button>
+          </div>
+          <div id="simplifyControls">
+            <div class="params">
+              <label><span data-t="limit"></span> <input type="number" id="count" min="1" max="32" value="4" step="1"></label>
+              <label><input type="checkbox" id="auto"> <span data-t="auto"></span></label>
+              <button id="advanced" data-t="advanced" aria-expanded="false"></button>
+              <button id="regroup" data-t="regroup"></button>
+            </div>
+            <div id="advancedPanel" class="params" hidden>
+              <label><span data-t="smooth"></span> <input id="smooth" type="range" min="0" max="10" value="5"> <output id="smoothValue">5</output></label>
+              <label><span data-t="gap"></span> <input id="gap" type="number" min="0" max="5" step=".01" value="0"> %</label>
+            </div>
+            <div id="chips"></div>
+          </div>
+          <div class="scroll" id="tableArea">
+            <table>
+              <thead>
+                <tr>
+                  <th data-t="source"></th>
+                  <th data-t="area"></th>
+                  <th data-t="filament"></th><th data-t="objectActions"></th>
+                </tr>
+              </thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer>
+      <div class="feedback" role="status" id="status"></div>
+      <span class="grow"></span
+      ><label
+        ><span data-t="height"></span>
+        <input id="height" type="number" step="any" min="0.001" max="10000" /> mm</label
+      ><button id="refine" data-t="refine" hidden></button><button id="openResult" data-t="studio" hidden></button
+      ><button id="back" data-t="back" hidden></button><button id="next" class="primary" data-t="next"></button><button id="save" data-t="save" disabled></button><button id="add" class="primary" data-t="add" disabled></button>
+    </footer>
+    <dialog id="chooseObjectsDialog" class="objectDialog" aria-labelledby="chooseObjectsTitle">
+      <form method="dialog"><h2 id="chooseObjectsTitle"></h2><div id="chooseObjectsList"></div>
+        <div class="dialogActions"><button value="cancel" data-t="cancel" type="submit" formnovalidate></button><button id="acceptObjects" value="apply" class="primary" data-t="confirm"></button></div>
+      </form>
+    </dialog>
+    <dialog id="regionOverlapDialog" class="objectDialog" aria-labelledby="regionOverlapTitle" aria-describedby="regionOverlapMessage">
+      <form method="dialog">
+        <h2 id="regionOverlapTitle" data-t="regionOverlapTitle"></h2>
+        <p id="regionOverlapMessage"></p>
+        <div class="dialogActions"><button value="keep" data-t="keepExisting" autofocus></button><button value="overwrite" class="primary" data-t="overwriteExisting"></button></div>
+      </form>
+    </dialog>
+    <dialog id="replacePaintDialog" class="objectDialog" aria-labelledby="replaceTitle">
+      <form method="dialog"><h2 id="replaceTitle" data-t="replaceTitle"></h2><p id="replacePaintMessage"></p>
+        <div class="dialogActions"><button value="cancel" data-t="cancel" autofocus></button><button value="apply" class="primary" data-t="applyWhole"></button></div>
+      </form>
+    </dialog>
+    <dialog id="deleteDialog" aria-labelledby="deleteTitle">
+      <h2 id="deleteTitle" data-t="deleteTitle"></h2><p id="deleteMessage"></p>
+      <div class="dialogActions"><button id="keepObject" data-t="cancel" autofocus></button><button id="deleteObject" data-t="delete"></button></div>
+    </dialog>
+    <dialog id="mixDialog" aria-labelledby="mixTitle">
+      <header><h2 id="mixTitle" data-t="openMix"></h2><button id="closeMix" data-t="closeMix"></button></header>
+      <section>
+        <label for="mixTarget" data-t="mixTarget"></label>
+        <div class="mixLine"><i id="mixGoalChip" class="swatch"></i><select id="mixTarget"></select>
+          <button id="autoMix" data-t="autoMix"></button></div>
+        <div class="mixSection"><strong data-t="baseFilaments"></strong></div>
+        
+        <label class="mixLine mixScope"><span data-t="recipeScope"></span><select id="recipeScope"><option value="all" data-t="allBases"></option><option value="palette" data-t="paletteLibrary"></option></select></label>
+        <div id="mixParts"></div><button id="thirdMix"></button>
+        <div class="mixResult"><i id="mixChip" class="swatch"></i><div><strong id="mixHex"></strong><small id="mixMethod"></small></div></div>
+        <div id="mixMessage" role="status"></div>
+      </section>
+      <footer><span class="grow"></span><button id="createMix" class="primary" data-t="createMix"></button></footer>
+    </dialog>
+    <div id="sameColorTip" role="tooltip" data-t="sameColorTip" hidden></div>
+    <aside id="objectSnapshot" role="tooltip" hidden>
+      <canvas aria-hidden="true"></canvas><strong></strong>
+    </aside>
+    <aside id="regionPalette" role="tooltip" hidden>
+      <strong></strong><ul></ul>
+    </aside>
+    <div id="pickCards" aria-hidden="true" hidden></div>
+    <script src="mesh.js"></script>
+    <script src="filament-picker.js"></script>
+    <script src="local-selection.js"></script>
+    <script src="mix.js"></script>
+    <script src="import.js"></script>
+  </body>
+</html>

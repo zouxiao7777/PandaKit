@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for testname in core localization; do
+    xcrun clang -Wno-incompatible-pointer-types -fobjc-arc -framework AppKit -IComponents/AutoSave "Tests/${testname}_tests.m" Components/AutoSave/*.m -o "$tmp/$testname"
+    "$tmp/$testname"
+done
+xcrun clang++ -std=c++17 -fobjc-arc -framework AppKit Integrations/AppKit/Tests/placement.mm -o "$tmp/menu"
+"$tmp/menu"
+xcrun swiftc Sources/SingleInstance.swift Tests/SingleInstanceTests.swift -o "$tmp/single-instance"
+"$tmp/single-instance"
+xcrun swiftc Components/BambuPlatePreview/Sources/{Mapping,Language}.swift Tests/PrintCardTests.swift -o "$tmp/print-cards"
+"$tmp/print-cards" Tests/Fixtures/p1s-cards.png
+if [[ $# -gt 0 ]]; then
+    xcrun swiftc Installer/Installation.swift Tests/InstallerRoundTrip.swift -o "$tmp/install-test"
+    "$tmp/install-test" "$@"
+fi

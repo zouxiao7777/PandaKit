@@ -1,0 +1,15 @@
+newmtl Chalk
+Kd 0.96 0.89 0.72
+
+newmtl Coral
+Kd 0.82 0.17 0.1
+
+newmtl Slate
+Kd 0.11 0.23 0.28
+
+newmtl Glass
+Kd 0.99 0.7 0.21
+
+newmtl Sea
+Kd 0.15 0.51 0.54
+
