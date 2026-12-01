@@ -1,0 +1,29 @@
+Info.plist
+  s_7c75be6f3b0967::t_755575a66a9524 8-9
+README.en.md
+  s_7c75be6f3b0967::t_b1efe86928af2d 19
+README.md
+  s_7c75be6f3b0967::t_68aad0a76719b8 19
+Sources/HomeBackdrop.swift
+  s_7c75be6f3b0967::t_4cf9315a188686 1-42
+Sources/ProjectHome.swift
+  s_7c75be6f3b0967::t_eb8497426db619 5,11,19,34-39,43,45,79,82-104,106,109-110,113-114
+Sources/main.swift
+  s_7c75be6f3b0967::t_6fd03dd8844a8b 56-58,83,220-226,231-233,245-252,255-257,268
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2611301834.38",
+  "base_commit_sha": "e6e20bf97ae329a56e58aaab6d91ec003eeef147",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
