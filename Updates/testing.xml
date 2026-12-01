@@ -1,0 +1,18 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>PandaKit</title>
+        <item>
+            <title>0.8.44</title>
+            <pubDate>Tue, 01 Dec 2026 22:21:43 +0800</pubDate>
+            <sparkle:fullReleaseNotesLink>https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.44</sparkle:fullReleaseNotesLink>
+            <sparkle:version>54</sparkle:version>
+            <sparkle:shortVersionString>0.8.44</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<p>临时签名测试版。更新后 macOS 可能要求重新授权录屏和辅助功能。</p><p>Ad-hoc test build. macOS may ask for Screen Recording and Accessibility permissions again.</p>
+]]></description>
+            <enclosure url="https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.44/PandaKit-0.8.44-update.zip" length="3899408" type="application/octet-stream" sparkle:edSignature="E25LSP2a+BVV6h8OKEPHFt8rU4YR3/oYQCe9voQ8lddKR0BykTQBvgCPDKNNW0Ydm7nRJHO8098Qrh1qI9PeDg=="/>
+        </item>
+    </channel>
+</rss>
