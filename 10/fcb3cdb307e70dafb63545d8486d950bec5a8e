@@ -1,0 +1,21 @@
+README.en.md
+  s_e9fbca592e5bc4::t_cf4ba46cca1df3 28-29,97,99-100,102,104-106
+README.md
+  s_e9fbca592e5bc4::t_06a61f6b827736 28-29,97,99-100,102,104-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "10fcb3cdb307e70dafb63545d8486d950bec5a8e",
+  "prompts": {},
+  "sessions": {
+    "s_e9fbca592e5bc4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2323d-f14d-7373-95a9-2e498186a7ce",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
