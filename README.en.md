@@ -1,83 +1,112 @@
 # PandaKit
 
-[简体中文](README.md) · [macOS installation](#install-and-select-a-project) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
+[简体中文](README.md) · [Installation and updates](#install) · [Download the macOS test build](https://github.com/zouxiao7777/PandaKit/releases) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
 
-PandaKit is a color-management and project utility for Bambu Studio on macOS. Open the standalone app and choose a Studio project, or invoke a tool directly from the project you are working on in Studio. Both routes use the same running application, editor and preferences.
+PandaKit maps the colors of a 3D model to the filaments you have in Bambu Studio on your Mac. Follow the watermelon in the three previews below. Its flesh is bright red in the textured OBJ, stays red in the eight-color target, and turns pink when matched to the closest single filament in the project. You can pick a different spool, try a blend, or recolor just one patch before handing the model back to Studio.
 
-| Group | Command | When to use it |
-| --- | --- | --- |
-| Color Management | Import and Match Colors | Convert a model with materials, textures or vertex colors into a 3MF painted with your available filaments. |
-| Color Management | Recolor Selected Object | Edit filament assignments on one or more objects in an existing Studio project. |
-| Utilities | Print Color Check | Check the planned colors against the actual AMS slot assignments before sending a plate. |
-| Utilities | AutoSave | Save named projects at a regular interval or save a particular Studio project immediately. |
+![The same panda in three linked views, showing the original texture, eight target colors, and five single filaments used by the suggested mapping](Docs/screenshots/panda/overview-en.webp)
 
-![Matching the sample lighthouse to a filament palette](Docs/screenshots/match-en.png)
-
-## Install and select a project
-
-If you already have 0.8.44 or later, click **Check for Updates** in the lower-left corner of the workspace. Use **Source** next to it to select a download source. Automatic mode tries GitHub first, then gh-proxy.com and ghproxy.net on connection failures. PandaKit verifies the signatures on the feed and the update archive. For a first installation, download the DMG from the newest test build on [GitHub Releases](https://github.com/zouxiao7777/PandaKit/releases). These builds use ad-hoc signing and have no Apple notarization. macOS may display a developer verification warning the first time you open the installer.
-
-1. On an Apple silicon Mac running macOS 14 or later, open the PandaKit DMG, run **PandaKit Installer**, then choose **Install PandaKit**. The installer places the app in `~/Applications/PandaKit.app` and also supports updates and removal. If macOS asks for Screen Recording or Accessibility access again after an update, open **App permissions** in the lower-left corner of the workspace. Starting with 0.8.44, **Check for Updates** in the lower-left corner checks GitHub. PandaKit also checks periodically. Enable automatic download and installation under **PandaKit → Software Updates**.
-2. In **PandaKit Workspace**, use **Select a 3MF project** to pick a running project or one of the ten most recently used projects. Process IDs distinguish running projects with identical names. The **Other** group lets you choose a 3MF file or create a blank Studio project. The **circular refresh arrow** updates the list. The **Bambu Studio icon with the up-right arrow** brings a running project forward or opens the selected file. Print Color Check opens in a centered window that you can enlarge. Find **About PandaKit** in the lower-right corner of the workspace. Launching PandaKit again or invoking it from Studio uses the same PandaKit instance.
-3. From an official Studio installation, click a command on the floating toolbar over the current project. Hover for details. AutoSave displays its interval or off state. Drag the panda handle to move the toolbar and use the arrow to collapse it. The PandaKit menu-bar item controls toolbar visibility and interface language. A source integration adds the same commands to the File menu of a custom Studio build. [Studio integration](Integrations/AppKit/README.md)
-4. Model import and object editing require the macOS desktop build of Blender with its bundled Python. AutoSave and Print Color Check work independently. Import supports OBJ, GLB/glTF, PLY, FBX and STL, plus supported subsets of 3MF, AMF and SVG. STEP/STP requires an Open CASCADE runtime. With uv installed, run `Components/BambuObjectColorMatch/setup-step.sh` to set it up.
-
-![The standalone workspace with the project picker and both command groups](Docs/screenshots/workspace-en.png)
-
-If older companion apps still appear in the Studio Services menu, open macOS **System Settings → Keyboard → Keyboard Shortcuts → Services → General** and turn off their PandaKit, import, recolor and print-check entries.
-
-![Compact English Studio toolbar](Docs/screenshots/toolbar-en.png)
-
-Click **App permissions** in the lower-left corner of the workspace for guided Accessibility and Screen Recording setup. Hover over the button to see what each permission enables. The dialog also opens either settings pane directly. Click the globe and current language next to it to switch between Simplified Chinese and English.
-
-## Color Management
-
-### Import, simplify and compare
-
-- Drop a model into the import window or select a file. For textured OBJ files, keep the MTL and referenced textures at their expected locations. To try the lighthouse in the screenshots, download both the OBJ and its companion MTL. [Harbor Light sample](Examples/Harbor-Light)
-- In **Simplify Colors**, choose an automatic palette size or request 1–32 target colors. Adjust boundary smoothing and small-region handling and inspect each color’s share of the surface area. Compare the original with the target colors before proceeding to filament matching.
-- The original, target print and matched filament previews each show a color count. Switch between two panes and three-way comparison. The default side-by-side workspace reserves enough space for the color list and gives the rest to the preview. Drag the divider or switch to a stacked layout. Main work windows open at the available desktop size with the normal title bar and macOS menu bar.
-- Drag to rotate, use the mouse wheel to zoom, slide two fingers on a trackpad to pan, or pinch to zoom. The panes share the camera. Reset the view inside the preview and switch between 3D navigation and color picking. A tap of Command over the preview toggles the mode. Picking reveals the selection tools. Hover over the model to inspect the color name and hex value.
-
-![Original and target print colors in the simplification step](Docs/screenshots/simplify-en.png)
-
-### Three ways to select surfaces
-
-| Mode | Behavior |
+| What would you like to do? | Start here |
 | --- | --- |
-| Global selection | Find surfaces assigned to the same target color and choose a filament for the group. Local selection can distinguish disconnected areas with the same color. |
-| Local selection | Select a connected region. Adjust precision with the slider or the + / − keys. **Same color only** restricts selection at color boundaries. Switch from a single region to multiple regions even after selecting the first area. The current multi-region edit supports add, subtract, undo, redo and reset. |
-| Object selection | When the file retains object identity, select whole objects in the preview or select several by name. Saving creates one **Model object: name** entry per object in a separate group. Hover over the cube icon to see an enlarged snapshot. |
+| Color a model you just downloaded | **Import and Match Colors** → [Import and simplify](#import) → [Match filaments](#match) |
+| Change the flesh, rind, or a whole object | **Pick color** in the matching view → [Select surfaces](#select) |
+| Make a color from the spools you have | **Enable color mixing** → [Mix and export a 3MF](#mix) |
+| Recolor an already painted Studio project | **Recolor Selected Object** → [Edit a saved project](#edit) |
+| Check which spool will print each part of a sliced plate | **Print Color Check** → [Check AMS assignments](#check) |
+| Save the current project now or on a timer | **AutoSave** → [Set a save interval](#autosave) |
 
-A single-color local region keeps its color name. A region spanning several colors is labeled **Multiple colors @ Region N**. Hover over its palette icon for the complete list of swatches, names and hex values. When a new local region overlaps a saved one, choose to replace the overlap or keep the existing assignment. Global and local assignments can override parts of a whole object. Applying a new filament to the entire object asks for confirmation if it would replace existing surface assignments. Lock, delete, merge, undo and redo help manage the list. Saving a color object changes filament assignment while preserving the per-face colors of the target print preview.
+<a id="install-and-select-a-project"></a>
+<a id="install"></a>
+## Install, update, and choose a project
 
-### Filament sources and blends
+1. On an **Apple silicon Mac running macOS 14 or later**, download the installer ending in `macOS-arm64.dmg` from the newest test release, for example `PandaKit-0.8.45-macOS-arm64.dmg`. Open **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [GitHub Releases](https://github.com/zouxiao7777/PandaKit/releases)
+2. Test builds are ad-hoc signed and have no Apple notarization. macOS may display a developer verification warning on first launch. Accessibility lets PandaKit invoke Studio’s save command and change slot selections. Screen Recording lets it read filament cards and identify selections on the Studio canvas. Manage these permissions in System Settings, accessible from **App permissions** in the workspace. macOS may ask again after an update.
+3. **Version 0.8.44 and later** can **Check for Updates** from the lower-left corner of the workspace. Automatic download and installation are available under **Software Updates** in the app menu. **Starting with 0.8.45**, the adjacent **Source** control tries GitHub first in automatic mode, then `gh-proxy.com` and `ghproxy.net` on connection failures. You can also select a source manually. Sparkle verifies the signatures on the feed and update archive. [Testing feed](Updates/testing.xml)
+4. In **PandaKit Workspace**, pick a running Studio project, one of the ten recent projects, or a 3MF on disk. You can also start a blank project. The circular arrow refreshes the list. The Studio icon opens the file or brings its window forward. Use the globe to switch between Simplified Chinese and English. Process IDs distinguish running projects with the same name. Opening a tool from Studio or the workspace reuses the same PandaKit instance.
 
-Load filaments from a running Studio project, a saved 3MF, an attached printer’s reported slots or the sample palette. Registered color names appear in the list, picker and hover panels alongside slot numbers and hex values. A color-value-based name fills in when a registered name is unavailable. Device reads use Studio’s installed networking plugin and its authenticated connection. If the cloud directory is unavailable, try **Studio Current Device** to query the active printer.
+![The workspace with the watermelon panda project selected and controls for language, updates, and download source](Docs/screenshots/panda/workspace-en.webp)
 
-The editor starts with single-filament matches. Enable mixing to compare blends of two or three compatible base filaments, use the official PLA Palette set for a supported machine, or specify your own components and percentages. The exported 3MF carries the face assignments and recipes. The spool actually loaded, surface finish and print settings also influence the physical result.
+In the official Studio app, the floating toolbar opens the color tools and AutoSave. Drag the panda handle to move it, use the arrow to collapse it, and toggle its visibility from the PandaKit menu-bar item. In Studio’s send dialog, a separate **Check colors** button appears above the plate thumbnail. A custom Studio build can add these commands to the File menu. [Studio menu integration](Integrations/AppKit/README.md)
 
-### Edit an existing object and return to Studio
+![Studio toolbar showing the two color commands and a five-minute AutoSave interval](Docs/screenshots/panda/toolbar-en.webp)
 
-Save an editable project in Studio, select one or more objects and invoke **Recolor Selected Object**. When Studio reports no selection and the project contains a single editable object, PandaKit loads it directly. In projects with multiple objects, PandaKit matches selected rows in Studio’s object tree and can read the canvas selection from the same Studio window through macOS. If the selection is unavailable or the names are ambiguous, the project object list opens for manual selection. The list works without Screen Recording access. Existing objects enter at filament matching and can return to simplification. Add a newly imported model to the chosen project, save an edited project as a copy, or write back to the original with a backup. Reopen the updated project in Studio and slice again.
+<a id="import"></a>
+## Import a textured OBJ
 
-## Utilities
+1. Install the macOS desktop build of Blender with its bundled Python. Open **Import and Match Colors**, then drop an OBJ into the window or choose a file. For this example, the OBJ (`吃西瓜的熊猫-原模型.obj`), its referenced `.mtl`, and the base-color image (`熊猫3d模型_basecolor.jpg`) are in the same folder. For other models, preserve the relative texture paths used in the MTL.
+2. PandaKit read **1,972,557 triangles and 52,998 face colors** from this OBJ. Under **Simplify colors**, enter **8** and click **Apply simplification**. Check whether the eye patches, seeds, and rind stripes are still distinct. Use **Auto count** or choose 1–32 target colors. **Advanced** lets you adjust boundary smoothing and the area threshold for merging small patches.
+3. Drag to orbit and use the mouse wheel to zoom. On a trackpad, slide two fingers to pan or pinch to zoom. The panes share a camera. Switch between two and three views, choose a stacked or side-by-side layout, or drag the divider. Tap ⌘ over the preview to switch between navigation and picking.
 
-**Print Color Check.** Slice the plate, open **Send Print Job** and click **Check colors** at the top of the left preview. The standalone workspace also has an entry under **Utilities**. Project colors appear on the left and the current job’s AMS colors on the right. **3D navigation** moves both models together. The mouse wheel zooms. On a trackpad, slide two fingers to pan or pinch to zoom. In **Inspect color**, the pointer marks the same spot on each model. Click the model to identify its filament. Unassigned regions appear gray in the AMS view.
+![Original texture alongside the eight-color target, with dark eye patches, seeds, red flesh, and two greens still visible](Docs/screenshots/panda/simplify-en.webp)
 
-The filament cards show the project material, assigned slot and nozzle details provided by Studio. Click a card to see the printer’s available choices and their compatibility for that filament. Refresh rereads the available printer filaments. Select a slot and click **Confirm** to preview it. An unreadable slot has a warning you can click to choose manually. Tap Command over the preview to switch between navigation and color inspection. **Save** updates the open job and closes the window after verifying its assignments. **Close** discards pending changes. A neutral badge marks each selected filament whose color differs noticeably from the project color. The picker shows the remaining filament sector from each Studio reel. Sending the job remains a separate action in Studio. Reading uses macOS Screen Recording permission and changing a slot uses Accessibility. Slot changes have been tested on H3C in single-nozzle-diameter mode, and compact card reading on P1S.
+To try the import steps with a model included in the repository, download the Harbor Light OBJ and its MTL into the same folder. [Sample OBJ](Examples/Harbor-Light/Harbor-Light.obj) · [Companion MTL](Examples/Harbor-Light/Harbor-Light.mtl)
 
-![Inspecting actual AMS slot colors and the used project filaments](Docs/screenshots/print-check-en.png)
+The importer also reads GLB/glTF, PLY, FBX, STL, and supported subsets of 3MF, AMF, and SVG. Available colors depend on the file’s materials, textures, or vertex colors. STEP/STP requires Open CASCADE. Run the setup script from a source checkout with uv installed. AutoSave and Print Color Check work independently of Blender. [STEP runtime setup](Components/BambuObjectColorMatch/setup-step.sh)
 
-**AutoSave.** Save a new project once in Studio, then choose an interval from one minute to 30 days, entered in minutes or hours. Click **OK** to apply the new schedule immediately. **Cancel** or closing the window discards your edits. PandaKit uses Accessibility to invoke Studio’s own save command. It defers saves during text entry and while dialogs are open. The settings window includes a manual save for the targeted project. PandaKit recognizes the legacy AutoSave extension and its preferences to avoid duplicate timers for the same Studio process.
+<a id="match"></a>
+## Match colors to the project’s filaments
 
-![AutoSave interval, manual save and access status](Docs/screenshots/autosave-en.png)
+Click **Next · Match filaments**, then **Filament source → Load filaments from 3MF** and select `吃西瓜的熊猫-PandaKit演示.3mf`. This H3C project contains **12 filament entries**, including an existing blend. PandaKit starts with single filaments. Here, the eight targets matched to **five distinct single filaments**. The red flesh (`#F21A13`) covers 7.0% of the surface and maps to **filament 4, pink PLA Basic** (`#F55A74`). Choose another filament from that row to see its effect on the model.
 
-For update-enabled releases, run `./Scripts/publish-update.sh` after packaging (add `--adhoc` for test builds). It signs the installer's app ZIP with the PandaKit update key in the macOS keychain. Upload the versioned `*-update.zip` to its GitHub Release. After publishing, copy the generated XML into `Updates/` on the main branch. Stable releases advance both feeds. Prereleases advance only the testing feed.
+![The eight target colors alongside their filament preview, with surface coverage, filament numbers, names, and hex values in the table](Docs/screenshots/panda/match-en.webp)
 
-## Build and test
+Other sources include a running project, a connected printer, and the built-in P1S PLA sample palette. Reading printer filaments uses Studio’s network plugin, an active Studio sign-in, and an online printer. If the device directory is unavailable, try **Current Studio printer**. Numbers in a 3MF identify project filaments. Print Color Check reads the actual AMS slots selected for a send task.
 
-Install Xcode Command Line Tools or Xcode on an Apple silicon Mac. Use a recent macOS SDK with the ScreenCaptureKit window picker. Development builds default to `build/Development.noindex/`. For updates, replace the installed app using the installer and keep historical releases as DMG or ZIP archives.
+<a id="select"></a>
+## Select just the surface you want
+
+Click **Pick color** at the lower left of the matching preview. All three selections below use the same OBJ.
+
+| Mode | How to use it | Result on the panda |
+| --- | --- | --- |
+| **Global selection** | Click the red flesh in the target preview to locate its row. | All **119,102 triangles** assigned to that red light up. [Global selection screenshot](Docs/screenshots/panda/global-en.webp) |
+| **Local selection** | Leave **Same color only** on, click one connected patch of flesh, adjust precision with the slider or + / −, and choose **Save color object**. | This pick captured **100,770 faces**. It became a ninth row with its own assignment, while the eight target colors remained available for comparison. [Saved region screenshot](Docs/screenshots/panda/region-en.webp) |
+| **Object selection** | Click the object or use **Choose by name**, then save the selection. Files with several named objects support multi-select. | This OBJ contains one named mesh, so the panda and watermelon are selected together. Each selected object gets its own row. Hover over its cube icon for a snapshot. [Object selection screenshot](Docs/screenshots/panda/objects-en.webp) |
+
+![A local patch of watermelon flesh selected, with controls for same-color boundaries, precision, multi-region selection and saving](Docs/screenshots/panda/local-en.webp)
+
+Multi-region selection supports add, subtract, undo, redo, and reset. When regions overlap, you can keep the old assignment or overwrite the shared area. Rows can be locked, deleted, or merged, and object operations can be undone. PandaKit asks for confirmation before a whole-object assignment replaces existing surface paint.
+
+<a id="mix"></a>
+## Mix a color and export an editable 3MF
+
+Turn on **Enable color mixing**, select the red flesh, and open **Edit recipe**. One recipe returned for this project was **45% yellow (filament 5), 15% white (8), and 40% magenta (10)**. The displayed swatch is coral, `#D76E4C`. Select two or three compatible bases, adjust their percentages, and click **Create and assign**. **Use official mixing kit** loads the PLA Palette bases for the printer model. Spool material, finish, and print settings also affect the physical result.
+
+![Three base filaments and their percentages in the recipe editor alongside the resulting coral swatch](Docs/screenshots/panda/mix-en.webp)
+
+OBJ coordinates have no inherent length unit. Check **Model height** at the bottom, enter **100 mm** as in this example, and choose **Save 3MF as**. Reopening the export restored the eight target colors, the separately saved flesh region, and the blend assignments. **Add to current project** hands a new object to the selected Studio project. When the blend needs its own project, the action changes to **Save and open mixed project**.
+
+<a id="edit"></a>
+## Edit a painted Studio project
+
+1. Save an editable 3MF in Studio, select an object, and choose **Recolor Selected Object**. PandaKit can open a single editable object directly. With several objects it uses the Studio selection, or offers a list if it cannot identify the selection. Choosing by name works without Screen Recording access.
+2. Open the panda’s demo 3MF. The editor starts at filament matching with the saved assembly (`组合体`) and its existing surface paint. You can also return to simplification. In this example we changed the surfaces assigned to **filament 4, pink**, to **filament 6, red PLA Sparkle**. The preview isolates the small pink area by the panda’s mouth. [See the edited area](Docs/screenshots/panda/edited-en.webp)
+3. Choose **Save project copy** to keep both versions. To update the source, save any pending Studio edits first, then choose **Save to project**. PandaKit keeps a backup alongside the source on write-back. Reopen the updated file in Studio and slice again. Reopening the copy in this example confirmed that the edited row now uses filament 6.
+
+![Reopened Studio assembly in the object editor, with its saved surface paint and existing project filament assignments](Docs/screenshots/panda/existing-en.webp)
+
+<a id="check"></a>
+## Check AMS assignments before sending
+
+1. In Studio, **Slice plate** and open that plate’s send dialog. Click **Check colors** above the thumbnail, or open **Print Color Check** from the PandaKit workspace. The left pane draws the exterior toolpaths in project colors. After reading the send dialog, the right pane uses the slot colors selected for that task.
+2. In Bambu Studio 2.9.1.70, the send dialog for plate 1 of the panda project estimated **9 h 59 min**. PandaKit read **618 layers and a height of 123.60 mm** from the matching slice and **eight filament cards** from the dialog. Look at the rind and ears below. Green project filament 3 maps to **slot 3**, registered as orange. Black project filament 7 maps to **slot 6**, registered as dark blue. The right pane shows those registered colors.
+3. Leave the send dialog open and click **Read filaments**. Switch to **Inspect color** and click a point on either model to trace it to a project filament and an AMS slot. The cards flag visible color differences. If a slot number cannot be read, use the card’s warning icon to choose it manually. When you open an exported slice on its own, the left model is available and the right pane waits for a job’s slot assignments. [See a separate offline slice of the same project](Docs/screenshots/panda/slice-en.webp)
+
+![Live H3C assignments turn the green rind orange and the black ears blue. The cards below identify each slot and flag the color differences.](Docs/screenshots/panda/print-check-en.webp)
+
+**Changing a slot.** Click a filament card to inspect the available slots, reel levels, and nozzle information Studio supplies. Disabled choices are gray. **Refresh** reads the candidates again. Select a slot and confirm to preview the change. **Save** writes the mapping back to the current send dialog. **Close** discards pending changes. If PandaKit reports that the job or slot has changed, return to the matching plate’s send dialog and read the filaments again. This demo captured live assignments and color differences. Opening the slot picker then produced that message.
+
+<a id="autosave"></a>
+## Set an AutoSave interval
+
+Save a new Studio project manually once. Open **AutoSave** for the panda project, check **Enable timed project saving**, enter **5 minutes**, and click **OK**. Reopening the panel shows the saved interval, and the toolbar reads “every 5 min.” Intervals range from 1 minute to 30 days, entered in minutes or hours. **Save project now** invokes Studio’s save command for the target project. Scheduled saves wait while a dialog is open or you are entering text. **Cancel** or closing the panel discards pending changes to the settings.
+
+![AutoSave enabled at five-minute intervals, with the manual save action available](Docs/screenshots/panda/autosave-en.webp)
+
+<a id="build"></a>
+## Build from source
+
+On an Apple silicon Mac, install Xcode or the Command Line Tools with a recent macOS SDK supporting ScreenCaptureKit. Run these commands from the repository root.
 
 ```sh
 ./build.sh
@@ -86,7 +115,7 @@ open build/Development.noindex/PandaKit.app
 node --test Components/BambuObjectColorMatch/Tests/test_*.js
 ```
 
-Engine tests use Blender’s Python and NumPy. Adjust the interpreter path for the Blender version installed on your Mac.
+The color-engine tests use Blender’s bundled Python and NumPy. Adjust the Python path for your Blender version. Ad-hoc packages are written to `dist/adhoc/`.
 
 ```sh
 export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents/Resources/Engine"
@@ -94,8 +123,6 @@ export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents
 ./Scripts/package.sh --adhoc
 ```
 
-Test packages go to `dist/adhoc/`. To optionally build an Apple-notarized package in `dist/`, set `PANDAKIT_SIGN_IDENTITY` to the full name or SHA-1 fingerprint of a Developer ID Application identity in your keychain. Store notarization credentials with `xcrun notarytool store-credentials` and set `PANDAKIT_NOTARY_PROFILE` to that profile name. Run `./Scripts/package.sh` to notarize and staple the app, installer and DMG. Packaging mounts the final image, checks Gatekeeper acceptance for the installer and its payload, and compares the Sparkle ZIP before writing to `dist/`. Use a new version and build number for the first notarized release. Users may need to grant access once when moving to the first Developer ID build. For subsequent updates, keep the same bundle identifier and developer team, and set `PANDAKIT_PREVIOUS_APP` to the previous Developer ID release’s PandaKit.app. Packaging then verifies the new app against the previous release’s designated requirement.
+To publish a test update, run `./Scripts/publish-update.sh --adhoc` after packaging. It signs the update using the local Keychain key. Upload the matching `*-update.zip` to the GitHub Release and sync the testing feed. Prereleases update only the testing feed. [Publishing script](Scripts/publish-update.sh) · [Testing feed](Updates/testing.xml)
 
-`Sources/` contains the application, single-instance routing, project workspace and toolbar. `Components/` contains AutoSave, the color editor and Print Color Check. `Installer/` and `Scripts/package.sh` produce a DMG, source ZIP and Studio File-menu patch. To test the installer lifecycle, pass the installer’s `PandaKit.zip`, expected version and an optional older app path to `Tests/test.sh`.
-
-PandaKit is MIT licensed. The pigment mixer retains Justin Hayes’s MIT notice. Studio and Blender are used from their local installations. Created by Zou Xiao. [License](LICENSE) · [Author @zouxiao7777](https://github.com/zouxiao7777)
+PandaKit is developed by Zou Xiao and released under the MIT license. The pigment mixer retains Justin Hayes’s MIT notice. [License](LICENSE) · [Author](https://github.com/zouxiao7777)
