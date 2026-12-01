@@ -16,7 +16,7 @@ PandaKit 是面向 Bambu Studio 的 macOS 配色与工程工具。你可以从 F
 ## 安装和打开工程
 
 1. 在 Apple 芯片 Mac、macOS 14 或更新版本上打开发布页中的 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。应用安装在当前用户的 `~/Applications/PandaKit.app`，再次运行安装器可以更新或卸载。发布包使用本地签名，未经 Apple 公证。
-2. 独立使用时，打开 **PandaKit 工作台**。下拉框列出正在运行的 Studio 工程，进程号帮助区分同名或未命名工程。也可点 **打开 3MF 工程** 从磁盘选择。已打开的工程会被复用，新工程交给 Studio 打开后绑定到工作台。打开另一份 PandaKit 或再次从 Studio 调用时，操作转交给当前用户已经运行的 PandaKit。
+2. 独立使用时，打开 **PandaKit 工作台**。首页以小窗口打开，右下角可查看「关于 PandaKit」。打开具体功能时，其窗口会展开到屏幕可用区域。首页下拉框列出正在运行的 Studio 工程，进程号帮助区分同名或未命名工程。也可点 **打开 3MF 工程** 从磁盘选择。已打开的工程会被复用，新工程交给 Studio 打开后绑定到工作台。打开另一份 PandaKit 或再次从 Studio 调用时，操作转交给当前用户已经运行的 PandaKit。
 3. 在官方 Studio 中使用时，切到目标工程，点浮动工具条上的功能。拖动熊猫把手调整位置，点箭头收起。也可走 **Bambu Studio → 服务 → PandaKit**。菜单栏 PandaKit 可以切换语言、显示或隐藏工具条。在自行构建的 Studio 中可把两个分组直接加入「文件」菜单。[Studio 菜单源码接入](Integrations/AppKit/README.md)
 4. 导入模型与对象编辑需要带内置 Python 的 macOS 桌面版 Blender。自动保存和打印核对可以单独使用。支持 OBJ、GLB/glTF、PLY、FBX、STL，以及部分 3MF、AMF、SVG。STEP/STP 需要 Open CASCADE 组件，源码中的 `Components/BambuObjectColorMatch/setup-step.sh` 使用 uv 安装该组件。
 

@@ -2,12 +2,13 @@ import AppKit
 import UniformTypeIdentifiers
 
 final class ProjectHome: NSObject {
-    private(set) var window: PandaKitWindow?
+    private(set) var window: NSWindow?
     private let picker = NSPopUpButton()
     private let heading = NSTextField(labelWithString: "PandaKit")
     private let label = NSTextField(labelWithString: "")
     private let openButton = NSButton()
     private let reloadButton = NSButton()
+    private let aboutButton = NSButton()
     private let actions = NSStackView()
     private var groupLabels = [NSTextField]()
     private var toolButtons = [NSButton]()
@@ -15,6 +16,7 @@ final class ProjectHome: NSObject {
     private var selection: String?
     private var opening = false
     private(set) var english = false
+    var showAbout: (() -> Void)?
     var invoke: ((Tool, StudioProject?) -> Void)?
 
     private func t(_ zh: String, _ en: String) -> String { english ? en : zh }
@@ -29,13 +31,18 @@ final class ProjectHome: NSObject {
     }
 
     private func build() {
-        let w = PandaKitWindow(size: NSSize(width: 640, height: 370), minimum: NSSize(width: 470, height: 280))
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 372),
+                         styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.collectionBehavior.insert(.fullScreenNone)
+        let backdrop = HomeBackdrop(frame: w.contentView!.bounds)
+        w.contentView = backdrop
         w.title = "PandaKit"
         heading.font = .systemFont(ofSize: 26, weight: .semibold)
         let mark = NSImageView()
-        mark.image = pandaKitMark(side: 38)
+        mark.image = pandaKitMark(side: 42)
         let brand = NSStackView(views: [mark, heading])
-        brand.spacing = 10
+        brand.spacing = 12
         label.font = .systemFont(ofSize: 13, weight: .semibold)
         picker.target = self
         picker.action = #selector(selected)
@@ -69,27 +76,42 @@ final class ProjectHome: NSObject {
             block.spacing = 5
             actions.addArrangedSubview(block)
         }
-        let section = NSStackView(views: [brand, label, row, actions])
+        let section = NSStackView(views: [label, row, actions])
         section.orientation = .vertical
         section.alignment = .leading
-        section.spacing = 12
-        section.setCustomSpacing(24, after: brand)
-        section.setCustomSpacing(22, after: row)
-        section.translatesAutoresizingMaskIntoConstraints = false
-        let v = w.contentView!
-        v.addSubview(section)
-        let ideal = section.widthAnchor.constraint(equalToConstant: 550)
-        ideal.priority = .defaultHigh
-        NSLayoutConstraint.activate([ideal,section.widthAnchor.constraint(lessThanOrEqualTo: v.widthAnchor, constant: -48),
-            row.widthAnchor.constraint(equalTo: section.widthAnchor),section.centerXAnchor.constraint(equalTo:v.centerXAnchor),
-            section.centerYAnchor.constraint(equalTo:v.centerYAnchor)])
+        section.spacing = 7
+        section.setCustomSpacing(18, after: row)
+        aboutButton.isBordered = false
+        aboutButton.font = .systemFont(ofSize: 12, weight: .medium)
+        aboutButton.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
+        aboutButton.imagePosition = .imageLeading
+        aboutButton.contentTintColor = .secondaryLabelColor
+        aboutButton.target = self
+        aboutButton.action = #selector(openAbout)
+        for view: NSView in [brand, section, aboutButton] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            backdrop.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            brand.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor, constant: 30),
+            brand.centerYAnchor.constraint(equalTo: backdrop.topAnchor, constant: HomeBackdrop.headerHeight / 2),
+            section.leadingAnchor.constraint(equalTo: brand.leadingAnchor),
+            section.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor, constant: -30),
+            section.topAnchor.constraint(equalTo: backdrop.topAnchor, constant: HomeBackdrop.headerHeight + 20),
+            row.widthAnchor.constraint(equalTo: section.widthAnchor),
+            aboutButton.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor, constant: -18),
+            aboutButton.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor, constant: -12)
+        ])
         window = w
-        w.maximizeOnOpen()
+        w.center()
     }
+
+    @objc private func openAbout() { showAbout?() }
 
     func updateLanguage(_ value: Bool) {
         english = value
-        label.stringValue = t("Bambu Studio 工程", "Bambu Studio Project")
+        label.stringValue = t("选择正在运行的BambuStudio工程", "Select a running Bambu Studio project")
+        aboutButton.title = t("关于 PandaKit", "About PandaKit")
         picker.setAccessibilityLabel(label.stringValue)
         reloadButton.toolTip = t("刷新工程列表", "Refresh projects")
         reloadButton.setAccessibilityLabel(reloadButton.toolTip!)

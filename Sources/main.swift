@@ -53,7 +53,9 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private var routedAtLaunch = false
     private var servicePID: pid_t?
     private let autoSave = AutoSave()
-    private var about: PandaKitWindow?
+    private var about: NSWindow?
+    private let pandaQuote = NSTextField(wrappingLabelWithString: "")
+    private let pandaStory = NSTextField(wrappingLabelWithString: "")
     private var status: NSStatusItem!
     private var lastStudio: pid_t?
     private var floatingEnabled: Bool { UserDefaults.standard.object(forKey: "floatingTools") as? Bool ?? true }
@@ -78,6 +80,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
         status.button?.setAccessibilityLabel("PandaKit")
         status.autosaveName = "PandaKit"
         refreshMenu()
+        home.showAbout = { [weak self] in self?.showAbout() }
         home.invoke = { [weak self] tool, project in self?.open(tool, studio: project?.pid, object: nil, identity: project?.identity) }
         editor.languageChanged = { [weak self] in self?.refreshLanguage() }
         SessionPresets.observe { [weak self] in
@@ -214,11 +217,20 @@ final class Launcher: NSObject, NSApplicationDelegate {
         home.refresh(preferred:currentStudio())
         editor.refreshLanguage()
         printCheck?.refreshLanguage()
+        updateAboutLanguage()
+    }
+
+    private func updateAboutLanguage() {
+        about?.title = english ? "About PandaKit" : "关于 PandaKit"
+        pandaQuote.stringValue = english ? "Panda: “Ever since I was little, I’ve wanted to have my photo taken in color.”" : "熊猫：我从小的梦想就是拍张彩色照片。"
+        pandaStory.stringValue = english ? "That’s the panda in PandaKit. It helps you choose colors for your models and match them to the filament you’ll print with." : "PandaKit 的名字就来自这只想拍彩照的熊猫。它帮你给模型选颜色，再把颜色配到实际打印的耗材上。"
     }
 
     @objc private func showAbout() {
         if about == nil {
-            let window = PandaKitWindow(size: NSSize(width: 320, height: 205), minimum: NSSize(width: 240, height: 170))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 438, height: 308),
+                                  styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
             let info = Bundle.main.infoDictionary ?? [:]
             let version = info["CFBundleShortVersionString"] as? String ?? ""
             let build = info["CFBundleVersion"] as? String ?? ""
@@ -230,10 +242,19 @@ final class Launcher: NSObject, NSApplicationDelegate {
             let repository = NSButton(title: "GitHub · zouxiao7777/PandaKit", target: self, action: #selector(openRepository))
             let author = NSButton(title: "GitHub · @zouxiao7777", target: self, action: #selector(openAuthor))
             for link in [repository, author] { link.isBordered = false; link.contentTintColor = .linkColor }
-            let stack = NSStackView(views: [icon, name, detail, repository, author])
+            pandaQuote.font = .systemFont(ofSize: 16, weight: .semibold)
+            pandaStory.textColor = .secondaryLabelColor
+            for field in [pandaQuote, pandaStory] {
+                field.alignment = .center
+                field.preferredMaxLayoutWidth = 370
+                field.widthAnchor.constraint(equalToConstant: 370).isActive = true
+            }
+            let stack = NSStackView(views: [icon, name, detail, pandaQuote, pandaStory, repository, author])
             stack.orientation = .vertical
             stack.alignment = .centerX
-            stack.spacing = 8
+            stack.spacing = 6
+            stack.setCustomSpacing(14, after: detail)
+            stack.setCustomSpacing(12, after: pandaStory)
             stack.translatesAutoresizingMaskIntoConstraints = false
             let view = window.contentView!
             view.addSubview(stack)
@@ -244,7 +265,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
             window.center()
             about = window
         }
-        about?.title = english ? "About PandaKit" : "关于 PandaKit"
+        updateAboutLanguage()
         about?.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
