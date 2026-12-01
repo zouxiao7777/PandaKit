@@ -31,11 +31,18 @@ struct Input {
 }
 struct Header{
     var types=[String](), colors=[String](), slots=[Int](), time="",layers="",height="",grams:Double?
+    var presets=[String](), filamentIDs=[String](), colorNames=[String]()
     init(_ u:URL)throws{
         let f=try FileHandle(forReadingFrom:u);defer{try? f.close()}
         let text=String(decoding:try f.read(upToCount:1024*1024) ?? Data(),as:UTF8.self)
         for l in text.components(separatedBy:"\n"){
             func rest(_ p:String)->String?{l.hasPrefix(p) ? String(l.dropFirst(p.count)).trimmingCharacters(in:.whitespacesAndNewlines):nil}
+            func strings(_ value:String)->[String] {
+                value.components(separatedBy:";").map { $0.trimmingCharacters(in:CharacterSet(charactersIn:" \"")) }
+            }
+            if let v=rest("; filament_settings_id ="){presets=strings(v)}
+            if let v=rest("; filament_ids ="){filamentIDs=strings(v)}
+            if let v=rest("; filament_colour_name =") ?? rest("; filament_color_name ="){colorNames=strings(v)}
             if let v=rest("; filament_type ="){types=v.components(separatedBy:";")}
             if let v=rest("; filament_colour ="){colors=v.split(separator:";").map{String($0.prefix(7)).uppercased()}}
             if let v=rest("; filament:"){slots=v.split(separator:",").compactMap{Int($0.trimmingCharacters(in:.whitespaces)).map{$0-1}}}

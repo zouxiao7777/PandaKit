@@ -32,6 +32,13 @@ import AppKit
         precondition(recovered[1]["unreadable"] as? Bool == true && recovered[3]["tray"] as? String == "9")
         let blue = try MappingReader(fixtures.appendingPathComponent("h3c-available-blue.png")).pickerAppearance()
         let dimmed = try MappingReader(fixtures.appendingPathComponent("h3c-disabled-support.png")).pickerAppearance()
+        precondition(blue?.estimatedRemaining.map { (93...97).contains($0) } == true)
+        precondition(dimmed?.estimatedRemaining.map { (22...27).contains($0) } == true)
+        let first=PrintAssignment(["tray":"3","color":"#FF6B14"])
+        precondition(first.matches(PrintAssignment(["tray":"3","color":"#FF6B15"])), "Repeat screen samples of the same orange spool must save")
+        precondition(!first.matches(PrintAssignment(["tray":"6","color":"#FF6B14"])))
+        precondition(!first.matches(PrintAssignment(["tray":"3","color":"#0B2989"])))
+        precondition(!first.matches(PrintAssignment(["unreadable":true])))
         precondition(blue?.selectable == true && blue?.color == "#0B2989")
         precondition(dimmed?.selectable == false)
         guard let sector=blue?.reelImage, let bytes=Data(base64Encoded:sector),

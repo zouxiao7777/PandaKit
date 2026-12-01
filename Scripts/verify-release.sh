@@ -5,9 +5,13 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 source "$root/Scripts/signing.sh"
 image=${1:?Pass the release DMG}
 update=${2:?Pass the matching Sparkle ZIP}
-verify_developer_id "$image"
-xcrun stapler validate "$image"
-spctl --assess --type open --context context:primary-signature "$image"
+if [[ "${3:-}" == --adhoc-stable ]]; then
+    hdiutil verify -quiet "$image"
+else
+    verify_developer_id "$image"
+    xcrun stapler validate "$image"
+    spctl --assess --type open --context context:primary-signature "$image"
+fi
 
 stage=$(mktemp -d)
 mounted=false
@@ -24,10 +28,12 @@ cmp "$installer/Contents/Resources/PandaKit.zip" "$update"
 ditto -x -k "$update" "$stage/update"
 app="$stage/update/PandaKit.app"
 for bundle in "$installer" "$app"; do
-    verify_developer_id "$bundle"
+    if [[ "${3:-}" != --adhoc-stable ]]; then
+        verify_developer_id "$bundle"
+        xcrun stapler validate "$bundle"
+        spctl --assess --type execute "$bundle"
+    fi
     codesign --verify --deep --strict "$bundle"
-    xcrun stapler validate "$bundle"
-    spctl --assess --type execute "$bundle"
     for key in CFBundleShortVersionString CFBundleVersion; do
         [[ "$(plutil -extract "$key" raw "$bundle/Contents/Info.plist")" == "$(plutil -extract "$key" raw "$root/Info.plist")" ]] || {
             echo "$bundle does not match the release $key." >&2; exit 1

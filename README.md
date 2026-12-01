@@ -1,6 +1,6 @@
 # PandaKit
 
-[English](README.en.md) · [安装与更新](#install) · [下载 macOS 测试版](https://github.com/zouxiao7777/PandaKit/releases) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
+[English](README.en.md) · [安装与更新](#install) · [下载 macOS 正式版](https://github.com/zouxiao7777/PandaKit/releases/latest) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
 
 PandaKit 帮你在 Mac 上把彩色模型配给手头的耗材。下面这只抱着西瓜的熊猫来自一份带贴图的 OBJ。从左到右看瓜瓤，原贴图是鲜红色，简化后保留了红色，而工程里最接近的单色耗材是粉色。你可以在这里换一卷料、试一个混色配方，或只改模型上的一块表面，再把结果交给 Bambu Studio。
 
@@ -19,9 +19,9 @@ PandaKit 帮你在 Mac 上把彩色模型配给手头的耗材。下面这只抱
 <a id="install"></a>
 ## 安装、更新与工作台
 
-1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，从 Releases 的最新测试版下载文件名以 `macOS-arm64.dmg` 结尾的安装包，例如 `PandaKit-0.8.45-macOS-arm64.dmg`。打开 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[GitHub Releases](https://github.com/zouxiao7777/PandaKit/releases)
-2. 这些测试版使用临时签名，未经 Apple 公证。macOS 首次打开可能提示无法验证开发者。辅助功能用于操作 Studio 的保存和槽位选择，录屏用于读取发送窗口的耗材卡与画布选区。由你在系统设置中管理授权，工作台的 **添加系统授权** 提供入口。更新后系统可能要求重新授权。
-3. **0.8.44 起**可在工作台左下角点 **检查更新**，也可在应用菜单的 **软件更新** 中开启自动下载与安装。**0.8.45 起**，旁边的 **下载源** 默认先连 GitHub，连接失败时依次尝试 `gh-proxy.com` 和 `ghproxy.net`，也可手动指定。Sparkle 会验证更新清单与更新包的签名。[测试版更新订阅](Updates/testing.xml)
+1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，从 GitHub 的最新正式版下载文件名以 `macOS-arm64.dmg` 结尾的安装包，例如 `PandaKit-0.8.46-macOS-arm64.dmg`。打开 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[GitHub Releases](https://github.com/zouxiao7777/PandaKit/releases)
+2. 此版本使用临时签名，未经 Apple 公证。macOS 首次打开可能提示无法验证开发者。辅助功能用于操作 Studio 的保存和槽位选择，录屏用于读取发送窗口的耗材卡与画布选区。由你在系统设置中管理授权，工作台的 **添加系统授权** 提供入口。更新后系统可能要求重新授权。
+3. **0.8.44 起**可在工作台左下角点 **检查更新**，也可在应用菜单的 **软件更新** 中开启自动下载与安装。**0.8.45 起**，旁边的 **下载源** 默认先连 GitHub，连接失败时依次尝试 `gh-proxy.com` 和 `ghproxy.net`，也可手动指定。Sparkle 会验证更新清单与更新包的签名。[正式版更新订阅](Updates/stable.xml)
 4. 打开 **PandaKit 工作台**，选择正在运行的 Studio 工程、最近 10 个工程或磁盘上的 3MF。也可以新建空白工程。圆形箭头刷新列表，Studio 图标打开所选文件或切回对应窗口。地球仪切换简体中文和 English。同名工程可用进程号区分。从工作台或 Studio 打开工具，都会回到同一个 PandaKit 实例。
 
 ![工作台选中“吃西瓜的熊猫-PandaKit演示”，下方可切换语言、检查更新和选择下载源](Docs/screenshots/panda/workspace-zh.webp)
@@ -90,7 +90,7 @@ OBJ 没有固有长度单位。在底部确认 **模型高度**，本例取 **10
 
 1. 在 Studio **切片单盘**，打开该盘的 **发送打印任务** 窗口，点缩略图上方的 **核对配色**。也可从工作台进入。左侧按切片的工程色显示外表面路径，右侧在读取发送任务后按当前选定的槽色显示。
 2. 熊猫工程在 Bambu Studio 2.9.1.70 的发送窗口中显示第 1 盘预计 **9 小时 59 分**。PandaKit 从同盘切片读出 **618 层、高 123.60 mm**，从该窗口识别出 **8 张耗材卡**。下图中，3 号绿色工程耗材映射到登记为橙色的 **槽 3**，7 号黑色耗材映射到深蓝色的 **槽 6**。右侧按这些槽位登记的颜色绘制。
-3. 保持发送窗口打开，点 **读取耗材**。切到 **查看颜色** 后，点熊猫的一处表面，可联动定位工程耗材与实际槽位。耗材卡会标出明显色差。若某卡无法识别槽号，可点叹号手动选。只打开导出的切片时，左侧已有模型，右侧会等待当前任务的槽位。[看同一工程另一次离线切片的核对页](Docs/screenshots/panda/slice-zh.webp)
+3. 保持发送窗口打开，点 **读取耗材**。切到 **查看颜色** 后，点熊猫的一处表面，可联动定位工程耗材与实际槽位。点耗材卡可筛选两侧预览，点 **全部颜色** 恢复。蓝色标签标出明显色差。悬停可查看耗材名称、色号和余量，点卡下方的铅笔更改槽位。只打开导出的切片时，左侧已有模型，右侧会等待当前任务的槽位。[看同一工程另一次离线切片的核对页](Docs/screenshots/panda/slice-zh.webp)
 
 ![现场读取的 H3C 发送任务：原本绿色的瓜皮在槽色预览中变橙，黑色耳朵变蓝，下方耗材卡标出槽位和配色差异](Docs/screenshots/panda/print-check-zh.webp)
 
@@ -123,6 +123,6 @@ export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents
 ./Scripts/package.sh --adhoc
 ```
 
-维护测试版时，打包后用 `./Scripts/publish-update.sh --adhoc` 和本机钥匙串中的更新密钥签名。将配套的 `*-update.zip` 上传到对应 GitHub Release，再同步测试订阅。预发布只更新测试订阅。[发布脚本](Scripts/publish-update.sh) · [测试订阅](Updates/testing.xml)
+正式版依次运行 `./Scripts/package.sh --adhoc-stable` 和 `./Scripts/publish-update.sh --adhoc-stable`，将签名清单同步到正式与测试订阅。维护测试版时，打包后用 `./Scripts/publish-update.sh --adhoc` 和本机钥匙串中的更新密钥签名。将配套的 `*-update.zip` 上传到对应 GitHub Release，再同步测试订阅。预发布只更新测试订阅。[发布脚本](Scripts/publish-update.sh) · [测试订阅](Updates/testing.xml)
 
 PandaKit 由 Zou Xiao 开发，使用 MIT 许可证。色料混合模型保留 Justin Hayes 的 MIT 声明。[许可证](LICENSE) · [作者](https://github.com/zouxiao7777)

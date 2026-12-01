@@ -5,8 +5,8 @@
 <key>CFBundleName</key><string>PandaKit</string>
 <key>CFBundleIdentifier</key><string>local.pandakit.launcher</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>55</string>
-<key>CFBundleShortVersionString</key><string>0.8.45</string>
+<key>CFBundleVersion</key><string>56</string>
+<key>CFBundleShortVersionString</key><string>0.8.46</string>
 <key>CFBundleIconFile</key><string>PandaKit.icns</string>
 <key>SUPublicEDKey</key><string>EGeIbDNi4q+VzT6rDl+HIE1ZvG/xJpmU1t61HUSOnc8=</string>
 <key>SUEnableAutomaticChecks</key><true/>

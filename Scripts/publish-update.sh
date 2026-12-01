@@ -5,9 +5,10 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 folder="$root/dist"
 feed=stable
 case "${1:-}" in
+    --adhoc-stable) folder="$folder/adhoc" ;;
     --adhoc) folder="$folder/adhoc"; feed=testing ;;
     "") ;;
-    *) echo "Usage: $0 [--adhoc]" >&2; exit 1 ;;
+    *) echo "Usage: $0 [--adhoc|--adhoc-stable]" >&2; exit 1 ;;
 esac
 version=$(plutil -extract CFBundleShortVersionString raw "$root/Info.plist")
 update="PandaKit-$version-update.zip"
@@ -16,7 +17,7 @@ trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/update"
 cp "$folder/$update" "$stage/update/"
 if [[ "$feed" == stable ]]; then
-    "$root/Scripts/verify-release.sh" "$folder/PandaKit-$version-macOS-arm64.dmg" "$stage/update/$update"
+    "$root/Scripts/verify-release.sh" "$folder/PandaKit-$version-macOS-arm64.dmg" "$stage/update/$update" "${1:-}"
 fi
 "$root/Scripts/sparkle.sh" "$stage/sparkle"
 account=local.pandakit.launcher

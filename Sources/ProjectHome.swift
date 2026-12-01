@@ -13,7 +13,11 @@ final class ProjectHome: NSObject {
     private let aboutButton = NSButton()
     private let permissionsButton = NSButton()
     private let languagePicker = NSPopUpButton(frame:.zero,pullsDown:false)
-    @MainActor private lazy var permissions = SystemPermissions()
+    @MainActor private lazy var permissions: SystemPermissions = {
+        let controller=SystemPermissions()
+        controller.statusChanged={ [weak self] in self?.refreshPermissionTint() }
+        return controller
+    }()
     private let actions = NSStackView()
     private var groupLabels = [NSTextField]()
     private var toolButtons = [NSButton]()
@@ -158,6 +162,10 @@ final class ProjectHome: NSObject {
             aboutButton.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor, constant: -12)
         ])
         window = w
+        let events=NotificationCenter.default
+        events.addObserver(self,selector:#selector(refreshPermissionTint),name:NSWindow.didBecomeKeyNotification,object:w)
+        events.addObserver(self,selector:#selector(refreshPermissionTint),name:NSApplication.didBecomeActiveNotification,object:NSApp)
+        events.addObserver(self,selector:#selector(recordingAccessChanged(_:)),name:.pandaKitRecordingAccess,object:nil)
         w.center()
     }
 
@@ -180,6 +188,24 @@ final class ProjectHome: NSObject {
             arrow.stroke()
             return true
         }
+    }
+
+    @MainActor @objc private func recordingAccessChanged(_ note:Notification) {
+        if let allowed=note.object as? Bool { permissions.recordScreenAccess(allowed) }
+    }
+
+    @MainActor @objc private func refreshPermissionTint() {
+        let state=permissions.currentAccess()
+        let missing=[state.accessibility ? nil : t("辅助功能","Accessibility"),
+                     state.recording ? nil : t("录屏","Screen Recording")].compactMap { $0 }
+        let color:NSColor=missing.isEmpty ? .secondaryLabelColor : .systemRed
+        permissionsButton.contentTintColor=color
+        permissionsButton.attributedTitle=NSAttributedString(string:t("添加系统授权","App permissions"),
+            attributes:[.foregroundColor:color,.font:permissionsButton.font ?? NSFont.systemFont(ofSize:12)])
+        let help=missing.isEmpty ? t("两项权限均已授权","Both permissions are enabled") :
+            t("待授权 · ","Needs access · ")+missing.joined(separator:"、")
+        permissionsButton.setAccessibilityHelp(help)
+        permissionsButton.toolTip=help
     }
 
     @MainActor @objc private func addPermissions() {
@@ -221,9 +247,7 @@ final class ProjectHome: NSObject {
         languagePicker.selectItem(at:english ? 1 : 0)
         languagePicker.toolTip=t("切换语言","Switch language")
         languagePicker.setAccessibilityLabel(languagePicker.toolTip)
-        permissionsButton.title=t("添加系统授权","App permissions")
-        permissionsButton.toolTip=t("辅助功能用于自动保存工程和更换 AMS 槽位。录屏用于读取 Studio 画布选区和发送任务中的耗材配色。","Accessibility lets PandaKit save projects and change AMS slots. Screen Recording lets it read the Studio canvas selection and the print job’s filament colors.")
-        permissionsButton.setAccessibilityHelp(permissionsButton.toolTip)
+        MainActor.assumeIsolated { refreshPermissionTint() }
         refreshUpdateSources()
         updateButton.title=t("检查更新","Check for Updates")
         updateButton.toolTip=t("从 GitHub 检查并安装新版 PandaKit","Check GitHub for a new version of PandaKit")

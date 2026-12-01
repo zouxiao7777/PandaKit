@@ -9,7 +9,8 @@
 </head>
 <body>
   <header>
-    <select id="sources" data-label="sources"></select>
+    <label for="sources" data-text="pendingJobs"></label>
+    <select id="sources"></select>
     <button id="refresh" data-text="refresh" data-title="refreshTip"></button>
     <span class="grow"></span>
     <button id="capture" data-text="readFilaments"></button>
@@ -18,10 +19,13 @@
   <main>
     <div id="stage" data-preview-scroll>
       <canvas id="gl" data-label="model"></canvas>
-      <div class="pane"><b data-text="design"></b><i class="cursor" hidden></i></div>
-      <div class="pane actual"><b data-text="ams"></b><i class="cursor" hidden></i><span id="waiting"></span></div>
+      <div class="pane"><b data-text="design"></b></div>
+      <div class="pane actual"><b data-text="ams"></b><span id="waiting"></span></div>
       <div id="empty"></div>
-      <div id="previewModes" role="group" aria-describedby="pickShortcut" data-label="interaction" hidden></div>
+      <div id="previewTools">
+        <div id="previewModes" role="group" aria-describedby="pickShortcut" data-label="interaction" hidden></div>
+        <button id="allColors" data-text="allColors" hidden></button>
+      </div>
       <div id="actions">
         <button id="full" data-text="full"></button><button id="minus" data-label="out">−</button>
         <button id="home" data-text="reset"></button><button id="plus" data-label="in">＋</button>
@@ -49,6 +53,6 @@
   </main>
   <script src="preview-scroll.js"></script>
   <script src="preview-modes.js"></script>
-  <script src="language.js"></script><script src="viewer.js"></script><script src="app.js"></script>
+  <script src="language.js"></script><script src="viewer.js"></script><script src="color-names.js"></script><script src="filament-details.js"></script><script src="app.js"></script>
 </body>
 </html>

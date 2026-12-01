@@ -40,7 +40,15 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
         }
         let result = try await web.evaluateJavaScript("""
           cards.set(1,{tray:'4', color:'#F55A74'}); cards.set(2,{unreadable:true}); stamp={source:'live'};
-          pathOK=true;original=['#FFF','#F55A74','#000000'];show();openPicker(1);
+          if(by('sources').title || !by('refresh').title.includes('发送打印任务') || by('sources').labels[0].textContent!=='待打印任务')throw Error('Pending job toolbar');
+          pathOK=true;original=['#FFFFFF','#F55A74','#000000'];show();
+          by('swatches').querySelector('[data-slot="2"]').click();
+          if(selection!==2 || viewer.selected!==2 || by('allColors').hidden || by('picker').open)throw Error('Filter clicked a picker');
+          const angle=viewer.az;by('allColors').click();
+          if(selection!==-1 || !by('allColors').hidden || viewer.az!==angle)throw Error('Clear reset the camera');
+          by('swatches').querySelector('[data-slot="2"]').click();
+          by('swatches').querySelector('[data-edit="1"]').click();
+          if(selection!==2)throw Error('Editing changed the preview filter');
           const choices=[
             {tray:'2',row:40,material:'Sup.PLA',nozzle:'0.4 mm Standard',color:'#FBFBFB',enabled:false},
             {tray:'4',row:40,material:'PLA',nozzle:'0.4 mm Standard',color:'#F55A74',enabled:true},
@@ -62,6 +70,18 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
             let result=try await web.evaluateJavaScript(script)
             precondition(result as? Bool == true, explanation)
         }
+        try await check("""
+            printerDetails({token,slots:[{tray:'4',name:'Bambu PLA Basic',color:'#F55A74',colorName:{zh:'樱花粉',en:'Cherry pink'},remaining:0}]});
+            tiles[1].dispatchEvent(new MouseEvent('pointerover',{bubbles:true}));
+            detailPanel.parentNode===by('picker') && detailPanel.innerText.includes('Bambu PLA Basic') &&
+            detailPanel.innerText.includes('0%') && detailPanel.innerText.includes('0.4 mm Standard') &&
+            detailPanel.innerText.includes('樱花粉') && detailPanel.innerText.includes('#F55A74') && detailPanel.querySelector('.detail-swatch')
+            !== null
+            ""","A picker hover shows actual spool data, including zero remaining, inside the modal")
+        try await check("""
+            tiles[0].parentNode.dispatchEvent(new MouseEvent('pointerover',{bubbles:true}));
+            detailPanel.innerText.includes('Sup.PLA') && detailPanel.innerText.includes('余量未知')
+            ""","Unavailable choices still expose details")
         try await check("tiles[2].click(); by('picker').open && !by('pickerConfirm').disabled", "A click only selects a spool")
         precondition(messages.choice == nil)
         try await check("by('pickerClose').click(); !by('picker').open && assignment(1).tray==='4'", "Close must discard a tentative change")
@@ -98,7 +118,8 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
             const mod=(held,standalone,time)=>window.pandaKitPreviewModifier({held,standalone,time,x:rect.x+100,y:rect.y+80});
             mod(true,true,10);mod(false,true,105);
             mode==='inspect' && by('pickMode').getAttribute('aria-pressed')==='true'
-            && by('pickShortcut').textContent.includes('⌘') && by('previewModes').parentNode===by('stage')
+            && getComputedStyle(by('gl')).cursor==='default' && !document.querySelector('.cursor')
+            && by('pickShortcut').textContent.includes('⌘') && by('stage').contains(by('previewModes'))
             ""","A quick Command tap toggles the shared overlay")
         try await check("""
             mod(true,true,200);mod(true,false,230);mod(false,true,280);
@@ -107,6 +128,12 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
             by('picker').dispatchEvent(new Event('cancel',{cancelable:true}));
             mode==='inspect' && !by('picker').open
             ""","Chords, long presses and editing a modal must not toggle the preview mode")
+        try await check("""
+            by('swatches').querySelector('[data-slot="2"]').click();
+            const filtered=selection===2 && !by('allColors').hidden;
+            by('swatches').querySelector('[data-slot="2"]').click();
+            filtered && selection===-1 && by('allColors').hidden
+            ""","A second click on the same swatch clears its preview filter")
         web.frame.size=NSSize(width:460,height:270)
         try await check("""
             openPicker(2);pickerReady({token,slot:2,request:picker.request,options:choices});

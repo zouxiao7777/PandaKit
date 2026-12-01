@@ -5,7 +5,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const vm = require('node:vm')
 const path = require('node:path')
-const src = fs.readFileSync(path.join(__dirname,'../Web/local-selection.js'),'utf8')
+const src = ['color-names.js','local-selection.js'].map(file => fs.readFileSync(path.join(__dirname,'../Web',file),'utf8')).join('\n')
 const {LocalSelection,RegionDraft,colorName} = vm.runInNewContext(src + '\n;({LocalSelection,RegionDraft,colorName})',{btoa,atob})
 
 function makeSelection(labels, neighbors, areas, groups, rgb) {

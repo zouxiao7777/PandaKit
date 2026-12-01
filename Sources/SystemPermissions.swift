@@ -1,7 +1,10 @@
 import AppKit
 import ScreenCaptureKit
 
-/// Run the two system requests in order so their settings panes do not replace each other.
+extension Notification.Name {
+    static let pandaKitRecordingAccess = Notification.Name("PandaKitRecordingAccess")
+}
+
 @MainActor
 final class SystemPermissions: NSObject {
     private let accessibility = NSTextField(labelWithString: "")
@@ -11,19 +14,31 @@ final class SystemPermissions: NSObject {
     private var timer: Timer?
     private var recordingCheck: Task<Void,Never>?
     private var requestedRecording = false
-    private var wasTrusted = false
+    private var effectiveRecording: Bool?
+    var statusChanged: (() -> Void)?
     private var lastScreenPreflight = false
     private var english = false
 
     private func t(_ zh: String,_ en: String) -> String { english ? en : zh }
+
+    func recordScreenAccess(_ allowed:Bool) {
+        lastScreenPreflight=CGPreflightScreenCaptureAccess()
+        effectiveRecording=allowed
+        statusChanged?()
+    }
+    func currentAccess() -> (accessibility:Bool, recording:Bool) {
+        let preflight=CGPreflightScreenCaptureAccess()
+        if preflight != lastScreenPreflight { effectiveRecording=nil;lastScreenPreflight=preflight }
+        return (AXIsProcessTrusted(),effectiveRecording ?? preflight)
+    }
 
     func show(for parent: NSWindow, english: Bool) {
         guard sheet == nil else {return}
         self.english=english
         let alert=NSAlert()
         alert.messageText=t("添加系统授权","App permissions")
-        alert.informativeText=t("请在系统提示中允许 PandaKit。如果系统要求重新打开应用，请按提示操作。",
-                                "Allow PandaKit when macOS asks. If prompted to reopen the app, follow the system prompt.")
+        alert.informativeText=t("在「系统设置 → 隐私与安全性」中为当前使用的 PandaKit 开启以下两项权限。",
+                                "In System Settings → Privacy & Security, enable both permissions for the copy of PandaKit you use.")
         alert.addButton(withTitle:t("完成","Done"))
         let axButton=NSButton(title:t("辅助功能设置…","Accessibility settings…"),target:self,action:#selector(openAccessibility))
         let screenButton=NSButton(title:t("录屏设置…","Screen Recording settings…"),target:self,action:#selector(openRecording))
@@ -32,15 +47,23 @@ final class SystemPermissions: NSObject {
         grid.columnSpacing=16
         grid.column(at:0).xPlacement = .leading
         grid.column(at:1).xPlacement = .trailing
-        grid.frame.size=grid.fittingSize
-        alert.accessoryView=grid
-        sheet=alert
-        requestedRecording=false
-        lastScreenPreflight=CGPreflightScreenCaptureAccess()
-        wasTrusted=AXIsProcessTrusted()
-        updateAccessibility(wasTrusted)
-        recording.stringValue=t("录屏 · 待检测","Screen Recording · Not checked")
-        grid.frame.size=grid.fittingSize
+        let axTitle=t("辅助功能","Accessibility")
+        let screenTitle=t("录屏与系统录音","Screen & System Audio Recording")
+        let help=t("如果 PandaKit 已开启，应用仍显示待授权，权限列表可能保留了旧版本。在对应列表中选中 PandaKit，点「−」移除，再点「+」添加当前的 PandaKit 并开启。若系统提示，请重新打开应用。",
+                   "If PandaKit is switched on but still needs access, the list may contain an older copy. Select PandaKit in the affected list and click −. Click + to add your current copy, switch it on, and reopen the app if prompted.")
+        let diagrams=NSStackView(views:[
+            PermissionGuide(title:axTitle,symbol:"accessibility",description:axTitle+" · "+help),
+            PermissionGuide(title:screenTitle,symbol:"rectangle.inset.filled.on.rectangle",description:screenTitle+" · "+help)
+        ])
+        diagrams.spacing=8
+        let note=NSTextField(wrappingLabelWithString:help)
+        note.font = .systemFont(ofSize:12);note.preferredMaxLayoutWidth=432
+        let stack=NSStackView(views:[grid,diagrams,note])
+        stack.orientation = .vertical;stack.alignment = .leading;stack.spacing=10
+        note.widthAnchor.constraint(equalToConstant:432).isActive=true
+        stack.frame.size=stack.fittingSize;alert.accessoryView=stack
+        sheet=alert;requestedRecording=false
+        refresh()
         alert.beginSheetModal(for:parent) { [weak self] _ in
             guard let self else{return}
             self.timer?.invalidate();self.timer=nil
@@ -50,22 +73,20 @@ final class SystemPermissions: NSObject {
         timer=Timer.scheduledTimer(withTimeInterval:1,repeats:true){ [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
-        if wasTrusted { requestRecording() } else { openAccessibility() }
+        if currentAccess().recording { requestRecording(openIfDenied:false) }
     }
 
     private func updateAccessibility(_ allowed: Bool) {
         accessibility.stringValue = allowed ? t("辅助功能 · 已授权","Accessibility · Allowed") : t("辅助功能 · 待授权","Accessibility · Needs access")
     }
     private func refresh() {
-        let allowed=AXIsProcessTrusted()
-        updateAccessibility(allowed)
-        if allowed && !wasTrusted && !requestedRecording { requestRecording() }
-        wasTrusted=allowed
-        let preflight=CGPreflightScreenCaptureAccess()
-        if requestedRecording && recordingCheck == nil && preflight && !lastScreenPreflight {
-            requestRecording(openIfDenied:false)
+        let previous=lastScreenPreflight, access=currentAccess()
+        updateAccessibility(access.accessibility)
+        if recordingCheck == nil {
+            recording.stringValue=access.recording ? t("录屏 · 已授权","Screen Recording · Allowed") : t("录屏 · 待授权","Screen Recording · Needs access")
+            if !previous && lastScreenPreflight { requestRecording(openIfDenied:false) }
         }
-        lastScreenPreflight=preflight
+        statusChanged?()
     }
     private func openPane(_ name: String) {
         if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_"+name) {settings.open(url)}
@@ -86,6 +107,7 @@ final class SystemPermissions: NSObject {
             do {
                 _ = try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
                 guard !Task.isCancelled, let self else {return}
+                self.recordScreenAccess(true)
                 self.recording.stringValue=self.t("录屏 · 已授权","Screen Recording · Allowed")
                 self.recordingCheck=nil
             } catch {
@@ -93,6 +115,7 @@ final class SystemPermissions: NSObject {
                 self.recordingCheck=nil
                 let e=error as NSError
                 if e.domain==SCStreamErrorDomain && e.code==SCStreamError.Code.userDeclined.rawValue {
+                    self.recordScreenAccess(false)
                     self.recording.stringValue=self.t("录屏 · 待授权","Screen Recording · Needs access")
                     if openIfDenied { self.openPane("ScreenCapture") }
                 } else {

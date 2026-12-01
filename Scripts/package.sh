@@ -9,13 +9,14 @@ case "${1:-}" in
         : "${PANDAKIT_SIGN_IDENTITY:?Set a Developer ID Application identity for distribution, or specify --adhoc for a test build.}"
         : "${PANDAKIT_NOTARY_PROFILE:?Set the name of the notarytool keychain profile for distribution.}"
         ;;
-    --adhoc)
+    --adhoc|--adhoc-stable)
+        if [[ "$1" == --adhoc-stable ]]; then export PANDAKIT_UPDATE_CHANNEL=stable; else export PANDAKIT_UPDATE_CHANNEL=testing; fi
         unset PANDAKIT_SIGN_IDENTITY
         release="$release/adhoc"
         ;;
-    *) echo "Usage: $0 [--adhoc]" >&2; exit 1 ;;
+    *) echo "Usage: $0 [--adhoc|--adhoc-stable]" >&2; exit 1 ;;
 esac
-[[ $# -le 1 ]] || { echo "Usage: $0 [--adhoc]" >&2; exit 1; }
+[[ $# -le 1 ]] || { echo "Usage: $0 [--adhoc|--adhoc-stable]" >&2; exit 1; }
 configure_signing
 mkdir -p "$release"
 # Build on local scratch storage so iCloud Finder metadata cannot invalidate signing.
@@ -28,7 +29,7 @@ cd "$root"
 shopt -s nullglob
 files=(README.md README.en.md LICENSE .gitignore Info.plist build.sh Assets/PandaKit.png Sources/*.swift Scripts/package.sh Scripts/signing.sh Scripts/sparkle.sh Scripts/publish-update.sh Scripts/verify-release.sh Scripts/render-app-icon.swift)
 files+=(Installer/{build.sh,*.swift} Tests/{*.m,*.sh,*.swift} Tests/Fixtures/*.png Components/AutoSave/{*.h,*.m,LICENSE})
-files+=(Docs/screenshots/*.png Examples/Harbor-Light/* Integrations/AppKit/{README.md,PandaKitStudioMenu.mm,studio-v02.09.01.70.patch,export-patch.py} Integrations/AppKit/Tests/placement.mm)
+files+=(Docs/screenshots/*.png Docs/screenshots/panda/*.webp Examples/Harbor-Light/* Integrations/AppKit/{README.md,PandaKitStudioMenu.mm,studio-v02.09.01.70.patch,export-patch.py} Integrations/AppKit/Tests/placement.mm)
 color=Components/BambuObjectColorMatch
 check=Components/BambuPlatePreview
 files+=("$color"/{build.sh,setup-step.sh} "$color"/Sources/*.swift "$color"/Engine/*.{py,cpp,hpp,mm,config} "$color"/Web/*.{js,css,html} "$color"/Tests/test_*.{py,js})

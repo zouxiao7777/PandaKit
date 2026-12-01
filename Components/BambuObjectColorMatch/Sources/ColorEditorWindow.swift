@@ -68,7 +68,7 @@ final class LocalContent: NSObject, WKURLSchemeHandler {
     if parts.count == 1,
       [
         "import.html", "import.js", "import.css", "mesh.js", "preview-scroll.js", "preview-modes.js", "preview-modes.css",
-        "filament-picker.js", "filament-picker.css", "local-selection.js", "mix.js",
+        "filament-picker.js", "filament-picker.css", "local-selection.js", "color-names.js", "mix.js",
       ]
       .contains(parts[0])
     {

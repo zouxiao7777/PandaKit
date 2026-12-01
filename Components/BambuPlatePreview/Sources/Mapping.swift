@@ -68,7 +68,7 @@ struct MappingReader {
     }
     /// In the official picker dimmed tiles still expose AXEnabled. Read the slot
     /// label contrast after the popup animation, and the upper arc of the spool.
-    func pickerAppearance() -> (selectable:Bool, color:String, reelImage:String)? {
+    func pickerAppearance() -> (selectable:Bool, color:String, reelImage:String, estimatedRemaining:Int?)? {
         guard width >= 32, height >= 32 else { return nil }
         let backdrop = pixel(width/2,height/12)
         guard pixels[4*((height/12)*width+width/2)+3] >= 253, min(backdrop.r,backdrop.g,backdrop.b)>222 else { return nil }
@@ -90,7 +90,28 @@ struct MappingReader {
                               width: side, height: side).integral
         guard let reel = image.cropping(to: reelRect),
               let png = NSBitmapImageRep(cgImage: reel).representation(using: .png, properties: [:]) else { return nil }
-        return (hasLabelInk, spool.hex, png.base64EncodedString())
+        // Only estimate a percentage when two distinct sectors form one clockwise fill from twelve.
+        func arc(_ degree:Int)->RGB {
+            let angle=Double(degree)*Double.pi/180, radius=Double(width)*0.158
+            return pixel(Int((Double(width)*0.5+sin(angle)*radius).rounded()),
+                         Int((Double(height)*0.365-cos(angle)*radius).rounded()))
+        }
+        let fill=arc(5), empty=arc(355)
+        var estimated:Int?
+        if fill.distance(empty)>=5, empty.distance(RGB(238,238,238))<=10 {
+            let samples=(2..<359).filter { !(84...96).contains($0) }
+            let filled=samples.filter { arc($0).distance(fill)<arc($0).distance(empty) }
+            let boundary=filled.last ?? 0
+            let outliers=samples.filter { degree in
+                let sample=arc(degree)
+                return min(sample.distance(fill),sample.distance(empty))>4 ||
+                       ((degree<=boundary) != (sample.distance(fill)<sample.distance(empty)))
+            }
+            if boundary>=5 && boundary<=354 && outliers.count<=5 {
+                estimated=Int((Double(boundary+1)/3.6).rounded())
+            }
+        }
+        return (hasLabelInk, spool.hex, png.base64EncodedString(),estimated)
     }
     func cards(_ originals:[RGB], includeObscured:Bool=false)->[Card]{
         var found=[Card]()
@@ -202,6 +223,27 @@ struct MappingReader {
             if v.range(of:"^(?:[A-Z]{0,2}[- ]?[0-9]{1,2}|HT-[A-Z]|[0-9]-Ext)$",options:.regularExpression) != nil{return v}
         }
         return nil
+    }
+    /// Read the name in the selected-printer tile below the Printer heading, not the model or job name.
+    func selectedPrinterName() -> String? {
+        let request=VNRecognizeTextRequest()
+        request.recognitionLanguages=["zh-Hans","en-US"];request.usesLanguageCorrection=false
+        request.regionOfInterest=CGRect(x:0.16,y:0.50,width:0.80,height:0.45)
+        guard (try? VNImageRequestHandler(cgImage:image).perform([request])) != nil else { return nil }
+        let lines=(request.results ?? []).compactMap { line -> (String,CGRect)? in
+            guard let text=line.topCandidates(1).first?.string else {return nil}
+            return (text.trimmingCharacters(in:.whitespaces),line.boundingBox)
+        }
+        let headings=lines.filter { item in
+            let label=item.0.trimmingCharacters(in:CharacterSet(charactersIn:" ?？ⓘ")).lowercased()
+            return ["打印机","printer"].contains(label)
+        }
+        guard headings.count==1,let header=headings.first?.1 else {return nil}
+        let candidates=lines.filter { _,box in
+            let below=header.midY-box.midY
+            return below>header.height && below<8*header.height && box.minX>header.minX && box.minX<header.minX+0.23
+        }.sorted { $0.1.midY>$1.1.midY }
+        return candidates.first?.0
     }
     func verifyWeight(_ grams:Double,_ first:Card)throws{
         let w=CGFloat(first.w),left=CGFloat(first.x),bottom=CGFloat(first.y)-w*0.45
