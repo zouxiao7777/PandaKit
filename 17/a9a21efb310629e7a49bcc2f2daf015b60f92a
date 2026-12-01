@@ -1,0 +1,21 @@
+Info.plist
+  s_7c75be6f3b0967::t_512f707f8051dd 8-9
+Sources/main.swift
+  s_7c75be6f3b0967::t_37970a3beb80d6 225
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2611301834.38",
+  "base_commit_sha": "17a9a21efb310629e7a49bcc2f2daf015b60f92a",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
