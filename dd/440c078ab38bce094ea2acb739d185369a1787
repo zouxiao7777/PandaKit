@@ -1,0 +1,39 @@
+Components/BambuPlatePreview/Sources/Mapping.swift
+  s_7c75be6f3b0967::t_0cce33e17e4fb1 43,50,73-75,88,91,103-113,115,201
+Components/BambuPlatePreview/Sources/PrintCheckWindow.swift
+  s_7c75be6f3b0967::t_02794e0d3981ae 23,28,30-33,95,114,124-133,135,144,159,161,194-203,211,215-224,227-234,250-252,276-277,288-290
+Components/BambuPlatePreview/Sources/PrintTaskWindow.swift
+  s_7c75be6f3b0967::t_ddece6bf682b0b 1-48
+Components/BambuPlatePreview/Web/app.js
+  s_7c75be6f3b0967::t_cf509e93c9b5de 2-3,16,33-35,38,50,63-64,74,76,79-82,93,102,132
+Components/BambuPlatePreview/Web/index.html
+  s_7c75be6f3b0967::t_bcc0356429dd9e 29
+Components/BambuPlatePreview/Web/language.js
+  s_7c75be6f3b0967::t_d907d3154bfb90 8,25-27,46
+Info.plist
+  s_7c75be6f3b0967::t_a083e74c75d2c5 8-9
+README.en.md
+  s_7c75be6f3b0967::t_fb8b859e46622f 60
+README.md
+  s_7c75be6f3b0967::t_c54c1d0d22b688 60
+Tests/PrintCardTests.swift
+  s_7c75be6f3b0967::t_fbd63ea9d79a40 9-16
+Tests/test.sh
+  s_7c75be6f3b0967::t_c185ec52629c50 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612011236.39",
+  "base_commit_sha": "dd440c078ab38bce094ea2acb739d185369a1787",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
