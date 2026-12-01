@@ -222,7 +222,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
 
     private func updateAboutLanguage() {
         about?.title = english ? "About PandaKit" : "关于 PandaKit"
-        pandaQuote.stringValue = english ? "Panda: “Ever since I was little, I’ve wanted to have my photo taken in color.”" : "熊猫：我从小的梦想就是拍张彩色照片。"
+        pandaQuote.stringValue = english ? "Panda: “Ever since I was little, I’ve wanted to have my photo taken in color.”" : "“我从小的梦想就是拍照彩色照片”"
         pandaStory.stringValue = english ? "That’s the panda in PandaKit. It helps you choose colors for your models and match them to the filament you’ll print with." : "PandaKit 的名字就来自这只想拍彩照的熊猫。它帮你给模型选颜色，再把颜色配到实际打印的耗材上。"
     }
 
