@@ -1,0 +1,29 @@
+Components/BambuPlatePreview/Web/style.css
+  s_7c75be6f3b0967::t_4d96360cbac990 33-37
+Info.plist
+  s_7c75be6f3b0967::t_0fb30b4c32fac8 8-9
+README.en.md
+  s_7c75be6f3b0967::t_a709fdc308f60e 18,70,76,79-80,88
+README.md
+  s_7c75be6f3b0967::t_04e1fe0974f9f1 18,70,76,79-80,88
+Tests/PrintPickerTests.swift
+  s_7c75be6f3b0967::t_0bff901827e378 1-58
+build.sh
+  s_7c75be6f3b0967::t_118ba708668791 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612011236.39",
+  "base_commit_sha": "8334ddc0f8dfc9323181e57f289cc1eaca67f281",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
