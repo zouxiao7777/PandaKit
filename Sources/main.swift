@@ -80,6 +80,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
         status.button?.setAccessibilityLabel("PandaKit")
         status.autosaveName = "PandaKit"
         refreshMenu()
+        home.selectLanguage = { [weak self] in self?.setInterfaceLanguage($0) }
         home.showAbout = { [weak self] in self?.showAbout() }
         home.invoke = { [weak self] tool, project in self?.open(tool, studio: project?.pid, object: nil, identity: project?.identity) }
         editor.languageChanged = { [weak self] in self?.refreshLanguage() }
@@ -279,7 +280,11 @@ final class Launcher: NSObject, NSApplicationDelegate {
     }
 
     @objc private func switchLanguage() {
-        UserDefaults.standard.set(english ? "zh" : "en", forKey: "menuLanguage")
+        setInterfaceLanguage(english ? .chinese : .english)
+    }
+
+    private func setInterfaceLanguage(_ language: InterfaceLanguage) {
+        UserDefaults.standard.set(language.rawValue, forKey: InterfaceLanguage.preference)
         refreshLanguage()
     }
 

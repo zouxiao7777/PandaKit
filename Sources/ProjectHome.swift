@@ -9,6 +9,9 @@ final class ProjectHome: NSObject {
     private let openButton = NSButton()
     private let reloadButton = NSButton()
     private let aboutButton = NSButton()
+    private let permissionsButton = NSButton()
+    private let languagePicker = NSPopUpButton(frame:.zero,pullsDown:false)
+    @MainActor private lazy var permissions = SystemPermissions()
     private let actions = NSStackView()
     private var groupLabels = [NSTextField]()
     private var toolButtons = [NSButton]()
@@ -24,6 +27,7 @@ final class ProjectHome: NSObject {
     private var opening: Bool { pendingLaunch != nil }
     private(set) var english = false
     var showAbout: (() -> Void)?
+    var selectLanguage: ((InterfaceLanguage) -> Void)?
     var invoke: ((Tool, StudioProject?) -> Void)?
 
     private func t(_ zh: String, _ en: String) -> String { english ? en : zh }
@@ -60,6 +64,9 @@ final class ProjectHome: NSObject {
         reloadButton.imagePosition = .imageLeading
         reloadButton.target = self
         reloadButton.action = #selector(reload)
+        openButton.title = ""
+        openButton.imagePosition = .imageOnly
+        openButton.image = studioLaunchIcon()
         openButton.target = self
         openButton.action = #selector(openInStudio)
         let row = NSStackView(views: [picker, reloadButton, openButton])
@@ -90,14 +97,31 @@ final class ProjectHome: NSObject {
         section.alignment = .leading
         section.spacing = 7
         section.setCustomSpacing(18, after: row)
-        aboutButton.isBordered = false
-        aboutButton.font = .systemFont(ofSize: 12, weight: .medium)
+        for button in [permissionsButton,aboutButton] {
+            button.isBordered = false
+            button.font = .systemFont(ofSize: 12, weight: .medium)
+            button.imagePosition = .imageLeading
+            button.contentTintColor = .secondaryLabelColor
+            button.target = self
+        }
+        permissionsButton.image = NSImage(systemSymbolName:"lock.shield",accessibilityDescription:nil)
+        permissionsButton.action = #selector(addPermissions)
         aboutButton.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
-        aboutButton.imagePosition = .imageLeading
-        aboutButton.contentTintColor = .secondaryLabelColor
-        aboutButton.target = self
         aboutButton.action = #selector(openAbout)
-        for view: NSView in [brand, section, aboutButton] {
+        languagePicker.isBordered = false
+        languagePicker.contentTintColor = .secondaryLabelColor
+        languagePicker.font = permissionsButton.font
+        (languagePicker.cell as? NSPopUpButtonCell)?.arrowPosition = .noArrow
+        let globe=NSImage(systemSymbolName:"globe",accessibilityDescription:nil)?
+            .withSymbolConfiguration(.init(pointSize:12,weight:.medium))
+        for (title,language) in [("简体中文",InterfaceLanguage.chinese),("English",.english)] {
+            languagePicker.addItem(withTitle:title)
+            languagePicker.lastItem?.representedObject=language.rawValue
+            languagePicker.lastItem?.image=globe
+        }
+        languagePicker.target=self
+        languagePicker.action = #selector(changeHomeLanguage)
+        for view: NSView in [brand, section, permissionsButton, languagePicker, aboutButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             backdrop.addSubview(view)
         }
@@ -108,6 +132,11 @@ final class ProjectHome: NSObject {
             section.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor, constant: -30),
             section.topAnchor.constraint(equalTo: backdrop.topAnchor, constant: HomeBackdrop.headerHeight + 20),
             row.widthAnchor.constraint(equalTo: section.widthAnchor),
+            openButton.widthAnchor.constraint(equalToConstant: 44),
+            permissionsButton.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor, constant: 18),
+            languagePicker.leadingAnchor.constraint(equalTo: permissionsButton.trailingAnchor, constant: 10),
+            languagePicker.centerYAnchor.constraint(equalTo: permissionsButton.centerYAnchor),
+            permissionsButton.centerYAnchor.constraint(equalTo: aboutButton.centerYAnchor),
             aboutButton.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor, constant: -18),
             aboutButton.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor, constant: -12)
         ])
@@ -115,15 +144,52 @@ final class ProjectHome: NSObject {
         w.center()
     }
 
+    private func studioLaunchIcon() -> NSImage {
+        let workspace=NSWorkspace.shared
+        let icon=studioBundleIDs.lazy.compactMap { workspace.urlForApplication(withBundleIdentifier:$0) }.first
+            .map { workspace.icon(forFile:$0.path) } ?? NSImage(systemSymbolName:"app",accessibilityDescription:nil)
+        return NSImage(size:NSSize(width:30,height:18),flipped:false) { _ in
+            icon?.draw(in:NSRect(x:0,y:0,width:18,height:18))
+            let arrow=NSBezierPath()
+            arrow.lineWidth=1.6
+            arrow.lineCapStyle = .round
+            arrow.lineJoinStyle = .round
+            arrow.move(to:NSPoint(x:20,y:6))
+            arrow.line(to:NSPoint(x:27,y:13))
+            arrow.move(to:NSPoint(x:21,y:13))
+            arrow.line(to:NSPoint(x:27,y:13))
+            arrow.line(to:NSPoint(x:27,y:7))
+            NSColor.labelColor.setStroke()
+            arrow.stroke()
+            return true
+        }
+    }
+
+    @MainActor @objc private func addPermissions() {
+        if let window { permissions.show(for:window,english:english) }
+    }
+
+    @objc private func changeHomeLanguage() {
+        guard let raw=languagePicker.selectedItem?.representedObject as? String, let language=InterfaceLanguage(rawValue:raw) else{return}
+        selectLanguage?(language)
+    }
+
     @objc private func openAbout() { showAbout?() }
 
     func updateLanguage(_ value: Bool) {
         english = value
         label.stringValue = t("选择一个3MF项目", "Select a 3MF project")
+        languagePicker.selectItem(at:english ? 1 : 0)
+        languagePicker.toolTip=t("切换语言","Switch language")
+        languagePicker.setAccessibilityLabel(languagePicker.toolTip)
+        permissionsButton.title=t("添加系统授权","App permissions")
+        permissionsButton.toolTip=t("辅助功能用于自动保存工程和更换 AMS 槽位。录屏用于读取 Studio 画布选区和发送任务中的耗材配色。","Accessibility lets PandaKit save projects and change AMS slots. Screen Recording lets it read the Studio canvas selection and the print job’s filament colors.")
+        permissionsButton.setAccessibilityHelp(permissionsButton.toolTip)
         aboutButton.title = t("关于 PandaKit", "About PandaKit")
         picker.setAccessibilityLabel(label.stringValue)
         reloadButton.title = t("刷新列表", "Refresh list")
-        openButton.title = t("在BambuStudio打开", "Open in Bambu Studio")
+        openButton.toolTip = t("在BambuStudio打开", "Open in Bambu Studio")
+        openButton.setAccessibilityLabel(openButton.toolTip)
         for (label, group) in zip(groupLabels, Tool.Group.allCases) { label.stringValue = group.title(english: english) }
         for (button, tool) in zip(toolButtons, Tool.Group.allCases.flatMap(\.tools)) {
             button.title = tool.title(english: english).replacingOccurrences(of:"…",with:"")

@@ -16,13 +16,15 @@ PandaKit is a color-management and project utility for Bambu Studio on macOS. Op
 ## Install and select a project
 
 1. On an Apple silicon Mac running macOS 14 or later, open the release DMG, run **PandaKit Installer**, then choose **Install PandaKit**. The installer places the app in `~/Applications/PandaKit.app` and also supports updates and removal. Release builds are ad-hoc signed and have not been notarized by Apple.
-2. In **PandaKit Workspace**, use **Select a 3MF project** to pick a running project or one of the ten most recently used projects. Process IDs distinguish running projects with identical names. The **Other** group lets you choose a 3MF file or create a blank Studio project. **Refresh list** updates the picker. **Open in Bambu Studio** brings a running project forward or opens the selected file. The workspace and AutoSave settings open in compact windows. The color editor and Print Color Check use the available screen area. Find **About PandaKit** in the lower-right corner of the workspace. Launching PandaKit again or invoking it from Studio uses the same PandaKit instance.
+2. In **PandaKit Workspace**, use **Select a 3MF project** to pick a running project or one of the ten most recently used projects. Process IDs distinguish running projects with identical names. The **Other** group lets you choose a 3MF file or create a blank Studio project. **Refresh list** updates the picker. The **Bambu Studio icon with the up-right arrow** brings a running project forward or opens the selected file. The workspace and AutoSave settings open in compact windows. The color editor and Print Color Check use the available screen area. Find **About PandaKit** in the lower-right corner of the workspace. Launching PandaKit again or invoking it from Studio uses the same PandaKit instance.
 3. From an official Studio installation, click a command on the floating toolbar over the current project, or use **Bambu Studio → Services → PandaKit**. Drag the panda handle to move the toolbar and use the arrow to collapse it. The PandaKit menu-bar item controls toolbar visibility and interface language. A source integration adds the same commands to the File menu of a custom Studio build. [Studio integration](Integrations/AppKit/README.md)
 4. Model import and object editing require the macOS desktop build of Blender with its bundled Python. AutoSave and Print Color Check work independently. Import supports OBJ, GLB/glTF, PLY, FBX and STL, plus supported subsets of 3MF, AMF and SVG. STEP/STP requires an Open CASCADE runtime. With uv installed, run `Components/BambuObjectColorMatch/setup-step.sh` to set it up.
 
 ![The standalone workspace with the project picker and both command groups](Docs/screenshots/workspace-en.png)
 
 ![Compact English Studio toolbar](Docs/screenshots/toolbar-en.png)
+
+Click **App permissions** in the lower-left corner of the workspace for guided Accessibility and Screen Recording setup. Hover over the button to see what each permission enables. The dialog also opens either settings pane directly. Click the globe and current language next to it to switch between Simplified Chinese and English.
 
 ## Color Management
 
