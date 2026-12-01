@@ -15,8 +15,8 @@ PandaKit 是面向 Bambu Studio 的 macOS 配色与工程工具。你可以从 F
 
 ## 安装和打开工程
 
-1. 在 Apple 芯片 Mac、macOS 14 或更新版本上打开发布页中的 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。应用安装在当前用户的 `~/Applications/PandaKit.app`，再次运行安装器可以更新或卸载。发布包使用本地签名，未经 Apple 公证。
-2. 打开 **PandaKit 工作台**，在 **选择一个3MF项目** 下拉框中选择正在运行的工程，或从最近使用的 10 个工程中选择。进程号帮助区分同名和未命名工程。**其他** 分组可从磁盘选择 3MF 或在 Studio 新建空白工程。点 **刷新列表** 获取最新记录，点旁边带右上箭头的 **Bambu Studio 图标** 将已运行的工程切到前台，或打开所选文件。首页和自动保存设置使用小窗口，配色和打印核对使用屏幕可用区域。首页右下角可查看「关于 PandaKit」。再次启动 PandaKit 或从 Studio 调用功能，都会使用同一个 PandaKit 实例。
+1. 在 Apple 芯片 Mac、macOS 14 或更新版本上打开发布页中的 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。应用安装在当前用户的 `~/Applications/PandaKit.app`，再次运行安装器可以更新或卸载。0.8.41 是临时签名测试版，未经 Apple 公证。更新后 macOS 可能要求重新授予录屏和辅助功能权限，可从首页左下角的「添加系统授权」进入。
+2. 打开 **PandaKit 工作台**，在 **选择一个3MF项目** 下拉框中选择正在运行的工程，或从最近使用的 10 个工程中选择。进程号帮助区分同名和未命名工程。**其他** 分组可从磁盘选择 3MF 或在 Studio 新建空白工程。点工程列表右侧的 **圆形刷新箭头** 获取最新记录，点旁边带右上箭头的 **Bambu Studio 图标** 将已运行的工程切到前台，或打开所选文件。首页和自动保存设置使用小窗口，配色和打印核对使用屏幕可用区域。首页右下角可查看「关于 PandaKit」。再次启动 PandaKit 或从 Studio 调用功能，都会使用同一个 PandaKit 实例。
 3. 在官方 Studio 中使用时，切到目标工程，点浮动工具条上的功能。拖动熊猫把手调整位置，点箭头收起。也可走 **Bambu Studio → 服务 → PandaKit**。菜单栏 PandaKit 可以切换语言、显示或隐藏工具条。在自行构建的 Studio 中可把两个分组直接加入「文件」菜单。[Studio 菜单源码接入](Integrations/AppKit/README.md)
 4. 导入模型与对象编辑需要带内置 Python 的 macOS 桌面版 Blender。自动保存和打印核对可以单独使用。支持 OBJ、GLB/glTF、PLY、FBX、STL，以及部分 3MF、AMF、SVG。STEP/STP 需要 Open CASCADE 组件，源码中的 `Components/BambuObjectColorMatch/setup-step.sh` 使用 uv 安装该组件。
 
@@ -85,9 +85,11 @@ node --test Components/BambuObjectColorMatch/Tests/test_*.js
 ```sh
 export PANDAKIT_ENGINE_DIR="$PWD/build/PandaKit.app/Contents/Resources/Engine"
 /Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 -B -m unittest discover -s Components/BambuObjectColorMatch/Tests
-./Scripts/package.sh
+./Scripts/package.sh --adhoc
 ```
 
-`Sources/` 是应用、单实例入口、工作台和工具条。`Components/` 包含自动保存、配色编辑器和打印核对。`Installer/` 与 `Scripts/package.sh` 生成 DMG、源码 ZIP 及 Studio 源码菜单补丁，产物位于 `dist/`。安装器往返测试可向 `Tests/test.sh` 传入安装包内的 `PandaKit.zip`、版本号，以及可选的旧版 app 路径。
+测试包生成在 `dist/adhoc/`。构建正式分发包时，将 `PANDAKIT_SIGN_IDENTITY` 设为钥匙串中 Developer ID Application 证书的完整名称或 SHA-1 指纹，再运行 `./Scripts/package.sh`。安装包生成在 `dist/`。首次启用正式签名时，用户可能需要重新授权。后续发布使用相同的 App 标识和开发者团队，并将 `PANDAKIT_PREVIOUS_APP` 指向上一正式签名版的 PandaKit.app，打包时会检查新版本能否通过旧版的签名身份要求。
+
+`Sources/` 是应用、单实例入口、工作台和工具条。`Components/` 包含自动保存、配色编辑器和打印核对。`Installer/` 与 `Scripts/package.sh` 生成 DMG、源码 ZIP 及 Studio 源码菜单补丁。安装器往返测试可向 `Tests/test.sh` 传入安装包内的 `PandaKit.zip`、版本号，以及可选的旧版 app 路径。
 
 PandaKit 采用 MIT 许可。色料混合模型保留 Justin Hayes 的 MIT 声明，Studio 和 Blender 通过本机安装使用。作者为 Zou Xiao。[许可证](LICENSE) · [作者 @zouxiao7777](https://github.com/zouxiao7777)

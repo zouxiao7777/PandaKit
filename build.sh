@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
+source "$root/Scripts/signing.sh"
+configure_signing
 components="$root/Components"
 dest="${1:-$root/build/PandaKit.app}"
 mkdir -p "$(dirname "$dest")"
@@ -38,8 +40,11 @@ cp "$root/LICENSE" "$content/Resources/LICENSE.txt"
 "$components/BambuObjectColorMatch/build.sh" "$content"
 "$components/BambuPlatePreview/build.sh" "$content"
 sips -z 256 256 "$artwork" --out "$content/Resources/PrintCheck/AboutIcon.png" >/dev/null
-for worker in color-mixer regions device-reader; do codesign --force --sign - "$content/Resources/Engine/$worker"; done
-codesign --force --sign - "$content/MacOS/plate-paths"
-codesign --force --sign - "$app"
+for worker in color-mixer regions device-reader; do
+    codesign "${signing_options[@]}" "$content/Resources/Engine/$worker"
+done
+codesign "${signing_options[@]}" "$content/MacOS/plate-paths"
+codesign "${signing_options[@]}" "$app"
 codesign --verify --deep --strict "$app"
+if [[ -n "${PANDAKIT_SIGN_IDENTITY:-}" ]]; then verify_developer_id "$app"; fi
 mv "$app" "$dest"

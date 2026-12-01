@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+source "$root/Scripts/signing.sh"
+configure_signing
 input=$1
 dest=$2
 mkdir -p "$dest/Contents/MacOS" "$dest/Contents/Resources"
@@ -16,5 +18,6 @@ Path(sys.argv[2]).write_bytes(plistlib.dumps(info))
 PY
 ditto -c -k --norsrc --noextattr --keepParent "$input" "$dest/Contents/Resources/PandaKit.zip"
 xcrun swiftc -O -target arm64-apple-macos14.0 "$root"/Installer/*.swift "$root/Sources/PandaKitWindow.swift" -o "$dest/Contents/MacOS/PandaKitInstaller"
-codesign --force --sign - "$dest"
+codesign "${signing_options[@]}" "$dest"
 codesign --verify --deep --strict "$dest"
+if [[ -n "${PANDAKIT_SIGN_IDENTITY:-}" ]]; then verify_developer_id "$dest"; fi

@@ -61,7 +61,8 @@ final class ProjectHome: NSObject {
         picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         picker.lineBreakMode = .byTruncatingMiddle
         reloadButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
-        reloadButton.imagePosition = .imageLeading
+        reloadButton.title = ""
+        reloadButton.imagePosition = .imageOnly
         reloadButton.target = self
         reloadButton.action = #selector(reload)
         openButton.title = ""
@@ -132,6 +133,7 @@ final class ProjectHome: NSObject {
             section.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor, constant: -30),
             section.topAnchor.constraint(equalTo: backdrop.topAnchor, constant: HomeBackdrop.headerHeight + 20),
             row.widthAnchor.constraint(equalTo: section.widthAnchor),
+            reloadButton.widthAnchor.constraint(equalToConstant: 32),
             openButton.widthAnchor.constraint(equalToConstant: 44),
             permissionsButton.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor, constant: 18),
             languagePicker.leadingAnchor.constraint(equalTo: permissionsButton.trailingAnchor, constant: 10),
@@ -187,7 +189,8 @@ final class ProjectHome: NSObject {
         permissionsButton.setAccessibilityHelp(permissionsButton.toolTip)
         aboutButton.title = t("关于 PandaKit", "About PandaKit")
         picker.setAccessibilityLabel(label.stringValue)
-        reloadButton.title = t("刷新列表", "Refresh list")
+        reloadButton.toolTip = t("刷新列表", "Refresh list")
+        reloadButton.setAccessibilityLabel(reloadButton.toolTip)
         openButton.toolTip = t("在BambuStudio打开", "Open in Bambu Studio")
         openButton.setAccessibilityLabel(openButton.toolTip)
         for (label, group) in zip(groupLabels, Tool.Group.allCases) { label.stringValue = group.title(english: english) }
