@@ -15,7 +15,7 @@ PandaKit 是面向 Bambu Studio 的 macOS 配色与工程工具。你可以从 F
 
 ## 安装和打开工程
 
-已安装 0.8.44 或更新版本，可以直接在首页左下角点「检查更新」。首次安装可从 [GitHub Releases](https://github.com/zouxiao7777/PandaKit/releases) 选择最新测试版的 DMG。当前版本采用临时签名，未经 Apple 公证，首次打开安装器时 macOS 可能会提示无法验证开发者。
+已安装 0.8.44 或更新版本，可以直接在首页左下角点「检查更新」。「检查更新」旁的「下载源」默认优先使用 GitHub，连接失败后依次尝试 gh-proxy.com 和 ghproxy.net。也可以指定一个下载源。更新清单和更新包均由 PandaKit 验签。首次安装可从 [GitHub Releases](https://github.com/zouxiao7777/PandaKit/releases) 选择最新测试版的 DMG。当前版本采用临时签名，未经 Apple 公证，首次打开安装器时 macOS 可能会提示无法验证开发者。
 
 1. 在 Apple 芯片 Mac、macOS 14 或更新版本上打开 PandaKit 的 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。应用安装在当前用户的 `~/Applications/PandaKit.app`，再次运行安装器可以更新或卸载。更新后 macOS 可能要求重新授予录屏和辅助功能权限，可从首页左下角的「添加系统授权」进入。从 0.8.44 起，首页左下角的「检查更新」可直接从 GitHub 更新。PandaKit 会定期检查，在应用菜单的「软件更新」里还可开启自动下载并安装。
 2. 打开 **PandaKit 工作台**，在 **选择一个3MF项目** 下拉框中选择正在运行的工程，或从最近使用的 10 个工程中选择。进程号帮助区分同名和未命名工程。**其他** 分组可从磁盘选择 3MF 或在 Studio 新建空白工程。点工程列表右侧的 **圆形刷新箭头** 获取最新记录，点旁边带右上箭头的 **Bambu Studio 图标** 将已运行的工程切到前台，或打开所选文件。打印配色核对默认以居中窗口打开，可手动放大。首页右下角可查看「关于 PandaKit」。再次启动 PandaKit 或从 Studio 调用功能，都会使用同一个 PandaKit 实例。

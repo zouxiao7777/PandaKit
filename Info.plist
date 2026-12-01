@@ -10,6 +10,8 @@
 <key>CFBundleIconFile</key><string>PandaKit.icns</string>
 <key>SUPublicEDKey</key><string>EGeIbDNi4q+VzT6rDl+HIE1ZvG/xJpmU1t61HUSOnc8=</string>
 <key>SUEnableAutomaticChecks</key><true/>
+<key>SURequireSignedFeed</key><true/>
+<key>SUSignedFeedFailureExpirationInterval</key><real>0</real>
 <key>SUVerifyUpdateBeforeExtraction</key><true/>
 <key>SUFeedURL</key><string>https://raw.githubusercontent.com/zouxiao7777/PandaKit/main/Updates/stable.xml</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>

@@ -58,11 +58,11 @@ enum Tool: String, CaseIterable {
     }
 }
 
-final class Launcher: NSObject, NSApplicationDelegate {
+@MainActor final class Launcher: NSObject, NSApplicationDelegate {
     private var exports = [UUID: PrintCheckWindow]()
     private var printCheck: PrintCheckWindow?
     private let home = ProjectHome()
-    private var updates: SPUStandardUpdaterController?
+    private var updates: PandaKitUpdates?
     private let editor = ColorEditorWindow()
     private var routedAtLaunch = false
     private let autoSave = AutoSave()
@@ -97,7 +97,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
         if !args.contains("--export") {
             startUpdates()
         }
-        home.checkUpdates = { [weak self] in self?.startUpdates(); self?.updates?.checkForUpdates(nil) }
+        home.checkUpdates = { [weak self] in self?.startUpdates(); self?.updates?.updater.checkForUpdates() }
         refreshMenu()
         home.selectLanguage = { [weak self] in self?.setInterfaceLanguage($0) }
         home.showAbout = { [weak self] in self?.showAbout() }
@@ -235,7 +235,9 @@ final class Launcher: NSObject, NSApplicationDelegate {
     }
 
     private func startUpdates() {
-        if updates == nil { updates = SPUStandardUpdaterController(startingUpdater:true,updaterDelegate:nil,userDriverDelegate:nil) }
+        guard updates == nil else { return }
+        do { updates = try PandaKitUpdates() }
+        catch { NSAlert(error: error).runModal() }
     }
     @objc private func toggleUpdateChecks() {
         guard let updater=updates?.updater else { return }
@@ -423,10 +425,12 @@ let instance: SingleInstance
 do { instance = try SingleInstance() } catch { fputs(error.localizedDescription + "\n", stderr); exit(1) }
 let app = NSApplication.shared
 if instance.primary {
-    let launcher = Launcher()
-    app.setActivationPolicy(.regular)
-    app.delegate = launcher
-    withExtendedLifetime(launcher) { app.run() }
+    MainActor.assumeIsolated {
+        let launcher = Launcher()
+        app.setActivationPolicy(.regular)
+        app.delegate = launcher
+        withExtendedLifetime(launcher) { app.run() }
+    }
 } else if CommandLine.arguments.contains("--export") {
     let request = SingleInstance.Request(export: Array(CommandLine.arguments.dropFirst()))
     do { try instance.forward(request); try instance.waitForExport(request) }

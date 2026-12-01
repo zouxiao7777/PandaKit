@@ -9,6 +9,7 @@ final class ProjectHome: NSObject {
     private let openButton = NSButton()
     private let reloadButton = NSButton()
     private let updateButton = NSButton()
+    private let sourcePicker = NSPopUpButton(frame: .zero, pullsDown: true)
     private let aboutButton = NSButton()
     private let permissionsButton = NSButton()
     private let languagePicker = NSPopUpButton(frame:.zero,pullsDown:false)
@@ -111,6 +112,12 @@ final class ProjectHome: NSObject {
         permissionsButton.action = #selector(addPermissions)
         updateButton.image = NSImage(systemSymbolName:"arrow.down.circle",accessibilityDescription:nil)
         updateButton.action = #selector(checkForUpdates)
+        sourcePicker.isBordered = false
+        sourcePicker.font = updateButton.font
+        sourcePicker.contentTintColor = .secondaryLabelColor
+        sourcePicker.autoenablesItems = false
+        sourcePicker.target = self
+        sourcePicker.action = #selector(changeUpdateSource)
         aboutButton.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
         aboutButton.action = #selector(openAbout)
         languagePicker.isBordered = false
@@ -126,7 +133,7 @@ final class ProjectHome: NSObject {
         }
         languagePicker.target=self
         languagePicker.action = #selector(changeHomeLanguage)
-        for view: NSView in [brand, section, permissionsButton, languagePicker, updateButton, aboutButton] {
+        for view: NSView in [brand, section, permissionsButton, languagePicker, updateButton, sourcePicker, aboutButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             backdrop.addSubview(view)
         }
@@ -144,6 +151,8 @@ final class ProjectHome: NSObject {
             languagePicker.centerYAnchor.constraint(equalTo: permissionsButton.centerYAnchor),
             updateButton.leadingAnchor.constraint(equalTo: languagePicker.trailingAnchor,constant:10),
             updateButton.centerYAnchor.constraint(equalTo: permissionsButton.centerYAnchor),
+            sourcePicker.leadingAnchor.constraint(equalTo: updateButton.trailingAnchor, constant: 4),
+            sourcePicker.centerYAnchor.constraint(equalTo: updateButton.centerYAnchor),
             permissionsButton.centerYAnchor.constraint(equalTo: aboutButton.centerYAnchor),
             aboutButton.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor, constant: -18),
             aboutButton.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor, constant: -12)
@@ -182,6 +191,26 @@ final class ProjectHome: NSObject {
         selectLanguage?(language)
     }
 
+    @objc private func changeUpdateSource() {
+        guard let raw = sourcePicker.selectedItem?.representedObject as? String,
+              let source = UpdateSource(rawValue: raw) else { return }
+        UpdateSource.selected = source
+        refreshUpdateSources()
+    }
+
+    private func refreshUpdateSources() {
+        let title = t("下载源", "Source")
+        sourcePicker.removeAllItems()
+        sourcePicker.addItem(withTitle: title)
+        for source in UpdateSource.allCases {
+            sourcePicker.addItem(withTitle: source.title(english: english))
+            sourcePicker.lastItem?.representedObject = source.rawValue
+            sourcePicker.lastItem?.state = source == UpdateSource.selected ? .on : .off
+        }
+        sourcePicker.toolTip = title + " · " + UpdateSource.selected.title(english: english)
+        sourcePicker.setAccessibilityLabel(sourcePicker.toolTip)
+    }
+
     @objc private func checkForUpdates() { checkUpdates?() }
 
     @objc private func openAbout() { showAbout?() }
@@ -195,6 +224,7 @@ final class ProjectHome: NSObject {
         permissionsButton.title=t("添加系统授权","App permissions")
         permissionsButton.toolTip=t("辅助功能用于自动保存工程和更换 AMS 槽位。录屏用于读取 Studio 画布选区和发送任务中的耗材配色。","Accessibility lets PandaKit save projects and change AMS slots. Screen Recording lets it read the Studio canvas selection and the print job’s filament colors.")
         permissionsButton.setAccessibilityHelp(permissionsButton.toolTip)
+        refreshUpdateSources()
         updateButton.title=t("检查更新","Check for Updates")
         updateButton.toolTip=t("从 GitHub 检查并安装新版 PandaKit","Check GitHub for a new version of PandaKit")
         aboutButton.title = t("关于 PandaKit", "About PandaKit")

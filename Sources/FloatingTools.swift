@@ -265,7 +265,7 @@ final class FloatingTools: NSObject {
         for view in background.subviews { view.isHidden = window.sendDialog ? view !== check : view === check }
         if window.sendDialog {
             let thumb = PrintTaskWindow.visible(in: window.pid)?.thumbnail
-            let width = max(124, ceil(check.fittingSize.width) + 32)
+            let width = ceil(check.fittingSize.width) + 12
             let center = thumb?.midX ?? host.minX + min(110, host.width * 0.16)
             let top = NSScreen.screens.first?.frame.maxY ?? 0
             let upperEdge = thumb.map { top - $0.minY } ?? host.maxY - 75
