@@ -1,0 +1,73 @@
+Components/BambuObjectColorMatch/Sources/ColorEditorWindow.swift
+  s_7c75be6f3b0967::t_3f0dd4a35ebb91 70,118,172,296
+Components/BambuObjectColorMatch/Web/import.html
+  s_7c75be6f3b0967::t_459328903c26a9 9,60,205
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_e9b5a92fe6a31c 178-184,245,1122,1188,1556
+Components/BambuObjectColorMatch/Web/preview-modes.css
+  s_7c75be6f3b0967::t_3b6511abe8420c 1-22
+Components/BambuObjectColorMatch/Web/preview-modes.js
+  s_7c75be6f3b0967::t_cc8ea4e40f28ab 1-49
+Components/BambuPlatePreview/Sources/Mapping.swift
+  s_7c75be6f3b0967::t_781d391f7201b4 44,89,102,106-107,109-116,133-141,143-146,148-150,152,218-232,234,236-238,240-241,253-258,263-271
+Components/BambuPlatePreview/Sources/PrintCheckWindow.swift
+  s_7c75be6f3b0967::t_2c3f4078055566 13,28,38,42-43,60-67,70,73,75,85,90-91,93-96,98-99,101,105,107-109,120,142,184,191,202,220,243,263,302-303,308,322,340,347,370,378-386
+Components/BambuPlatePreview/Sources/PrintMappingEditor.swift
+  s_7c75be6f3b0967::t_27ac4b1068b388 39-51,57,108,113,130,163,171
+Components/BambuPlatePreview/Web/app.js
+  s_7c75be6f3b0967::t_1315d36c34a738 4-5,14,47,51,55-56,61-68,72,92-96,98,105,108-121,123-139,141-143,145,154,162-166,170-183,190,193-197,218
+Components/BambuPlatePreview/Web/index.html
+  s_7c75be6f3b0967::t_073cf37f49c601 8,14-16,24,38,40-46,50-51
+Components/BambuPlatePreview/Web/language.js
+  s_7c75be6f3b0967::t_8e0bbf77e1b8af 10-18,24,29-30,47-48,106-108
+Components/BambuPlatePreview/Web/preview-modes.css
+  s_7c75be6f3b0967::t_c88c121c4bffab 1
+Components/BambuPlatePreview/Web/preview-modes.js
+  s_7c75be6f3b0967::t_836465aad2f924 1
+Components/BambuPlatePreview/Web/style.css
+  s_7c75be6f3b0967::t_fee0271b6bd6fe 1,13-44
+Info.plist
+  s_7c75be6f3b0967::t_86de3dab297cab 8-9,11-14
+Installer/build.sh
+  s_7c75be6f3b0967::t_3ec7cd5db3a3bf 14
+README.en.md
+  s_7c75be6f3b0967::t_235687ccadfc31 18,66,74-75
+README.md
+  s_7c75be6f3b0967::t_ba9bcb751d4cb0 18,66,74-75
+Scripts/package.sh
+  s_7c75be6f3b0967::t_d6677b873d3442 28,48-51,60
+Scripts/publish-update.sh
+  s_7c75be6f3b0967::t_7a82e01f9fd246 1-30
+Scripts/sparkle.sh
+  s_7c75be6f3b0967::t_a93d30d848976f 1-18
+Sources/FloatingTools.swift
+  s_7c75be6f3b0967::t_bfa74d3193be02 150
+Sources/PreviewModeShortcut.swift
+  s_7c75be6f3b0967::t_7395998f316f0c 1-36
+Sources/ProjectHome.swift
+  s_7c75be6f3b0967::t_a08943212bbf74 11,30,103,112-113,129,145-146,185-186,198-199
+Sources/main.swift
+  s_7c75be6f3b0967::t_daad9e6730dfe8 2,65,97-100,207-216,237-251
+Tests/PrintCardTests.swift
+  s_7c75be6f3b0967::t_2eca28bd90e0c8 17-32
+Tests/PrintPickerTests.swift
+  s_7c75be6f3b0967::t_6b175d4b453f2a 6,8-10,40-42,45-46,58-90,92-113
+build.sh
+  s_7c75be6f3b0967::t_ed8aa2e6ae5a05 16-25,30,32-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612011236.39",
+  "base_commit_sha": "d34c73a1f231e188e5d87fcdb155c28365bd1fa9",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
