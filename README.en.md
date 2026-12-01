@@ -2,7 +2,13 @@
 
 [简体中文](README.md) · [Installation and updates](#install) · [Download the macOS release](https://github.com/zouxiao7777/PandaKit/releases/latest) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
 
-PandaKit maps the colors of a 3D model to the filaments you have in Bambu Studio on your Mac. Follow the watermelon in the three previews below. Its flesh is bright red in the textured OBJ, stays red in the eight-color target, and turns pink when matched to the closest single filament in the project. You can pick a different spool, try a blend, or recolor just one patch before handing the model back to Studio.
+> 🐼 “Ever since I was little, I’ve wanted to have my photo taken in color.”
+
+Bambu Lab’s H3C and P3C tool changers make it much easier to print a model in several colors in one piece. I expect we’ll see more models like the panda holding a slice of watermelon below.
+
+When I used Bambu Studio on my Mac, I wanted to click the red part of the watermelon and see which spool it would use. I couldn’t pick a color that way in the model preview, and even rotating a detailed mesh could be choppy. That’s why I built PandaKit. I can click a color on the model, try another spool, and see the difference right away.
+
+Follow the watermelon flesh from left to right. It’s bright red in the original texture, stays red after simplification to eight colors, and turns pink when matched to the closest single filament I have.
 
 ![The same panda in three linked views, showing the original texture, eight target colors, and five single filaments used by the suggested mapping](Docs/screenshots/panda/overview-en.webp)
 
