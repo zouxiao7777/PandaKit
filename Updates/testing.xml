@@ -4,19 +4,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>PandaKit</title>
         <item>
-            <title>0.8.45</title>
-            <pubDate>Tue, 01 Dec 2026 23:33:52 +0800</pubDate>
-            <sparkle:fullReleaseNotesLink>https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.45</sparkle:fullReleaseNotesLink>
-            <sparkle:version>55</sparkle:version>
-            <sparkle:shortVersionString>0.8.45</sparkle:shortVersionString>
+            <title>0.8.46</title>
+            <pubDate>Wed, 02 Dec 2026 00:54:25 +0800</pubDate>
+            <sparkle:fullReleaseNotesLink>https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.46</sparkle:fullReleaseNotesLink>
+            <sparkle:version>56</sparkle:version>
+            <sparkle:shortVersionString>0.8.46</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<p>临时签名测试版。更新后 macOS 可能要求重新授权录屏和辅助功能。</p><p>Ad-hoc test build. macOS may ask for Screen Recording and Accessibility permissions again.</p>
-]]></description>
-            <enclosure url="https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.45/PandaKit-0.8.45-update.zip" length="4007632" type="application/octet-stream" sparkle:edSignature="QQD4deH7vfsFLaHUVNBUr2Ax4rUJc+lgIvOXYfYNrV5l+ZIfEPrS/DOowN8kcKGaSNX8VrTqSO7+u0xsbXw3Ag=="></enclosure>
+            <enclosure url="https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.46/PandaKit-0.8.46-update.zip" length="4054740" type="application/octet-stream" sparkle:edSignature="U2F/FYBiSlZH4DBlC5Oo10MjGaQmivMqrX/S+2FAo4vA3DJ5KZJChph4rUyre8reGLQBPAtpj1a7K21F6K7pBA=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 7ffiZWMKjmJ2yBo88zQQVNGrqjfeq9Bhv3yMqeSvC7/BXyMml4ohZa2oFmH3ZsHG04h3zj7V/JsbhwF+iZGRCw==
-length: 1514
+edSignature: 1Hv6IUDhXz/ixSVIWh7dwYDKwwWW5ltkQmPJCufgh/N20XMXJw1wsLAwFOuTQkFjdxBgA/Hb0dWNuJ6UKOtEDA==
+length: 1269
 -->
