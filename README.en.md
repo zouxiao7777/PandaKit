@@ -1,6 +1,6 @@
 # PandaKit
 
-[简体中文](README.md) · [Installation and updates](#install) · [Download the macOS release](https://github.com/zouxiao7777/PandaKit/releases/latest) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
+[简体中文](README.md) · [Installation and updates](#install) · [Bambu Studio Services menu](#studio-services) · [Download the macOS release](https://github.com/zouxiao7777/PandaKit/releases/latest) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
 
 > 🐼 “Ever since I was little, I’ve wanted to have my photo taken in color.”
 
@@ -12,27 +12,34 @@ Follow the watermelon flesh from left to right. It’s bright red in the origina
 
 ![The same panda in three linked views, showing the original texture, eight target colors, and five single filaments used by the suggested mapping](Docs/screenshots/panda/overview-en.webp)
 
-| What would you like to do? | Start here |
+<a id="studio-services"></a>
+## Open PandaKit from Bambu Studio’s Services menu
+
+After [installing PandaKit 0.8.48 or later](#install), click the project window you want to work on in the official macOS version of Bambu Studio. In the **menu bar at the top of the screen**, open **Bambu Studio → Services** and click one of the four commands below. **PandaKit Color Management** and **PandaKit Utilities** are prefixes in the command names.
+
+| Full name in the Services menu | What it does |
 | --- | --- |
-| Color a model you just downloaded | **Import and Match Colors** → [Import and simplify](#import) → [Match filaments](#match) |
-| Change the flesh, rind, or a whole object | **Pick color** in the matching view → [Select surfaces](#select) |
-| Make a color from the spools you have | **Enable color mixing** → [Mix and export a 3MF](#mix) |
-| Recolor an already painted Studio project | **Recolor Selected Object** → [Edit a saved project](#edit) |
-| Check which spool will print each part of a sliced plate | **Print Color Check** → [Check AMS assignments](#check) |
-| Save the current project now or on a timer | **AutoSave** → [Set a save interval](#autosave) |
+| PandaKit Color Management · Import and Match Colors | [Import a model and simplify its colors](#import), then [match them to your filaments](#match) |
+| PandaKit Color Management · Recolor Selected Object | [Change the colors of a selected object in a saved project](#edit) |
+| PandaKit Utilities · Print Color Check | [See which AMS slot will print each part of a sliced plate](#check) |
+| PandaKit Utilities · AutoSave | [Save the project now or set a save interval](#autosave) |
+
+![The Services menu in official Bambu Studio 2.9.1.70, shown in Simplified Chinese. Each of the four PandaKit commands occupies its own row.](Docs/screenshots/services-menu-zh.png)
+
+All four commands were tested individually in the official Bambu Studio 2.9.1.70 release. Choosing a command launches PandaKit if it’s closed. To switch projects, click the other project window before choosing the command again. To assign a shortcut, look for the full command name in **System Settings → Keyboard → Keyboard Shortcuts → Services**.
+
+In the color editor, you can also [change just the flesh, rind, or a whole object](#select), or [mix a color from your spools and export a 3MF](#mix).
 
 <a id="install-and-select-a-project"></a>
 <a id="install"></a>
 ## Install, update, and choose a project
 
-1. On an **Apple silicon Mac running macOS 14 or later**, download the release installer, `PandaKit-0.8.47-macOS-arm64.dmg`. Open **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [v0.8.47 download and release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.47)
+1. On an **Apple silicon Mac running macOS 14 or later**, download and open the DMG. Launch **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [Download PandaKit-0.8.48-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.48/PandaKit-0.8.48-macOS-arm64.dmg) · [v0.8.48 release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.48)
 2. This release uses ad-hoc signing and has no Apple notarization. macOS may display a developer verification warning on first launch. Accessibility lets PandaKit invoke Studio’s save command and change slot selections. Screen Recording lets it read filament cards and identify selections on the Studio canvas. Open **App permissions** in the workspace to see the two statuses separately. A red **Needs access** marks a permission to enable in macOS System Settings. Once both are enabled, the workspace button reads **Permissions granted**. macOS may ask again after an update.
 3. **Version 0.8.44 and later** can **Check for Updates** from the lower-left corner of the workspace. Automatic download and installation are available under **Software Updates** in the app menu. **Starting with 0.8.45**, the adjacent **Source** control tries GitHub first in automatic mode, then `gh-proxy.com` and `ghproxy.net` on connection failures. You can also select a source manually. Sparkle verifies the signatures on the feed and update archive. [Stable feed](Updates/stable.xml)
 4. In **PandaKit Workspace**, pick a running Studio project, one of the ten recent projects, or a 3MF on disk. You can also start a blank project. The circular arrow refreshes the list. The Studio icon opens the file or brings its window forward. Use the globe to switch between Simplified Chinese and English. Process IDs distinguish running projects with the same name. Opening a tool from Studio or the workspace reuses the same PandaKit instance.
 
 ![The workspace with the watermelon panda project selected and controls for language, updates, and download source](Docs/screenshots/panda/workspace-en.webp)
-
-With PandaKit 0.8.48 or later, bring the project forward in the official Studio app and open **Bambu Studio → Services** in the macOS menu bar. Under the **PandaKit Color Management** prefix, choose **Import and Match Colors** or **Recolor Selected Object**. Under **PandaKit Utilities**, choose **AutoSave** or **Print Color Check**. Each command opens its tool directly. To assign a shortcut, find the command in **System Settings → Keyboard → Keyboard Shortcuts → Services**.
 
 The floating toolbar also opens the color tools and AutoSave. Drag the panda handle to move it, use the arrow to collapse it, and toggle its visibility from the PandaKit menu-bar item. In Studio’s send dialog, a separate **Check colors** button appears above the plate thumbnail. A custom Studio build can add these commands to the File menu. [Studio menu integration](Integrations/AppKit/README.md)
 

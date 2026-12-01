@@ -1,6 +1,6 @@
 # PandaKit
 
-[English](README.en.md) · [安装与更新](#install) · [下载 macOS 正式版](https://github.com/zouxiao7777/PandaKit/releases/latest) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
+[English](README.en.md) · [安装与更新](#install) · [Bambu Studio 服务菜单](#studio-services) · [下载 macOS 正式版](https://github.com/zouxiao7777/PandaKit/releases/latest) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
 
 > 🐼「我从小的梦想就是拍张彩色照片」
 
@@ -12,27 +12,34 @@
 
 ![同一只熊猫的三图对照，从左至右为原贴图、8 个目标色、实际匹配到的 5 种单色耗材](Docs/screenshots/panda/overview-zh.webp)
 
-| 我想做什么 | 从哪里开始 |
+<a id="studio-services"></a>
+## 从 Bambu Studio 的「服务」打开 PandaKit
+
+[安装 PandaKit 0.8.48 或更新版本](#install) 后，先在官方 macOS 版 Bambu Studio 中点一下要操作的工程窗口。再到**屏幕顶部菜单栏**，打开 **Bambu Studio → 服务**，直接点下面四条命令中的一条。「PandaKit 配色管理」和「PandaKit 实用工具」是命令名称的前缀。
+
+| 服务菜单中的完整名称 | 用它做什么 |
 | --- | --- |
-| 给刚下载的模型配色 | **导入并配色** → [导入与简化](#import) → [匹配耗材](#match) |
-| 单独改瓜瓤、果皮或整个对象 | 匹配页的 **选取颜色** → [全局、局部与对象选取](#select) |
-| 用现有卷料调出一个新颜色 | **启用混色** → [调配与导出 3MF](#mix) |
-| 改一份已经涂好的 Studio 工程 | **调整所选对象配色** → [编辑已有工程](#edit) |
-| 切片后确认各部位会用哪一卷料 | **打印配色核对** → [打印前核对](#check) |
-| 定时保存或立即保存当前工程 | **自动保存** → [设置保存间隔](#autosave) |
+| PandaKit 配色管理 · 导入并配色 | [导入并简化模型颜色](#import)，再[匹配手头的耗材](#match) |
+| PandaKit 配色管理 · 调整所选对象配色 | [修改已保存工程中所选对象的配色](#edit) |
+| PandaKit 实用工具 · 打印配色核对 | [切片后查看模型各部位对应的 AMS 槽位](#check) |
+| PandaKit 实用工具 · 自动保存 | [立即保存工程或设置保存间隔](#autosave) |
+
+![官方 Bambu Studio 2.9.1.70 的「服务」菜单，四条 PandaKit 命令各占一行](Docs/screenshots/services-menu-zh.png)
+
+在官方 Bambu Studio 2.9.1.70 上，四条命令均已逐一点开验证。PandaKit 未运行时，点击命令会启动它。要换工程，先点另一个工程窗口，再从同一菜单选择命令。要给常用命令设快捷键，在 **系统设置 → 键盘 → 键盘快捷键 → 服务** 中找到它的完整名称。
+
+进入配色编辑器后，还可以[只改瓜瓤、果皮或整个对象](#select)，或[用已有卷料调出新颜色并导出 3MF](#mix)。
 
 <a id="安装和打开工程"></a>
 <a id="install"></a>
 ## 安装、更新与工作台
 
-1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，下载正式版安装包 `PandaKit-0.8.47-macOS-arm64.dmg`。打开 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[v0.8.47 下载与发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.47)
+1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，下载并打开 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[下载 PandaKit-0.8.48-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.48/PandaKit-0.8.48-macOS-arm64.dmg) · [v0.8.48 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.48)
 2. 此版本使用临时签名，未经 Apple 公证。macOS 首次打开可能提示无法验证开发者。辅助功能用于操作 Studio 的保存和槽位选择，录屏用于读取发送窗口的耗材卡与画布选区。在工作台点 **添加系统授权**，可分别查看两项权限，红色的「未授权」表示该项还需在 macOS 系统设置中开启。两项都开启后，工作台按钮显示 **已完成系统授权**。更新后，macOS 可能要求重新授权。
 3. **0.8.44 起**可在工作台左下角点 **检查更新**，也可在应用菜单的 **软件更新** 中开启自动下载与安装。**0.8.45 起**，旁边的 **下载源** 默认先连 GitHub，连接失败时依次尝试 `gh-proxy.com` 和 `ghproxy.net`，也可手动指定。Sparkle 会验证更新清单与更新包的签名。[正式版更新订阅](Updates/stable.xml)
 4. 打开 **PandaKit 工作台**，选择正在运行的 Studio 工程、最近 10 个工程或磁盘上的 3MF。也可以新建空白工程。圆形箭头刷新列表，Studio 图标打开所选文件或切回对应窗口。地球仪切换简体中文和 English。同名工程可用进程号区分。从工作台或 Studio 打开工具，都会回到同一个 PandaKit 实例。
 
 ![工作台选中“吃西瓜的熊猫-PandaKit演示”，下方可切换语言、检查更新和选择下载源](Docs/screenshots/panda/workspace-zh.webp)
-
-从 0.8.48 起，在官方版 Studio 中切到目标工程，打开屏幕顶部的 **Bambu Studio → 服务**。「PandaKit 配色管理」有 **导入并配色** 和 **调整所选对象配色**，「PandaKit 实用工具」有 **自动保存** 和 **打印配色核对**。四项都可直接点开。要为某项设快捷键，可在 **系统设置 → 键盘 → 键盘快捷键 → 服务** 中找到对应名称。
 
 悬浮工具条也能打开配色和自动保存。拖动熊猫移动工具条，点箭头收起，在 PandaKit 菜单栏图标里切换显示。进入发送窗口后，盘面缩略图上方会出现单独的 **核对配色** 按钮。自行构建 Studio 的用户还可以把命令加入「文件」菜单。[Studio 菜单接入说明](Integrations/AppKit/README.md)
 
