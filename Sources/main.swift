@@ -11,12 +11,21 @@ enum Tool: String, CaseIterable {
     case autosave, check, importModel = "import", edit
 
     enum Group: CaseIterable {
-        case utilities, colors
+        case colors, utilities
         var tools: [Tool] { self == .utilities ? [.autosave, .check] : [.importModel, .edit] }
         func title(english: Bool) -> String {
             self == .utilities ? (english ? "Utilities" : "实用工具") : (english ? "Color Management" : "配色管理")
         }
     }
+    func toolbarTitle(english: Bool) -> String {
+        switch self {
+        case .importModel: return english ? "Import" : "导入配色"
+        case .edit: return english ? "Recolor" : "对象配色"
+        case .autosave: return english ? "AutoSave" : "自动保存"
+        case .check: return english ? "Print Check" : "打印核对"
+        }
+    }
+
     var symbol: String {
         switch self {
         case .autosave: return "clock.arrow.circlepath"
@@ -135,7 +144,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private func toolMenu() -> NSMenu {
         let menu = NSMenu(title: "PandaKit")
         for group in Tool.Group.allCases {
-            if group != .utilities { menu.addItem(.separator()) }
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
             menu.addItem(.sectionHeader(title: group.title(english: english)))
             for tool in group.tools {
                 let item = menu.addItem(withTitle: tool.title(english: english), action: #selector(choose(_:)), keyEquivalent: "")

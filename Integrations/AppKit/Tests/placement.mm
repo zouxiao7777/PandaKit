@@ -26,17 +26,17 @@ static NSMenu *installBar(NSString *fileTitle) {
 }
 static void checkSections(NSMenu *file, NSMenuItem *anchor, FileFixture *ctl, BOOL zh) {
     NSInteger at = [file indexOfItem:anchor];
-    require(at > 0 && file.numberOfItems >= at + 6, @"color group is missing");
+    require(at >= 5 && file.numberOfItems > at + 1, @"color group is missing");
     NSMenuItem *general = [file itemAtIndex:at-1];
     require([general.title isEqual:(zh ? @"PandaKit 实用工具" : @"PandaKit Utilities")] && !general.action, @"missing General header above AutoSave");
-    require([file itemAtIndex:at+2].isSeparatorItem, @"missing separator below AutoSave");
-    NSMenuItem *heading = [file itemAtIndex:at+3];
+    require([file itemAtIndex:at-2].isSeparatorItem, @"missing separator between groups");
+    NSMenuItem *heading = [file itemAtIndex:at-5];
     require([heading.title isEqual:(zh ? @"PandaKit 配色管理" : @"PandaKit Color Management")] && !heading.action, @"wrong section");
     NSArray *names = zh ? @[@"导入并配色…", @"调整所选对象配色…", @"打印配色核对"]
                         : @[@"Import and Match Colors…", @"Recolor Selected Object…", @"Print Color Check"];
     NSArray *routes = @[@"import", @"edit", @"check"];
     for (NSUInteger i=0; i<routes.count; ++i) {
-        NSMenuItem *item = [file itemAtIndex:at+(i==2 ? 1 : 4+i)];
+        NSMenuItem *item = [file itemAtIndex:(i==2 ? at+1 : at-4+(NSInteger)i)];
         require([item.title isEqual:names[i]] && [item.representedObject isEqual:routes[i]], @"label or route");
         require(item.target == ctl && item.action == @selector(openTool:) && !item.submenu, @"command not directly actionable");
     }
@@ -59,7 +59,7 @@ int main() {
             NSArray *before=[file.itemArray copy];
             [ctl refresh]; checkSections(file,old,ctl,zh);
             NSArray *once=[file.itemArray copy]; [ctl refresh];
-            require([file.itemArray isEqual:once] && [file indexOfItem:old]==3 && [file itemAtIndex:1]==oldSeparator && file.itemArray.lastObject==other, @"order or duplicate");
+            require([file.itemArray isEqual:once] && [file indexOfItem:old]==7 && [file itemAtIndex:1]==oldSeparator && file.itemArray.lastObject==other, @"order or duplicate");
             require(old.submenu==originalMenu && originalMenu.itemArray.firstObject==toggle &&
                     toggle.state==NSControlStateValueOn && toggle.action==@selector(toggle:), @"existing AutoSave changed");
             ctl.installed=NO; ctl.nextLookup=0; [ctl refresh];

@@ -84,13 +84,13 @@
         [autoSave.submenu addItem:[self command:(zh ? @"设置与立即保存…" : @"Settings and Save Now…") route:@"autosave"]];
         self.fallbackAutoSave = autoSave;
     }
-    [items addObject:[self sectionHeader:(zh ? @"PandaKit 实用工具" : @"PandaKit Utilities")]];
-    [items addObject:autoSave];
-    [items addObject:[self command:(zh ? @"打印配色核对" : @"Print Color Check") route:@"check"]];
-    [items addObject:NSMenuItem.separatorItem];
     [items addObject:[self sectionHeader:(zh ? @"PandaKit 配色管理" : @"PandaKit Color Management")]];
     [items addObject:[self command:(zh ? @"导入并配色…" : @"Import and Match Colors…") route:@"import"]];
     [items addObject:[self command:(zh ? @"调整所选对象配色…" : @"Recolor Selected Object…") route:@"edit"]];
+    [items addObject:NSMenuItem.separatorItem];
+    [items addObject:[self sectionHeader:(zh ? @"PandaKit 实用工具" : @"PandaKit Utilities")]];
+    [items addObject:autoSave];
+    [items addObject:[self command:(zh ? @"打印配色核对" : @"Print Color Check") route:@"check"]];
     return items;
 }
 
@@ -117,7 +117,7 @@
 
     NSMenuItem *existing = [self existingAutoSave:file];
     NSInteger count = self.layout.count;
-    NSInteger start = existing ? [file indexOfItem:existing] - 1 : file.numberOfItems - count;
+    NSInteger start = existing && count ? [file indexOfItem:self.layout.firstObject] : file.numberOfItems - count;
     if (count && self.chinese == zh && self.existingAnchor == existing &&
         start >= 0 && start + count <= file.numberOfItems &&
         [[file.itemArray subarrayWithRange:NSMakeRange(start, count)] isEqualToArray:self.layout]) return;

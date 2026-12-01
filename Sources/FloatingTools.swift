@@ -154,12 +154,10 @@ final class FloatingTools: NSObject {
 
     func update(enabled: Bool, english: Bool) {
         self.english = english
-        let labels = english ? ["AutoSave", "Print Check", "Import", "Recolor"]
-                             : ["自动保存", "打印核对", "导入配色", "对象配色"]
-        for (index, tool) in Tool.allCases.enumerated() {
-            tools[index].title = labels[index]
-            tools[index].toolTip = tool.title(english: english)
-            tools[index].setAccessibilityLabel(tool.title(english: english))
+        for (button, tool) in zip(tools, Tool.Group.allCases.flatMap(\.tools)) {
+            button.title = tool.toolbarTitle(english: english)
+            button.toolTip = tool.title(english: english)
+            button.setAccessibilityLabel(tool.title(english: english))
         }
         grip.toolTip = english ? "Drag to move. Click to collapse or expand." : "拖动可移动工具条，点击可收起或展开"
         grip.setAccessibilityLabel(english ? "PandaKit toolbar handle" : "PandaKit 工具条把手")
@@ -188,7 +186,7 @@ final class FloatingTools: NSObject {
         var x: CGFloat = 36
         groupSeparator.isHidden = collapsed
         for button in tools {
-            if button.identifier?.rawValue == Tool.importModel.rawValue {
+            if button.identifier?.rawValue == Tool.autosave.rawValue {
                 groupSeparator.frame = NSRect(x: x + 3, y: 9, width: 1, height: 16)
                 x += 8
             }
