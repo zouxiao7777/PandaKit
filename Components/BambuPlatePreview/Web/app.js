@@ -13,6 +13,7 @@ function setSources({list,id}){
 }
 function loading(key){
   token=key; projectMaterials=[]; trayOptions.clear(); deviceSlots.clear(); hideFilamentDetails(); cards.clear();drafts.clear();selection=-1;working=false;picker=null;by('picker').close();
+  hideCursor();
   busy=true;error='';used=[];original=[];types=[];details='';pathOK=false;mapMessage='';stamp='';
   by('screenSettings').hidden=true;
   if(viewer){viewer.count=0;viewer.selected=-1;viewer.draw();}show();
@@ -136,6 +137,7 @@ function show(){
   if(pathOK){viewer.selected=selection;viewer.compare(original,cards.size?actualColors():null);}
 }
 function openPicker(slot){
+  hideCursor();
   hideFilamentDetails();
   picker={slot, options:[], selected:null, status:'', request:0, reading:false};
   by('picker').showModal();
@@ -233,10 +235,18 @@ by('pickMode').onclick=()=>setMode('inspect');
 const stage=by('stage');
 by('allColors').onclick=()=>{selection=-1;show();};
 let hoverFrame=0;
-function hideCursor(){cancelAnimationFrame(hoverFrame);inspectFilament(selection);}
+const peerCursor=by('peerCursor');
+function hideCursor(){cancelAnimationFrame(hoverFrame);peerCursor.hidden=true;inspectFilament(selection);}
 function cursor(e){
+  const rect=stage.getBoundingClientRect();
+  const x=e.clientX-rect.left,y=e.clientY-rect.top,half=rect.width/2;
+  if(!pathOK||picker||e.pointerType==='touch'||x<0||x>=rect.width||y<0||y>=rect.height||
+     e.target.closest('#previewTools,#actions')){hideCursor();return;}
+  peerCursor.style.left=(x<half ? x+half : x-half)+'px';
+  peerCursor.style.top=y+'px';
+  peerCursor.hidden=false;
   cancelAnimationFrame(hoverFrame);
-  if(mode==='inspect'&&pathOK&&!drag&&!e.target?.closest('button')){
+  if(mode==='inspect'&&!drag){
     hoverFrame=requestAnimationFrame(()=>inspectFilament(viewer.pick(e.clientX,e.clientY)));
   }
 }
@@ -262,7 +272,8 @@ bindPreviewScroll(stage, (event, shouldPan, dx, dy) => {
 stage.addEventListener('gesturestart',e=>{e.preventDefault();pinch=1;},{passive:false});
 stage.addEventListener('gesturechange',e=>{e.preventDefault();if(pinch!==null&&e.scale>0){zoom(e.scale/pinch);pinch=e.scale;}},{passive:false});
 stage.addEventListener('gestureend',e=>{e.preventDefault();pinch=null;},{passive:false});
-new ResizeObserver(()=>viewer?.draw()).observe(stage);
+window.addEventListener('blur',hideCursor);
+new ResizeObserver(()=>{hideCursor();viewer?.draw();}).observe(stage);
 function saveImage(options={}){
   const focus=options.focus??-1,single=options.single??false;
   if(!completeMapping()||!pathOK)return;

@@ -4,6 +4,7 @@ struct StudioWindow: Equatable {
     let pid: pid_t
     let id: CGWindowID
     let bounds: CGRect
+    let level: Int
     let sendDialog: Bool
 
     static func front() -> StudioWindow? {
@@ -12,18 +13,21 @@ struct StudioWindow: Equatable {
     }
 
     static func visible(for pid: pid_t) -> StudioWindow? {
-        guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]],
-              let win = windows.first(where: {
-                  $0[kCGWindowOwnerPID as String] as? Int32 == pid &&
-                      $0[kCGWindowLayer as String] as? Int == 0
-              }), let id = win[kCGWindowNumber as String] as? CGWindowID,
-              let dict = win[kCGWindowBounds as String] as? NSDictionary,
-              let bounds = CGRect(dictionaryRepresentation: dict),
-              bounds.width >= 640, bounds.height >= 420 else { return nil }
-        let title = win[kCGWindowName as String] as? String ?? ""
-        let isTask = PrintTaskWindow.isTaskTitle(title) || (title.isEmpty && PrintTaskWindow.visible(in: pid)?.matches(bounds) == true)
-        return StudioWindow(pid: pid, id: id, bounds: bounds, sendDialog: isTask)
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        lazy var task = PrintTaskWindow.visible(in: pid)
+        for win in windows where win[kCGWindowOwnerPID as String] as? pid_t == pid {
+            guard let level = win[kCGWindowLayer as String] as? Int,
+                  level == NSWindow.Level.normal.rawValue || level == NSWindow.Level.modalPanel.rawValue,
+                  let id = win[kCGWindowNumber as String] as? CGWindowID,
+                  let dict = win[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: dict) else { continue }
+            let title = win[kCGWindowName as String] as? String ?? ""
+            let isTask = PrintTaskWindow.isTaskTitle(title) || (title.isEmpty && task?.matches(bounds) == true)
+            guard isTask || level == NSWindow.Level.normal.rawValue else { return nil }
+            guard bounds.width >= 640, bounds.height >= 420 else { return nil }
+            return StudioWindow(pid: pid, id: id, bounds: bounds, level: level, sendDialog: isTask)
+        }
+        return nil
     }
 }
 
@@ -262,6 +266,8 @@ final class FloatingTools: NSObject {
         guard force || shown != window || !panel.isVisible else { return }
         shown = window
         let host = hostFrame(window)
+        // Studio initially presents Send Print Job at the modal panel level.
+        panel.level = NSWindow.Level(rawValue: max(NSWindow.Level.floating.rawValue, window.level + 1))
         for view in background.subviews { view.isHidden = window.sendDialog ? view !== check : view === check }
         if window.sendDialog {
             let thumb = PrintTaskWindow.visible(in: window.pid)?.thumbnail

@@ -118,9 +118,29 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
             const mod=(held,standalone,time)=>window.pandaKitPreviewModifier({held,standalone,time,x:rect.x+100,y:rect.y+80});
             mod(true,true,10);mod(false,true,105);
             mode==='inspect' && by('pickMode').getAttribute('aria-pressed')==='true'
-            && getComputedStyle(by('gl')).cursor==='default' && !document.querySelector('.cursor')
+            && getComputedStyle(by('gl')).cursor==='default'
             && by('pickShortcut').textContent.includes('⌘') && by('stage').contains(by('previewModes'))
             ""","A quick Command tap toggles the shared overlay")
+        try await check("""
+            const peer=by('peerCursor');
+            function pointsToPeer(x,y){
+                const r=stage.getBoundingClientRect();
+                by('gl').dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerType:'mouse',
+                    clientX:r.left+r.width*x,clientY:r.top+r.height*y}));
+                const p=peer.getBoundingClientRect();
+                return !peer.hidden && Math.abs(p.left+p.width/2-(r.left+r.width*(x<.5?x+.5:x-.5)))<=1 &&
+                    Math.abs(p.top+p.height/2-(r.top+r.height*y))<=1;
+            }
+            const fromLeft=pointsToPeer(.25,.4);
+            setMode('browse');
+            const fromRight=pointsToPeer(.75,.6);
+            stage.dispatchEvent(new PointerEvent('pointerleave'));
+            const leftStage=peer.hidden;
+            pointsToPeer(.3,.3);by('full').dispatchEvent(new PointerEvent('pointermove',{bubbles:true}));
+            const overControls=peer.hidden;
+            setMode('inspect');
+            fromLeft && fromRight && leftStage && overControls && getComputedStyle(peer).pointerEvents==='none'
+            ""","The other pane mirrors the system pointer in either direction and clears it over controls or outside the preview")
         try await check("""
             mod(true,true,200);mod(true,false,230);mod(false,true,280);
             mod(true,true,500);mod(false,true,1000);

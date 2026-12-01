@@ -49,7 +49,7 @@ final class SystemPermissions: NSObject {
         grid.column(at:1).xPlacement = .trailing
         let axTitle=t("辅助功能","Accessibility")
         let screenTitle=t("录屏与系统录音","Screen & System Audio Recording")
-        let help=t("如果 PandaKit 已开启，应用仍显示待授权，权限列表可能保留了旧版本。在对应列表中选中 PandaKit，点「−」移除，再点「+」添加当前的 PandaKit 并开启。若系统提示，请重新打开应用。",
+        let help=t("如果 PandaKit 已开启，应用仍显示未授权，权限列表可能保留了旧版本。在对应列表中选中 PandaKit，点「−」移除，再点「+」添加当前的 PandaKit 并开启。若系统提示，请重新打开应用。",
                    "If PandaKit is switched on but still needs access, the list may contain an older copy. Select PandaKit in the affected list and click −. Click + to add your current copy, switch it on, and reopen the app if prompted.")
         let diagrams=NSStackView(views:[
             PermissionGuide(title:axTitle,symbol:"accessibility",description:axTitle+" · "+help),
@@ -76,14 +76,15 @@ final class SystemPermissions: NSObject {
         if currentAccess().recording { requestRecording(openIfDenied:false) }
     }
 
-    private func updateAccessibility(_ allowed: Bool) {
-        accessibility.stringValue = allowed ? t("辅助功能 · 已授权","Accessibility · Allowed") : t("辅助功能 · 待授权","Accessibility · Needs access")
+    private func updateStatus(_ label:NSTextField, name:String, allowed:Bool) {
+        label.stringValue = name + " · " + (allowed ? t("已授权","Allowed") : t("未授权","Needs access"))
+        label.textColor = allowed ? .labelColor : .systemRed
     }
     private func refresh() {
         let previous=lastScreenPreflight, access=currentAccess()
-        updateAccessibility(access.accessibility)
+        updateStatus(accessibility,name:t("辅助功能","Accessibility"),allowed:access.accessibility)
         if recordingCheck == nil {
-            recording.stringValue=access.recording ? t("录屏 · 已授权","Screen Recording · Allowed") : t("录屏 · 待授权","Screen Recording · Needs access")
+            updateStatus(recording,name:t("录屏","Screen Recording"),allowed:access.recording)
             if !previous && lastScreenPreflight { requestRecording(openIfDenied:false) }
         }
         statusChanged?()
@@ -93,7 +94,7 @@ final class SystemPermissions: NSObject {
     }
     @objc private func openAccessibility() {
         let options=[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:true] as CFDictionary
-        updateAccessibility(AXIsProcessTrustedWithOptions(options))
+        updateStatus(accessibility,name:t("辅助功能","Accessibility"),allowed:AXIsProcessTrustedWithOptions(options))
         openPane("Accessibility")
     }
     @objc private func openRecording() {
@@ -103,20 +104,21 @@ final class SystemPermissions: NSObject {
         guard recordingCheck == nil else {return}
         requestedRecording=true
         recording.stringValue=t("录屏 · 检测中…","Screen Recording · Checking…")
+        recording.textColor = .secondaryLabelColor
         recordingCheck=Task { @MainActor [weak self] in
             do {
                 _ = try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
                 guard !Task.isCancelled, let self else {return}
                 self.recordScreenAccess(true)
-                self.recording.stringValue=self.t("录屏 · 已授权","Screen Recording · Allowed")
                 self.recordingCheck=nil
+                self.refresh()
             } catch {
                 guard !Task.isCancelled, let self else {return}
                 self.recordingCheck=nil
                 let e=error as NSError
                 if e.domain==SCStreamErrorDomain && e.code==SCStreamError.Code.userDeclined.rawValue {
                     self.recordScreenAccess(false)
-                    self.recording.stringValue=self.t("录屏 · 待授权","Screen Recording · Needs access")
+                    self.refresh()
                     if openIfDenied { self.openPane("ScreenCapture") }
                 } else {
                     self.recording.stringValue=self.t("录屏 · 检测失败","Screen Recording · Check failed")

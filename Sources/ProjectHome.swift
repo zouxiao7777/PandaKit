@@ -200,8 +200,10 @@ final class ProjectHome: NSObject {
                      state.recording ? nil : t("录屏","Screen Recording")].compactMap { $0 }
         let color:NSColor=missing.isEmpty ? .secondaryLabelColor : .systemRed
         permissionsButton.contentTintColor=color
-        permissionsButton.attributedTitle=NSAttributedString(string:t("添加系统授权","App permissions"),
+        let title=missing.isEmpty ? t("已完成系统授权","Permissions granted") : t("添加系统授权","App permissions")
+        permissionsButton.attributedTitle=NSAttributedString(string:title,
             attributes:[.foregroundColor:color,.font:permissionsButton.font ?? NSFont.systemFont(ofSize:12)])
+        permissionsButton.setAccessibilityLabel(title)
         let help=missing.isEmpty ? t("两项权限均已授权","Both permissions are enabled") :
             t("待授权 · ","Needs access · ")+missing.joined(separator:"、")
         permissionsButton.setAccessibilityHelp(help)
