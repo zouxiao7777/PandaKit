@@ -48,6 +48,9 @@ struct MappingReader {
     init(_ url:URL)throws {
         guard let src=CGImageSourceCreateWithURL(url as CFURL,nil),let im=CGImageSourceCreateImageAtIndex(src,0,nil),
               im.width>=5,im.height>=5,im.width<=10000,im.height<=10000,im.width*im.height<=40_000_000 else{throw PreviewError("无法读取窗口截图。", "The window screenshot could not be read.")}
+        try self.init(im)
+    }
+    init(_ im:CGImage)throws {
         image=im;width=im.width;height=im.height
         var bytes=[UInt8](repeating:0,count:width*height*4)
         let ok=bytes.withUnsafeMutableBytes { raw -> Bool in
@@ -61,6 +64,18 @@ struct MappingReader {
         var red=[Int](),green=[Int](),blue=[Int]()
         for j in (y-r)...(y+r){for i in (x-r)...(x+r){let c=pixel(i,j);red.append(c.r);green.append(c.g);blue.append(c.b)}}
         let m=red.count/2;return RGB(red.sorted()[m],green.sorted()[m],blue.sorted()[m])
+    }
+    /// In the official picker dimmed tiles still expose AXEnabled. Read the slot
+    /// label contrast after the popup animation, and the upper arc of the spool.
+    func pickerAppearance() -> (selectable:Bool, color:String)? {
+        guard width >= 32, height >= 32 else { return nil }
+        let backdrop = pixel(width/2,height/12)
+        guard pixels[4*((height/12)*width+width/2)+3] >= 253, min(backdrop.r,backdrop.g,backdrop.b)>222 else { return nil }
+        let hasLabelInk = (0..<height/4).contains { y in (0..<width/3).contains { x in
+            let ink = pixel(x,y); return max(ink.r,ink.g,ink.b)<120
+        }}
+        let spool = median(Int(Double(width)*0.55),Int(Double(height)*0.24),1)
+        return (hasLabelInk,spool.hex)
     }
     func cards(_ originals:[RGB])->[Card]{
         var found=[Card]()
@@ -163,7 +178,7 @@ struct MappingReader {
     func verifyWeight(_ grams:Double,_ first:Card)throws{
         let w=CGFloat(first.w),left=CGFloat(first.x),bottom=CGFloat(first.y)-w*0.45
         let box=CGRect(x:left+w*0.5,y:max(0,bottom-w*4.5),width:w*6.2,height:min(bottom,w*4.5)).intersection(CGRect(x:0,y:0,width:width,height:height))
-        guard box.width>0,box.height>0,let crop=image.cropping(to:box) else{throw PreviewError("截图缺少任务预计克重，请导入完整发送窗口。", "The estimated filament weight is missing. Import a screenshot of the entire Send Print Job window.")}
+        guard box.width>0,box.height>0,let crop=image.cropping(to:box) else{throw PreviewError("发送窗口中未找到预计克重。请完整显示当前任务后再读取。", "The estimated weight is missing. Show the entire send dialog and read again.")}
         let request=VNRecognizeTextRequest();request.recognitionLevel = .accurate;request.recognitionLanguages=["en-US"];request.usesLanguageCorrection=false
         try VNImageRequestHandler(cgImage:crop,orientation:.up).perform([request])
         let pattern=try NSRegularExpression(pattern:#"(?i)([0-9]+(?:[.,][0-9]+)?)\s*g(?:\s|$)"#)
@@ -194,15 +209,26 @@ struct MappingReader {
                 if zip(group,expected).allSatisfy({$0.source.distance($1)<15}) && group.allSatisfy({abs($0.w-group[0].w)<max(9,group[0].w/13)}) {matches.append(group)}
             }
         }
-        guard matches.count==1 else{throw PreviewError("未能唯一匹配全部 \(slots.count) 张耗材卡。请让发送窗口完整显示所有耗材卡，再读取或导入原尺寸截图。", "Could not match all \(slots.count) filament cards uniquely. Show every card and read again, or import a full-resolution screenshot.")}
+        guard matches.count==1 else{throw PreviewError("未能唯一匹配全部 \(slots.count) 张耗材卡。请让发送窗口完整显示所有耗材卡，再点「读取 AMS」。", "Could not match all \(slots.count) filament cards uniquely. Show every card and read again.")}
         if let g=grams{try verifyWeight(g,matches[0][0])}
         var trayColors=[String:RGB]()
         return try zip(slots,matches[0]).map{slot,c in
-            if c.unassigned {return ["slot":slot,"unassigned":true]}
-            guard let label=label(c) else{throw PreviewError("耗材 \(slot+1) 的槽号未能确认。请使用清晰、完整的发送窗口截图。", "Could not confirm the AMS slot for filament \(slot+1). Import a clear screenshot of the entire Send Print Job window.")}
+            let scale = CGFloat(c.w) / 92
+            func crop(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> String? {
+                let box = CGRect(x: CGFloat(c.x)+x*scale, y: CGFloat(c.y)+y*scale, width: w*scale, height: h*scale)
+                guard let part = image.cropping(to: box.integral) else { return nil }
+                return NSBitmapImageRep(cgImage: part).representation(using: .png, properties: [:])?.base64EncodedString()
+            }
+            var result: [String:Any] = ["slot":slot,"clickX":(CGFloat(c.x)+CGFloat(c.w)*0.8)/CGFloat(width),
+                                        "clickY":(CGFloat(c.y)+15*scale)/CGFloat(height)]
+            result["materialImage"] = crop(2,-18,88,17)
+            if !c.compact { result["nozzleImage"] = crop(2,33,88,27) }
+            if c.unassigned { result["unassigned"] = true; return result }
+            guard let label=label(c) else{throw PreviewError("耗材 \(slot+1) 的槽号未能确认。请完整显示耗材卡后再读取。", "Could not confirm the AMS slot for filament \(slot+1). Show the complete filament card and read again.")}
             if let other=trayColors[label],other.distance(c.target)>12{throw PreviewError("同一槽号出现两种颜色，无法确认本次映射。", "Two colors were detected for the same AMS slot. Check the mapping in Studio.")}
             trayColors[label]=c.target
-            return ["slot":slot,"color":c.target.hex,"tray":label]
+            result["color"] = c.target.hex; result["tray"] = label
+            return result
         }
     }
 }

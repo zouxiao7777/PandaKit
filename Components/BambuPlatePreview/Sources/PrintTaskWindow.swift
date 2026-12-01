@@ -6,6 +6,7 @@ import ApplicationServices
 struct PrintTaskWindow {
     let frame: CGRect
     let grams: Double?
+    let thumbnail: CGRect?
 
     static func isTaskTitle(_ title: String) -> Bool {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -43,6 +44,11 @@ struct PrintTaskWindow {
             guard text.hasSuffix(" g") else { return nil }
             return Double(text.dropLast(2).replacingOccurrences(of: ",", with: "."))
         }
-        return PrintTaskWindow(frame: CGRect(origin: point, size: dimensions), grams: weights.count == 1 ? weights[0] : nil)
+        let thumbnail = (attribute(window, kAXChildrenAttribute) as? [AXUIElement] ?? []).first.flatMap { element -> CGRect? in
+            guard attribute(element, kAXRoleAttribute) as? String == kAXImageRole,
+                  let rect = AXPrint.frame(element), rect.width >= 70, rect.height >= 70 else { return nil }
+            return rect
+        }
+        return PrintTaskWindow(frame: CGRect(origin: point, size: dimensions), grams: weights.count == 1 ? weights[0] : nil, thumbnail: thumbnail)
     }
 }

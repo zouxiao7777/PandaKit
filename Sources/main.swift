@@ -383,7 +383,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
-        editor.canLeave() ? .terminateNow : .terminateCancel
+        (printCheck?.allowDiscard() ?? true) && editor.canLeave() ? .terminateNow : .terminateCancel
     }
 
     func applicationWillTerminate(_ notification: Notification) {

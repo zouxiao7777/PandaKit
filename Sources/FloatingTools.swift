@@ -4,6 +4,7 @@ struct StudioWindow: Equatable {
     let pid: pid_t
     let id: CGWindowID
     let bounds: CGRect
+    let sendDialog: Bool
 
     static func front() -> StudioWindow? {
         guard let app = NSWorkspace.shared.frontmostApplication, isStudio(app) else { return nil }
@@ -20,7 +21,9 @@ struct StudioWindow: Equatable {
               let dict = win[kCGWindowBounds as String] as? NSDictionary,
               let bounds = CGRect(dictionaryRepresentation: dict),
               bounds.width >= 640, bounds.height >= 420 else { return nil }
-        return StudioWindow(pid: pid, id: id, bounds: bounds)
+        let title = win[kCGWindowName as String] as? String ?? ""
+        let isTask = PrintTaskWindow.isTaskTitle(title) || (title.isEmpty && PrintTaskWindow.visible(in: pid)?.matches(bounds) == true)
+        return StudioWindow(pid: pid, id: id, bounds: bounds, sendDialog: isTask)
     }
 }
 
@@ -72,6 +75,8 @@ final class FloatingTools: NSObject {
     private let panel = ToolPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                   backing: .buffered, defer: false)
     private let background = NSVisualEffectView()
+    private let check = ToolButton()
+    private var mainTools: [Tool] { Tool.Group.allCases.flatMap(\.tools).filter { $0 != .check } }
     private let grip = ToolbarGrip()
     private let fold = ToolButton()
     private let separator = NSBox()
@@ -124,7 +129,7 @@ final class FloatingTools: NSObject {
         background.addSubview(separator)
         groupSeparator.boxType = .separator
         background.addSubview(groupSeparator)
-        for tool in Tool.Group.allCases.flatMap(\.tools) {
+        for tool in mainTools {
             let button = ToolButton()
             button.identifier = NSUserInterfaceItemIdentifier(tool.rawValue)
             button.image = icon(tool.symbol, size: 14)
@@ -138,6 +143,13 @@ final class FloatingTools: NSObject {
             tools.append(button)
             background.addSubview(button)
         }
+        check.identifier = NSUserInterfaceItemIdentifier(Tool.check.rawValue)
+        check.image = icon(Tool.check.symbol, size: 13)
+        check.imagePosition = .imageLeading
+        check.isBordered = false
+        check.target = self
+        check.action = #selector(choose(_:))
+        background.addSubview(check)
         fold.isBordered = false
         fold.imagePosition = .imageOnly
         fold.wantsLayer = true
@@ -154,7 +166,9 @@ final class FloatingTools: NSObject {
 
     func update(enabled: Bool, english: Bool) {
         self.english = english
-        for (button, tool) in zip(tools, Tool.Group.allCases.flatMap(\.tools)) {
+        check.title = english ? "Check print colors" : "核对打印配色"
+        check.setAccessibilityLabel(check.title)
+        for (button, tool) in zip(tools, mainTools) {
             button.title = tool.toolbarTitle(english: english)
             button.toolTip = tool.title(english: english)
             button.setAccessibilityLabel(tool.title(english: english))
@@ -236,6 +250,20 @@ final class FloatingTools: NSObject {
         guard force || shown != window || !panel.isVisible else { return }
         shown = window
         let host = hostFrame(window)
+        for view in background.subviews { view.isHidden = window.sendDialog ? view !== check : view === check }
+        if window.sendDialog {
+            let thumb = PrintTaskWindow.visible(in: window.pid)?.thumbnail
+            let width = ceil(check.fittingSize.width) + 16
+            let center = thumb?.midX ?? host.minX + min(114, host.width * 0.17)
+            let top = NSScreen.screens.first?.frame.maxY ?? 0
+            let y = thumb.map { top - $0.maxY } ?? host.maxY - host.height * 0.40
+            let frame = NSRect(x: center - width / 2, y: y - 25, width: width, height: 24)
+            check.frame = NSRect(origin: .zero, size: frame.size)
+            panel.setFrame(frame, display: true)
+            panel.orderFrontRegardless()
+            return
+        }
+        layout()
         let defaultX = max(6, host.width - size.width - (host.width < 1450 ? 165 : 18))
         let x = host.minX + (anchor.map { $0.x * host.width } ?? defaultX)
         let y = host.maxY - (anchor.map { $0.y * host.height } ?? 128) - size.height

@@ -63,6 +63,7 @@ class PathViewer {
     this.selected=-1;this.count=0;this.radius=1;this.center=[0,0,0];this.reset();
   }
   load(buffer){
+    this.pickKey=null;
     if(buffer.byteLength%36)throw Error('incomplete');
     const a=new Float32Array(buffer),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],slots=new Set();
     if(!a.length) throw Error('noPaths');
@@ -77,11 +78,13 @@ class PathViewer {
     this.count=a.length/9;this.g.bufferData(this.g.ARRAY_BUFFER,a,this.g.STATIC_DRAW);this.reset();
     return [...slots].sort((a,b)=>a-b);
   }
-  colors(list){
+  colorTable(list){
     const table=new Uint8Array(256*4);
     for(let i=0;i<256;i++){const s=(list[i]||'#9eaaa3').slice(1);for(let c=0;c<3;c++)table[i*4+c]=parseInt(s.slice(c*2,c*2+2),16);table[i*4+3]=255;}
-    const g=this.g;g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,1,0,g.RGBA,g.UNSIGNED_BYTE,table);this.draw();
+    return table;
   }
+  colors(list){ this.tables=[this.colorTable(list)];this.draw(); }
+  compare(project, actual){this.tables=[this.colorTable(project),actual && this.colorTable(actual)];this.draw();}
   reset(){this.az=-1.17;this.el=.30;this.zoom=1;this.pan=[0,0];this.draw();}
   draw(){
     if(this.scheduled)return;
@@ -99,9 +102,11 @@ class PathViewer {
   }
   pick(x,y){
     const c=this.canvas,b=c.getBoundingClientRect(),g=this.g,out=new Uint8Array(4);
-    this.paint(undefined,undefined,true);
+    const key=[b.width,b.height,window.devicePixelRatio,this.az,this.el,this.zoom,...this.pan,this.count,...(this.tables||[]).map(Boolean)].join(',');
+    if(this.pickKey!==key){this.paint(undefined,undefined,true);this.pickKey=key;}
+    else g.bindFramebuffer(g.FRAMEBUFFER,this.pickFB);
     g.readPixels(Math.min(c.width-1,Math.floor((x-b.left)/b.width*c.width)),Math.min(c.height-1,Math.floor((b.bottom-y)/b.height*c.height)),1,1,g.RGBA,g.UNSIGNED_BYTE,out);
-    g.bindFramebuffer(g.FRAMEBUFFER,null);this.draw();const id=out[0]-1;return out[3]===255 && out[1]===(id*83+29)%251 && out[2]===(id*191+47)%253?id:-1;
+    g.bindFramebuffer(g.FRAMEBUFFER,null);const id=out[0]-1;return out[3]===255 && out[1]===(id*83+29)%251 && out[2]===(id*191+47)%253?id:-1;
   }
   paint(forceW,forceH,picking=false){
     const g=this.g,c=this.canvas;if(!c.clientWidth||!c.clientHeight)return;
@@ -118,10 +123,17 @@ class PathViewer {
     const ca=Math.cos(this.az),sa=Math.sin(this.az),ce=Math.cos(this.el),se=Math.sin(this.el);
     const right=[-sa,ca,0],up=[-ca*se,-sa*se,ce],eye=[ca*ce,sa*ce,se];
     const target=this.center.map((v,i)=>v+right[i]*this.pan[0]+up[i]*this.pan[1]);
-    const unit=this.radius*.88/this.zoom,aspect=w/h;
+    const tables=this.tables||[], unit=this.radius*.88/this.zoom;
     for(const [k,v] of Object.entries({target,right,up,eye,light:[-.35,-.48,.804]}))g.uniform3fv(this.uniform[k],v);
-    g.uniform2f(this.uniform.scale,1/(unit*Math.max(1,aspect)),1/(unit*Math.max(1,1/aspect)));
+
     g.uniform1i(this.uniform.selected,this.selected);g.uniform1i(this.uniform.picking,picking?1:0);
-    g.uniform1f(this.uniform.depth,Math.max(10,this.radius*2));g.drawArraysInstanced(g.TRIANGLE_STRIP,0,14,this.count);
+    g.uniform1f(this.uniform.depth,Math.max(10,this.radius*2));for(let i=0;i<tables.length;i++){
+      if(!tables[i])continue;
+      const left=Math.round(w*i/tables.length),width=Math.round(w*(i+1)/tables.length)-left, aspect=width/h;
+      g.viewport(left,0,width,h);
+      g.uniform2f(this.uniform.scale,1/(unit*Math.max(1,aspect)),1/(unit*Math.max(1,1/aspect)));
+      g.texImage2D(g.TEXTURE_2D,0,g.RGBA,256,1,0,g.RGBA,g.UNSIGNED_BYTE,tables[i]);
+      g.drawArraysInstanced(g.TRIANGLE_STRIP,0,14,this.count);
+    }
   }
 }

@@ -30,12 +30,13 @@ struct Input {
     var id:String {url.path+"|"+(member ?? imageMember ?? "")}
 }
 struct Header{
-    var colors=[String](), slots=[Int](), time="",layers="",height="",grams:Double?
+    var types=[String](), colors=[String](), slots=[Int](), time="",layers="",height="",grams:Double?
     init(_ u:URL)throws{
         let f=try FileHandle(forReadingFrom:u);defer{try? f.close()}
         let text=String(decoding:try f.read(upToCount:1024*1024) ?? Data(),as:UTF8.self)
         for l in text.components(separatedBy:"\n"){
             func rest(_ p:String)->String?{l.hasPrefix(p) ? String(l.dropFirst(p.count)).trimmingCharacters(in:.whitespacesAndNewlines):nil}
+            if let v=rest("; filament_type ="){types=v.components(separatedBy:";")}
             if let v=rest("; filament_colour ="){colors=v.split(separator:";").map{String($0.prefix(7)).uppercased()}}
             if let v=rest("; filament:"){slots=v.split(separator:",").compactMap{Int($0.trimmingCharacters(in:.whitespaces)).map{$0-1}}}
             if let v=rest("; total layer number:"){layers=v}

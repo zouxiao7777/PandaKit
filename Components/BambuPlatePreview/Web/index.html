@@ -19,37 +19,35 @@
   </header>
   <main>
     <nav>
-      <div class="tabs">
-        <button data-mode="three" data-text="ams"></button>
-        <button data-mode="design" data-text="design"></button>
-        <button data-mode="plate" data-text="plate"></button>
+      <div class="tabs" role="group" data-label="interaction">
+        <button data-mode="browse" data-text="browse"></button>
+        <button data-mode="inspect" data-text="inspect"></button>
       </div>
       <span class="grow"></span>
       <button id="capture" data-text="readAMS"></button>
       <button id="screenSettings" data-text="screenSettings" hidden></button>
-      <button id="shot" data-text="importShot"></button>
-      <select id="format" data-label="format">
-        <option value="pair" data-text="compare4K"></option>
-        <option value="one" data-text="actual4K"></option>
-      </select>
-      <button id="save" data-text="save"></button>
     </nav>
     <div id="stage">
       <canvas id="gl" data-label="model"></canvas>
-      <div id="photo"><img id="picture" draggable="false" data-alt="plateImage"></div>
+      <div class="pane"><b data-text="design"></b><i class="cursor" hidden></i></div>
+      <div class="pane actual"><b data-text="ams"></b><i class="cursor" hidden></i><span id="waiting"></span></div>
       <div id="empty"></div>
-      <button id="flag" hidden data-title="frameTip"></button>
       <div id="actions">
-        <button id="full" data-text="full"></button>
-        <button id="minus" data-title="out" data-label="out">−</button>
-        <button id="home" data-text="reset" data-title="resetTip"></button>
-        <button id="plus" data-title="in" data-label="in">＋</button>
+        <button id="full" data-text="full"></button><button id="minus" data-label="out">−</button>
+        <button id="home" data-text="reset"></button><button id="plus" data-label="in">＋</button>
       </div>
     </div>
     <footer>
-      <div id="summary"></div><div id="hint"></div><div id="status" role="status"></div>
-      <div id="colors" hidden><span id="colorLabel"></span><div id="swatches"></div><button id="restore" hidden data-text="all"></button></div>
+      <div id="summary"></div><div id="status" role="status"></div>
+      <div class="mappingbar"><strong data-text="materials"></strong><span id="pointInfo"></span><span class="grow"></span>
+        <button id="save" data-text="commit"></button><button id="saveClose" data-text="commitClose"></button>
+      </div>
+      <div id="swatches"></div>
     </footer>
+    <dialog id="picker" aria-labelledby="pickerTitle">
+      <div class="mappingbar"><strong id="pickerTitle" data-text="pickMaterial"></strong><span class="grow"></span><form method="dialog"><button data-text="close"></button></form></div>
+      <div id="options"></div>
+    </dialog>
   </main>
   <dialog id="aboutPage" aria-labelledby="aboutTitle">
     <div class="about-heading">
