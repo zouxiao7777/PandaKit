@@ -171,12 +171,17 @@ const preferences = {1:[...defaultPanes[1]], 2:[...defaultPanes[2]]}
 const previousPair = {1:[...defaultPanes[1]], 2:[...defaultPanes[2]]}
 let geometryData = null
 let stage, selection = null, picking = false, revision = 0
-let shortcutStarted = null
 let draft = null, mergeRows = null, reportedDraft = false
 let pickedModels = new Set(), hoveredModel = null
 let pastObjects = [], futureObjects = []
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
-const nativeModifier = mac && location.protocol === 'match:'
+const modeShortcut = bindPreviewModes($('model'), modeAvailable, () => setPreviewMode(!picking), pointer => {
+  if (!stage) return
+  if (pointer) stage.pointer = pointer
+  else stage.clearHover()
+  mirrorPointer(pointer)
+  if (pointer) stage.queueHover()
+})
 function modeAvailable() { return !!selection && !mixBusy && !phase && !exporting && !mergeRows }
 function pickEnabled() { return modeAvailable() && picking }
 function localEnabled() { return pickEnabled() && step === 2 && $('pickScope').value === 'local' }
@@ -237,35 +242,11 @@ function pickControls() {
 }
 function setPreviewMode(pick) {
   picking = pick
-  shortcutStarted = null
+  modeShortcut.reset()
   pickControls()
   if (pickEnabled()) stage?.queueHover()
   else stage?.clearHover(false)
 }
-function updateShortcut(held, inPreview, standalone, time) {
-  if (!standalone || !inPreview || !modeAvailable() || document.querySelector('dialog[open]')) {
-    shortcutStarted = null
-    return
-  }
-  if (held) {
-    shortcutStarted ??= time
-    return
-  }
-  const started = shortcutStarted
-  shortcutStarted = null
-  if (started !== null && time - started < 350) setPreviewMode(!picking)
-}
-function previewModeKey(e) {
-  if (nativeModifier || e.repeat) return
-  if (e.key !== (mac ? 'Meta' : 'Control')) {
-    shortcutStarted = null
-    return
-  }
-  const inPreview = $('model').matches(':hover') || $('previewModes').matches(':hover,:has(:focus-visible)')
-  const standalone = !e.altKey && !e.shiftKey && !(mac ? e.ctrlKey : e.metaKey)
-  updateShortcut(e.type === 'keydown',inPreview,standalone,e.timeStamp)
-}
-document.addEventListener('pointerdown',() => { shortcutStarted = null },true)
 function localCandidate(face) {
   return selection.candidate(face, Number($('precision').value), draft, draft?.operation || 'add', $('sameColor').checked)
 }
@@ -1138,7 +1119,7 @@ function language() {
   objectMenu()
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t)
   $('previewModes').setAttribute('aria-label',t('previewModes'))
-  $('pickShortcut').textContent = t('modeShortcut').replace('{key}',mac ? '⌘' : 'Ctrl')
+  $('pickShortcut').textContent = t('modeShortcut').replace('{key}',modeShortcut.keyLabel)
   $('lang').value = en ? 'en' : 'zh'
   $('loadKit').title = t('kitHint')
   projectMenu()
@@ -1151,17 +1132,6 @@ async function read(id, name) {
 }
 async function receive(m) {
   switch (m.type) {
-    case 'pickModifier': {
-      if (!stage) return
-      const hit = document.elementFromPoint(m.x,m.y)
-      const overModel = hit === $('model')
-      if (overModel) stage.pointer = {clientX:m.x,clientY:m.y}
-      else stage.clearHover()
-      updateShortcut(m.held,overModel || $('previewModes').contains(hit) || $('previewModes').matches(':has(:focus-visible)'),m.standalone,m.time)
-      mirrorPointer(overModel ? stage.pointer : null)
-      if (overModel) stage.queueHover()
-      return
-    }
     case 'mixResult':
       if (mixBusy) mixedFilaments.receivePlan(m)
       else mixedFilaments.receive(m)
@@ -1215,7 +1185,7 @@ async function receive(m) {
       pickedModels.clear(); hoveredModel = null
       draft = mergeRows = null
       stage?.clearHover()
-      selection = null; picking = false; shortcutStarted = null; revision = 0
+      selection = null; picking = false; modeShortcut.reset(); revision = 0
       for (const n of [1,2]) preferences[n] = previousPair[n] = [...defaultPanes[n]]
       stats = null; step = 1; hasGeometry = false; pendingParams = false; geometryData = null
       $('count').value = 4; $('smooth').value = 5; $('smoothValue').value = 5
@@ -1568,7 +1538,6 @@ function stepPrecision(delta) {
 $('precisionDown').onclick = () => stepPrecision(-1)
 $('precisionUp').onclick = () => stepPrecision(1)
 window.addEventListener('keydown',e => {
-  previewModeKey(e)
   if (document.querySelector('dialog[open]')) return
   const textInput = e.target.matches?.('textarea,[contenteditable=true],input:not([type=range]):not([type=checkbox])')
   if ((mac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 'z' && !textInput) {
@@ -1583,9 +1552,8 @@ window.addEventListener('keydown',e => {
     e.key === '-' || e.code === 'NumpadSubtract' ? -1 : 0
   if (delta) { e.preventDefault(); stepPrecision(delta) }
 },true)
-window.addEventListener('keyup',previewModeKey)
 function releasePreviewShortcut() {
-  shortcutStarted = null
+  modeShortcut.reset()
   stage?.clearHover()
 }
 window.addEventListener('blur',releasePreviewShortcut)

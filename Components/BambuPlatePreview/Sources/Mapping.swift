@@ -41,6 +41,7 @@ struct Card {
     let x:Int,y:Int,w:Int,source:RGB,target:RGB
     let compact:Bool
     let unassigned:Bool
+    let spoolVisible:Bool
 }
 struct MappingReader {
     let image:CGImage, width:Int,height:Int
@@ -85,7 +86,7 @@ struct MappingReader {
         let spool = median(Int(Double(width)*0.55),Int(Double(height)*0.24),1)
         return (hasLabelInk,spool.hex)
     }
-    func cards(_ originals:[RGB])->[Card]{
+    func cards(_ originals:[RGB], includeObscured:Bool=false)->[Card]{
         var found=[Card]()
         func check(_ x:Int,_ y:Int,_ w:Int) {
             guard w>=52,w<=410 else{return}
@@ -98,20 +99,25 @@ struct MappingReader {
             guard originals.contains(where:{$0.distance(orig)<15}),median(px(85),py(-6),1).distance(orig)<14 else{return}
             // The wheel has a thin outline on each side of a solid spool swatch.
             let target=median(px(19),py(15),1)
-            guard pixel(px(19),py(13)).distance(target)<13,pixel(px(19),py(17)).distance(target)<13 else{return}
+            let uniform = pixel(px(19),py(13)).distance(target)<13 && pixel(px(19),py(17)).distance(target)<13
             let row = py(15), base = pixel(px(3),row)
             var outlines=0
             for dx in 5...26 where pixel(px(Double(dx)),row).distance(base)>48 {outlines+=1}
-            guard outlines>=2 else{return}
+            let spoolVisible = uniform && outlines>=2
+            guard spoolVisible || includeObscured else{return}
             // Distinguish the nozzle row, which has the dashed divider above it.
-            var changes=0,old=false
-            for i in px(8)...px(83){let value=pixel(i,py(30)).distance(base)>25;if old != value{changes+=1;old=value}}
+            let divider = (29...33).contains { offset in
+                var changes=0, old=false
+                for i in px(8)...px(83) {
+                    let ink=pixel(i,py(Double(offset))).distance(base)>25
+                    if old != ink { changes+=1;old=ink }
+                }
+                return changes>=5
+            }
             // A second independent anchor is the neutral bottom border at 84 DIP.
             var border=false
-            var warningBorder=false
             for off in 60...67 where py(Double(off))<height{
                 let c=pixel(px(70),py(Double(off)))
-                if c.r>180 && c.g<85 && c.b<90 {warningBorder=true}
                 if c.distance(RGB(172,172,172))<14 || c.distance(RGB(0,174,66))<40 {border=true}
             }
             // Single-nozzle P1S cards end just below the AMS row. Hotend
@@ -124,18 +130,26 @@ struct MappingReader {
                 }
             }
             // Studio replaces the spool and slot number with a red circled ! for an unassigned filament.
-            func hasWarningInk(_ offsets: ClosedRange<Int>) -> Bool {
-                offsets.contains { dx in
-                    (12...18).contains { dy in
-                        let ink=pixel(px(Double(dx)),py(Double(dy)))
-                        return ink.r>155 && ink.r-ink.g>100 && ink.r-ink.b>100
-                    }
+            // A selected warning has a green border. Across its center the ring and
+            // the exclamation stem form three separate red strokes with white gaps.
+            let unassigned = (11...16).contains { dy in
+                var strokes = [[Int]]()
+                for dx in 3...32 {
+                    let ink = pixel(px(Double(dx)), py(Double(dy)))
+                    guard ink.r > 155, ink.r - ink.g > 100, ink.r - ink.b > 100 else { continue }
+                    if strokes.last?.last == dx - 1 { strokes[strokes.count - 1].append(dx) }
+                    else { strokes.append([dx]) }
                 }
+                guard strokes.count == 3, strokes.allSatisfy({ $0.count <= 4 }),
+                      let left = strokes[0].last, let center = strokes[1].first, let right = strokes[2].first else { return false }
+                return (5...12).contains(left) && (13...20).contains(center) && (22...29).contains(right)
+                    && center - left >= 3 && right - center >= 4
             }
-            let unassigned=warningBorder && hasWarningInk(5...11) && hasWarningInk(13...21) && hasWarningInk(23...30)
-            guard compact || border || changes>=5 || unassigned else{return}
+            guard compact || border || divider || unassigned else{return}
+            // Recover an obscured assignment row only inside a recognizable card frame.
+            guard spoolVisible || unassigned || (border && divider) || compact else { return }
             if found.contains(where:{abs($0.x-x)<Int(5*scale)+2 && abs($0.y-y)<Int(4*scale)+1}){return}
-            found.append(Card(x:x,y:y,w:w,source:orig,target:target,compact:compact,unassigned:unassigned))
+            found.append(Card(x:x,y:y,w:w,source:orig,target:target,compact:compact,unassigned:unassigned,spoolVisible:spoolVisible))
         }
         for y in 2..<(height-2){
             var start = -1
@@ -201,26 +215,30 @@ struct MappingReader {
     func read(colors:[String],slots:[Int],grams:Double?=nil)throws->[[String:Any]]{
         guard !slots.isEmpty,slots.allSatisfy({colors.indices.contains($0)}) else{throw PreviewError("切片没有可用于校验的耗材编号。", "The slice contains no filament IDs to verify.")}
         let expected=try slots.map{guard let c=RGB(colors[$0]) else{throw PreviewError("工程色无效。", "Invalid project filament color.")};return c}
-        let candidates=cards(expected)
-        // Align in screen reading order. A complete matching table is required,
-        // including support-only tools and duplicate project colours.
-        let sorted=candidates.sorted{$0.y==$1.y ? $0.x<$1.x : $0.y<$1.y}
-        var rows=[[Card]]()
-        for c in sorted {
-            if let k=rows.indices.last,abs(rows[k][0].y-c.y)<max(3,c.w/15){rows[k].append(c)}else{rows.append([c])}
-        }
-        let ordered=rows.flatMap{$0.sorted{$0.x<$1.x}}
-        var matches=[[Card]]()
-        if ordered.count>=expected.count{
-            for i in 0...(ordered.count-expected.count){
-                let group=Array(ordered[i..<(i+expected.count)])
-                if zip(group,expected).allSatisfy({$0.source.distance($1)<15}) && group.allSatisfy({abs($0.w-group[0].w)<max(9,group[0].w/13)}) {matches.append(group)}
+        func matchingRows(_ candidates:[Card]) -> [[Card]] {
+            // Align in screen reading order. A complete matching table is required,
+            // including support-only tools and duplicate project colours.
+            let sorted=candidates.sorted{$0.y==$1.y ? $0.x<$1.x : $0.y<$1.y}
+            var rows=[[Card]]()
+            for c in sorted {
+                if let k=rows.indices.last,abs(rows[k][0].y-c.y)<max(3,c.w/15){rows[k].append(c)}else{rows.append([c])}
             }
+            let ordered=rows.flatMap{$0.sorted{$0.x<$1.x}}
+            var matches=[[Card]]()
+            if ordered.count>=expected.count{
+                for i in 0...(ordered.count-expected.count){
+                    let group=Array(ordered[i..<(i+expected.count)])
+                    if zip(group,expected).allSatisfy({$0.source.distance($1)<15}) && group.allSatisfy({abs($0.w-group[0].w)<max(9,group[0].w/13)}) {matches.append(group)}
+                }
+            }
+            return matches
         }
-        guard matches.count==1 else{throw PreviewError("未能唯一匹配全部 \(slots.count) 张耗材卡。请让发送窗口完整显示所有耗材卡，再点「读取 AMS」。", "Could not match all \(slots.count) filament cards uniquely. Show every card and read again.")}
+        var matches = matchingRows(cards(expected))
+        if matches.isEmpty { matches = matchingRows(cards(expected,includeObscured:true)) }
+        guard matches.count==1 else{throw PreviewError("未能唯一匹配全部 \(slots.count) 张耗材卡。请让发送窗口完整显示所有耗材卡，再点「读取耗材」。", "Could not match all \(slots.count) filament cards uniquely. Show every card and read again.")}
         if let g=grams{try verifyWeight(g,matches[0][0])}
-        var trayColors=[String:RGB]()
-        return try zip(slots,matches[0]).map{slot,c in
+        var trayColors=[String:RGB](), conflicts=Set<String>()
+        var cards = zip(slots,matches[0]).map { slot,c -> [String:Any] in
             let scale = CGFloat(c.w) / 92
             func crop(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> String? {
                 let box = CGRect(x: CGFloat(c.x)+x*scale, y: CGFloat(c.y)+y*scale, width: w*scale, height: h*scale)
@@ -232,11 +250,24 @@ struct MappingReader {
             result["materialImage"] = crop(2,-18,88,17)
             if !c.compact { result["nozzleImage"] = crop(2,33,88,27) }
             if c.unassigned { result["unassigned"] = true; return result }
-            guard let label=label(c) else{throw PreviewError("耗材 \(slot+1) 的槽号未能确认。请完整显示耗材卡后再读取。", "Could not confirm the AMS slot for filament \(slot+1). Show the complete filament card and read again.")}
-            if let other=trayColors[label],other.distance(c.target)>12{throw PreviewError("同一槽号出现两种颜色，无法确认本次映射。", "Two colors were detected for the same AMS slot. Check the mapping in Studio.")}
+            guard c.spoolVisible, let label=label(c) else {
+                result["unreadable"] = true
+                if c.spoolVisible { result["observedSpoolColor"] = c.target.hex }
+                return result
+            }
+            if let other=trayColors[label],other.distance(c.target)>12 { conflicts.insert(label) }
             trayColors[label]=c.target
             result["color"] = c.target.hex; result["tray"] = label
             return result
         }
+        for i in cards.indices {
+            if let tray = cards[i]["tray"] as? String, conflicts.contains(tray) {
+                cards[i]["tray"] = nil
+                cards[i]["observedSpoolColor"] = cards[i]["color"]
+                cards[i]["color"] = nil
+                cards[i]["unreadable"] = true
+            }
+        }
+        return cards
     }
 }

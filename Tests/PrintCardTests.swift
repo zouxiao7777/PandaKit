@@ -14,6 +14,22 @@ import AppKit
         precondition(mixedCards[3]["unassigned"] as? Bool == true && mixedCards[3]["color"] == nil)
         precondition((try? mixed.read(colors: Array(colors.reversed()), slots: Array(colors.indices))) == nil)
         let fixtures = URL(fileURLWithPath:CommandLine.arguments[2]).deletingLastPathComponent()
+        let partial = try MappingReader(fixtures.appendingPathComponent("h3c-partial-selected.png"))
+        let partialCards = try partial.read(colors:["#FFFFFF","#FF6A13","#F55A74","#FCE300","#000000"],slots:[0,1,2,3,4])
+        precondition(partialCards.map { $0["tray"] as? String } == ["2",nil,"4","9",nil])
+        precondition(partialCards[1]["unreadable"] as? Bool == true && partialCards[1]["observedSpoolColor"] != nil)
+        precondition(partialCards[4]["unassigned"] as? Bool == true && partialCards[2]["unassigned"] == nil)
+        print("PASS selected green-bordered warning, unreadable slot and adjacent red spool remain independent")
+        // The orange card still has its project header and frame when its assignment row is blank.
+        var obscured = partial
+        for y in 58..<112 {
+            for x in 235..<325 {
+                let offset=4*(y*obscured.width+x)
+                for channel in 0..<3 { obscured.pixels[offset+channel]=255 }
+            }
+        }
+        let recovered=try obscured.read(colors:["#FFFFFF","#FF6A13","#F55A74","#FCE300","#000000"],slots:[0,1,2,3,4])
+        precondition(recovered[1]["unreadable"] as? Bool == true && recovered[3]["tray"] as? String == "9")
         let blue = try MappingReader(fixtures.appendingPathComponent("h3c-available-blue.png")).pickerAppearance()
         let dimmed = try MappingReader(fixtures.appendingPathComponent("h3c-disabled-support.png")).pickerAppearance()
         precondition(blue?.selectable == true && blue?.color == "#0B2989")

@@ -11,7 +11,7 @@ python3 - "$input/Contents/Info.plist" "$dest/Contents/Info.plist" <<'PY'
 import plistlib, sys
 from pathlib import Path
 info = plistlib.loads(Path(sys.argv[1]).read_bytes())
-for field in ("LSUIElement", "CFBundleURLTypes", "NSServices", "CFBundleDocumentTypes", "NSScreenCaptureUsageDescription", "NSAppleEventsUsageDescription"):
+for field in ("SUFeedURL", "SUPublicEDKey", "SUEnableAutomaticChecks", "SUVerifyUpdateBeforeExtraction", "LSUIElement", "CFBundleURLTypes", "NSServices", "CFBundleDocumentTypes", "NSScreenCaptureUsageDescription", "NSAppleEventsUsageDescription"):
     info.pop(field, None)
 info.update(CFBundleName="PandaKit Installer", CFBundleExecutable="PandaKitInstaller", CFBundleIdentifier="local.pandakit.installer")
 Path(sys.argv[2]).write_bytes(plistlib.dumps(info))

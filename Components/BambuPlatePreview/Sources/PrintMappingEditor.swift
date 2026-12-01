@@ -36,12 +36,25 @@ struct PrintSlotOption {
     var payload: [String:Any] { ["tray":tray,"material":material,"nozzle":nozzle,"color":color,"row":row,"enabled":enabled] }
 }
 
+struct PrintAssignment: Equatable {
+    let tray: String?, color: String?
+    let unreadable: Bool
+    private let observedSpoolColor: String?
+
+    init(_ card: [String:Any]) {
+        tray = card["tray"] as? String
+        color = card["color"] as? String
+        unreadable = card["unreadable"] as? Bool == true
+        observedSpoolColor = card["observedSpoolColor"] as? String
+    }
+}
+
 @MainActor
 struct PrintMappingEditor {
     let pid: pid_t, windowID: CGWindowID, header: Header, slice: URL, modified: Date
     let taskName: String
     let isCurrent: () -> Bool
-    static let changed = PreviewError("发送任务或槽位已经变化。请重新读取 AMS 后再选择。","The print job or assignment changed. Read AMS again before choosing a slot.")
+    static let changed = PreviewError("发送任务或槽位已经变化。请重新读取耗材 后再选择。","The print job or assignment changed. Read filaments again before choosing a slot.")
     static let unavailable = PreviewError("无法确认 Studio 的耗材列表。请保持当前发送窗口打开，再点耗材卡。","Could not identify the Studio filament picker. Keep the send dialog open and click the card again.")
 
     static func screenshot(_ window: SCWindow) async throws -> CGImage {
@@ -92,13 +105,12 @@ struct PrintMappingEditor {
             event.post(tap:.cghidEventTap)
         }
     }
-    func openPicker(slot: Int, baseTray: String?, baseColor: String?) async throws -> [PrintSlotOption] {
+    func openPicker(slot: Int, expecting base: PrintAssignment? = nil) async throws -> (cards: [[String:Any]], options: [PrintSlotOption]) {
         try check()
         guard let app = NSRunningApplication(processIdentifier:pid), app.activate(options:[]) else { throw Self.unavailable }
         try await Task.sleep(nanoseconds:180_000_000)
         let (win,cards) = try await snapshot()
-        guard let card = cards.first(where:{ $0["slot"] as? Int == slot }), card["tray"] as? String == baseTray,
-              card["color"] as? String == baseColor, let x = card["clickX"] as? CGFloat, let y = card["clickY"] as? CGFloat else { throw Self.changed }
+        guard let card = cards.first(where:{ $0["slot"] as? Int == slot }), (base == nil || base == PrintAssignment(card)), let x = card["clickX"] as? CGFloat, let y = card["clickY"] as? CGFloat else { throw Self.changed }
         let before = Set(list().compactMap { $0[kCGWindowNumber as String] as? CGWindowID })
         try clickCard(CGPoint(x:win.frame.minX+x*win.frame.width,y:win.frame.minY+y*win.frame.height),in:win.frame)
         for _ in 0..<10 {
@@ -115,7 +127,7 @@ struct PrintMappingEditor {
             let content = try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
             guard let popup = content.windows.first(where:{ $0.windowID == id && $0.owningApplication?.processID == pid }) else { continue }
             let image = try await Self.screenshot(popup)
-            if let options = try? pickerOptions(ax,rect:rect,image:image), !options.isEmpty { return options }
+            if let options = try? pickerOptions(ax,rect:rect,image:image), !options.isEmpty { return (cards,options) }
         }
         throw Self.unavailable
     }
@@ -148,7 +160,7 @@ struct PrintMappingEditor {
         guard Set(options.map(\.tray)).count == options.count else { throw Self.unavailable }
         return options
     }
-    func apply(slot: Int, baseTray: String?, baseColor: String?, choice: PrintSlotOption) async throws -> [[String:Any]] {
+    func apply(slot: Int, base: PrintAssignment, choice: PrintSlotOption) async throws -> [[String:Any]] {
         func confirmed(_ cards: [[String:Any]]) -> Bool {
             guard let card = cards.first(where:{ $0["slot"] as? Int == slot }), card["tray"] as? String == choice.tray,
                   let hex = card["color"] as? String, let color = RGB(hex), let expected = RGB(choice.color) else { return false }
@@ -156,7 +168,7 @@ struct PrintMappingEditor {
         }
         let (_,before) = try await snapshot()
         if confirmed(before) { return before }
-        let options = try await openPicker(slot:slot,baseTray:baseTray,baseColor:baseColor)
+        let options = try await openPicker(slot:slot,expecting:base).options
         try check()
         guard let option = options.first(where:{ $0.tray == choice.tray && $0.material == choice.material && $0.nozzle == choice.nozzle && $0.color == choice.color && $0.enabled }),
               AXUIElementPerformAction(option.button,kAXPressAction as CFString) == .success else { throw Self.unavailable }

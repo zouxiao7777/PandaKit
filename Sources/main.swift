@@ -1,4 +1,5 @@
 import AppKit
+import Sparkle
 
 func pandaKitMark(side: CGFloat) -> NSImage? {
     guard let mark = Bundle.main.image(forResource: "PandaKitMark")?.copy() as? NSImage else { return nil }
@@ -61,6 +62,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private var exports = [UUID: PrintCheckWindow]()
     private var printCheck: PrintCheckWindow?
     private let home = ProjectHome()
+    private var updates: SPUStandardUpdaterController?
     private let editor = ColorEditorWindow()
     private var routedAtLaunch = false
     private let autoSave = AutoSave()
@@ -92,6 +94,10 @@ final class Launcher: NSObject, NSApplicationDelegate {
         status.autosaveName = "PandaKit"
         autoSave.intervalChanged = { [weak self] minutes in self?.floating.setAutoSaveMinutes(minutes) }
         autoSave.start()
+        if !args.contains("--export") {
+            startUpdates()
+        }
+        home.checkUpdates = { [weak self] in self?.startUpdates(); self?.updates?.checkForUpdates(nil) }
         refreshMenu()
         home.selectLanguage = { [weak self] in self?.setInterfaceLanguage($0) }
         home.showAbout = { [weak self] in self?.showAbout() }
@@ -198,6 +204,16 @@ final class Launcher: NSObject, NSApplicationDelegate {
         product.insertItem(withTitle:english ? "PandaKit Workspace" : "PandaKit 工作台",action:#selector(showHome),keyEquivalent:"1",at:1).target=self
         product.insertItem(.separator(),at:2)
         product.addItem(.separator())
+        if let updater = updates?.updater {
+            let settings = NSMenu(title:english ? "Software Updates" : "软件更新")
+            let check = settings.addItem(withTitle:english ? "Check automatically" : "自动检查更新",action:#selector(toggleUpdateChecks),keyEquivalent:"")
+            check.state = updater.automaticallyChecksForUpdates ? .on : .off
+            check.target = self
+            let install = settings.addItem(withTitle:english ? "Automatically download and install" : "自动下载并安装",action:#selector(toggleUpdateDownloads),keyEquivalent:"")
+            install.state = updater.automaticallyDownloadsUpdates && updater.automaticallyChecksForUpdates ? .on : .off
+            install.target = self
+            product.addItem(withTitle:settings.title,action:nil,keyEquivalent:"").submenu=settings
+        }
         product.addItem(withTitle: english ? "简体中文" : "English", action: #selector(switchLanguage), keyEquivalent: "").target = self
         product.addItem(withTitle:english ? "Quit PandaKit" : "退出 PandaKit",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         attach(product)
@@ -218,6 +234,21 @@ final class Launcher: NSObject, NSApplicationDelegate {
         NSApp.mainMenu=bar
     }
 
+    private func startUpdates() {
+        if updates == nil { updates = SPUStandardUpdaterController(startingUpdater:true,updaterDelegate:nil,userDriverDelegate:nil) }
+    }
+    @objc private func toggleUpdateChecks() {
+        guard let updater=updates?.updater else { return }
+        updater.automaticallyChecksForUpdates.toggle()
+        refreshMenu()
+    }
+    @objc private func toggleUpdateDownloads() {
+        guard let updater=updates?.updater else { return }
+        let enable = !(updater.automaticallyDownloadsUpdates && updater.automaticallyChecksForUpdates)
+        if enable { updater.automaticallyChecksForUpdates = true }
+        updater.automaticallyDownloadsUpdates = enable
+        refreshMenu()
+    }
     @objc private func showHome() { home.show(english:english,preferred:currentStudio()) }
     @objc private func openStudioFile() { showHome(); home.openFile() }
     @objc private func openColorFile() { editor.show(.projectPanel,studio:nil) }
@@ -371,7 +402,6 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private func showPrintCheck(studio: pid_t?, arguments: [String] = []) {
         if printCheck == nil {
             let module = PrintCheckWindow()
-            module.languageChanged = { [weak self] in self?.refreshLanguage() }
             module.onClose = { [weak self] in self?.printCheck = nil }
             printCheck = module
         }

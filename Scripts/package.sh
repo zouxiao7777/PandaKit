@@ -25,7 +25,7 @@ mkdir -p "$src"
 # Package source inputs, independent of local builds, models and working copies.
 cd "$root"
 shopt -s nullglob
-files=(README.md README.en.md LICENSE .gitignore Info.plist build.sh Assets/PandaKit.png Sources/*.swift Scripts/package.sh Scripts/signing.sh Scripts/render-app-icon.swift)
+files=(README.md README.en.md LICENSE .gitignore Info.plist build.sh Assets/PandaKit.png Sources/*.swift Scripts/package.sh Scripts/signing.sh Scripts/sparkle.sh Scripts/publish-update.sh Scripts/render-app-icon.swift)
 files+=(Installer/{build.sh,*.swift} Tests/{*.m,*.sh,*.swift} Tests/Fixtures/*.png Components/AutoSave/{*.h,*.m,LICENSE})
 files+=(Docs/screenshots/*.png Examples/Harbor-Light/* Integrations/AppKit/{README.md,PandaKitStudioMenu.mm,studio-v02.09.01.70.patch,export-patch.py} Integrations/AppKit/Tests/placement.mm)
 color=Components/BambuObjectColorMatch
@@ -45,6 +45,10 @@ if [[ -n "${PANDAKIT_SIGN_IDENTITY:-}" && -n "${PANDAKIT_PREVIOUS_APP:-}" ]]; th
 fi
 mkdir "$stage/image"
 "$src/Installer/build.sh" "$stage/PandaKit.app" "$stage/image/PandaKit Installer.app"
+# The installer and the updater ship exactly the same app bytes.
+mkdir "$stage/update"
+update="PandaKit-$version-update.zip"
+cp "$stage/image/PandaKit Installer.app/Contents/Resources/PandaKit.zip" "$stage/update/$update"
 image="PandaKit-$version-macOS-arm64.dmg"
 hdiutil create -quiet -format UDZO -fs HFS+ -volname "PandaKit $version" -srcfolder "$stage/image" "$stage/$image"
 hdiutil verify -quiet "$stage/$image"
@@ -53,4 +57,4 @@ ditto -c -k --norsrc --noextattr --keepParent "$src" "$stage/$archive"
 unzip -tq "$stage/$archive"
 host_patch="PandaKit-Studio-2.9.1.70-file-menu.patch"
 python3 "$src/Integrations/AppKit/export-patch.py" > "$stage/$host_patch"
-mv "$stage/$image" "$stage/$archive" "$stage/$host_patch" "$release/"
+mv "$stage/update/$update" "$stage/$image" "$stage/$archive" "$stage/$host_patch" "$release/"

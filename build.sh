@@ -13,13 +13,25 @@ stage=$(mktemp -d "$parent/.pandakit-build.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 app="$stage/PandaKit.app"
 content="$app/Contents"
-mkdir -p "$content"/{MacOS,Resources}
+mkdir -p "$content"/{MacOS,Resources,Frameworks}
+"$root/Scripts/sparkle.sh" "$stage/sparkle"
+ditto "$stage/sparkle/Sparkle.framework" "$content/Frameworks/Sparkle.framework"
+cp "$stage/sparkle/LICENSE" "$content/Resources/Sparkle-LICENSE.txt"
+if [[ -n "${PANDAKIT_SIGN_IDENTITY:-}" ]]; then
+    framework="$content/Frameworks/Sparkle.framework/Versions/B"
+    for item in "$framework"/XPCServices/*.xpc "$framework/Updater.app" "$framework/Autoupdate" "$content/Frameworks/Sparkle.framework"; do
+        codesign "${signing_options[@]}" --preserve-metadata=entitlements "$item"
+    done
+fi
 for unit in AutosaveCore Localization; do
     xcrun clang -arch arm64 -mmacosx-version-min=14.0 -fobjc-arc -c "$components/AutoSave/$unit.m" -o "$stage/$unit.o"
 done
 cp "$components/AutoSave/LICENSE" "$content/Resources/AutoSave-LICENSE.txt"
-xcrun swiftc -O -target arm64-apple-macos14.0 -import-objc-header "$components/AutoSave/AutosaveCore.h" "$root"/Sources/*.swift "$components/BambuPlatePreview"/Sources/*.swift "$components/BambuObjectColorMatch"/Sources/*.swift "$stage/AutosaveCore.o" "$stage/Localization.o" -o "$content/MacOS/PandaKit"
+xcrun swiftc -F "$content/Frameworks" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks -O -target arm64-apple-macos14.0 -import-objc-header "$components/AutoSave/AutosaveCore.h" "$root"/Sources/*.swift "$components/BambuPlatePreview"/Sources/*.swift "$components/BambuObjectColorMatch"/Sources/*.swift "$stage/AutosaveCore.o" "$stage/Localization.o" -o "$content/MacOS/PandaKit"
 cp "$root/Info.plist" "$content/"
+if [[ -z "${PANDAKIT_SIGN_IDENTITY:-}" ]]; then
+    plutil -replace SUFeedURL -string 'https://raw.githubusercontent.com/zouxiao7777/PandaKit/main/Updates/testing.xml' "$content/Info.plist"
+fi
 iconset="$stage/PandaKit.iconset"
 mkdir "$iconset"
 artwork="$root/Assets/PandaKit.png"
@@ -39,7 +51,6 @@ cp "$components/BambuPlatePreview/LICENSE" "$content/Resources/PrintColorCheck-L
 cp "$root/LICENSE" "$content/Resources/LICENSE.txt"
 "$components/BambuObjectColorMatch/build.sh" "$content"
 "$components/BambuPlatePreview/build.sh" "$content"
-sips -z 256 256 "$artwork" --out "$content/Resources/PrintCheck/AboutIcon.png" >/dev/null
 for worker in color-mixer regions device-reader; do
     codesign "${signing_options[@]}" "$content/Resources/Engine/$worker"
 done

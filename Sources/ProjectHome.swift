@@ -8,6 +8,7 @@ final class ProjectHome: NSObject {
     private let label = NSTextField(labelWithString: "")
     private let openButton = NSButton()
     private let reloadButton = NSButton()
+    private let updateButton = NSButton()
     private let aboutButton = NSButton()
     private let permissionsButton = NSButton()
     private let languagePicker = NSPopUpButton(frame:.zero,pullsDown:false)
@@ -26,6 +27,7 @@ final class ProjectHome: NSObject {
     private var pendingLaunch: Task<Void, Never>?
     private var opening: Bool { pendingLaunch != nil }
     private(set) var english = false
+    var checkUpdates: (() -> Void)?
     var showAbout: (() -> Void)?
     var selectLanguage: ((InterfaceLanguage) -> Void)?
     var invoke: ((Tool, StudioProject?) -> Void)?
@@ -98,7 +100,7 @@ final class ProjectHome: NSObject {
         section.alignment = .leading
         section.spacing = 7
         section.setCustomSpacing(18, after: row)
-        for button in [permissionsButton,aboutButton] {
+        for button in [permissionsButton,updateButton,aboutButton] {
             button.isBordered = false
             button.font = .systemFont(ofSize: 12, weight: .medium)
             button.imagePosition = .imageLeading
@@ -107,6 +109,8 @@ final class ProjectHome: NSObject {
         }
         permissionsButton.image = NSImage(systemSymbolName:"lock.shield",accessibilityDescription:nil)
         permissionsButton.action = #selector(addPermissions)
+        updateButton.image = NSImage(systemSymbolName:"arrow.down.circle",accessibilityDescription:nil)
+        updateButton.action = #selector(checkForUpdates)
         aboutButton.image = NSImage(systemSymbolName: "info.circle", accessibilityDescription: nil)
         aboutButton.action = #selector(openAbout)
         languagePicker.isBordered = false
@@ -122,7 +126,7 @@ final class ProjectHome: NSObject {
         }
         languagePicker.target=self
         languagePicker.action = #selector(changeHomeLanguage)
-        for view: NSView in [brand, section, permissionsButton, languagePicker, aboutButton] {
+        for view: NSView in [brand, section, permissionsButton, languagePicker, updateButton, aboutButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             backdrop.addSubview(view)
         }
@@ -138,6 +142,8 @@ final class ProjectHome: NSObject {
             permissionsButton.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor, constant: 18),
             languagePicker.leadingAnchor.constraint(equalTo: permissionsButton.trailingAnchor, constant: 10),
             languagePicker.centerYAnchor.constraint(equalTo: permissionsButton.centerYAnchor),
+            updateButton.leadingAnchor.constraint(equalTo: languagePicker.trailingAnchor,constant:10),
+            updateButton.centerYAnchor.constraint(equalTo: permissionsButton.centerYAnchor),
             permissionsButton.centerYAnchor.constraint(equalTo: aboutButton.centerYAnchor),
             aboutButton.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor, constant: -18),
             aboutButton.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor, constant: -12)
@@ -176,6 +182,8 @@ final class ProjectHome: NSObject {
         selectLanguage?(language)
     }
 
+    @objc private func checkForUpdates() { checkUpdates?() }
+
     @objc private func openAbout() { showAbout?() }
 
     func updateLanguage(_ value: Bool) {
@@ -187,6 +195,8 @@ final class ProjectHome: NSObject {
         permissionsButton.title=t("添加系统授权","App permissions")
         permissionsButton.toolTip=t("辅助功能用于自动保存工程和更换 AMS 槽位。录屏用于读取 Studio 画布选区和发送任务中的耗材配色。","Accessibility lets PandaKit save projects and change AMS slots. Screen Recording lets it read the Studio canvas selection and the print job’s filament colors.")
         permissionsButton.setAccessibilityHelp(permissionsButton.toolTip)
+        updateButton.title=t("检查更新","Check for Updates")
+        updateButton.toolTip=t("从 GitHub 检查并安装新版 PandaKit","Check GitHub for a new version of PandaKit")
         aboutButton.title = t("关于 PandaKit", "About PandaKit")
         picker.setAccessibilityLabel(label.stringValue)
         reloadButton.toolTip = t("刷新列表", "Refresh list")

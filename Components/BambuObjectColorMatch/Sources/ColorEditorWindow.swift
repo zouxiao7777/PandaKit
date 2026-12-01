@@ -67,7 +67,7 @@ final class LocalContent: NSObject, WKURLSchemeHandler {
     var file: URL?
     if parts.count == 1,
       [
-        "import.html", "import.js", "import.css", "mesh.js", "preview-scroll.js",
+        "import.html", "import.js", "import.css", "mesh.js", "preview-scroll.js", "preview-modes.js", "preview-modes.css",
         "filament-picker.js", "filament-picker.css", "local-selection.js", "mix.js",
       ]
       .contains(parts[0])
@@ -115,7 +115,7 @@ enum Entry {
 
 final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegate {
   private var canvasLookup: Task<Void, Never>?
-  private var keyMonitor: Any?
+  private var modeShortcut: PreviewModeShortcut?
   var languageChanged: (() -> Void)?
   var root = files.temporaryDirectory.appendingPathComponent(
     "bambu-object-color-" + UUID().uuidString)
@@ -169,17 +169,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     landing.select = { [weak self] url in self?.route(.source(url, self?.landingPID, self?.landingIdentity)) }
     landing.resume = { [weak self] in self?.hideLanding() }
     landing.changeLanguage = { [weak self] english in self?.setLanguage(english) }
-    keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.flagsChanged, .keyDown]) { [weak self] event in
-      guard let self, self.window.isKeyWindow else { return event }
-      let flags = event.modifierFlags
-      let held = flags.contains(.command)
-      if event.type == .flagsChanged || held {
-        let commandKey = event.type == .flagsChanged && (event.keyCode == 54 || event.keyCode == 55)
-        let standalone = commandKey && flags.intersection([.control, .option, .shift]).isEmpty
-        self.sendPickModifier(held, standalone: standalone, time: event.timestamp)
-      }
-      return event
-    }
+    modeShortcut = PreviewModeShortcut(window:window, web:web)
     window.delegate = self
     window.title = t("对象配色", "Object Color Match")
     window.maximizeOnOpen()
@@ -297,23 +287,13 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     window?.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
-  // AppKit receives standalone Command transitions even after returning to the WebView.
-  private func sendPickModifier(_ held: Bool, standalone: Bool, time: TimeInterval) {
-    guard ready, landing.isHidden, !web.isHidden else { return }
-    let p = web.convert(window.mouseLocationOutsideOfEventStream, from: nil)
-    send("pickModifier", ["held": held, "standalone": standalone, "time": time * 1000, "x": p.x - web.bounds.minX,
-                           "y": web.isFlipped ? p.y - web.bounds.minY : web.bounds.maxY - p.y])
-  }
-  func windowDidResignKey(_ notification: Notification) {
-    sendPickModifier(false, standalone: false, time: ProcessInfo.processInfo.systemUptime)
-  }
   func windowShouldClose(_ sender: NSWindow) -> Bool { canLeave() }
   func windowWillClose(_ note: Notification) {
     shutdown()
   }
   func shutdown() {
     canvasLookup?.cancel()
-    if let keyMonitor { NSEvent.removeMonitor(keyMonitor); self.keyMonitor = nil }
+    modeShortcut = nil
     web?.configuration.userContentController.removeScriptMessageHandler(forName: "host")
     ticket = UUID()
     colors.modelKey = UUID()

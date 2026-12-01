@@ -376,28 +376,6 @@ footer { flex-wrap:wrap; }
 }
 .previewToolbar:has(#pickTools[hidden]),
 .previewToolbar:has(#pickScope[hidden]):has(#allPreview[hidden]) {display:none;}
-#previewModes {
-  max-width:100%;
-  padding:3px; border:1px solid #c6d1c9; border-radius:9px;
-  background:#fbfcf9f5; box-shadow:0 2px 8px #1d332315;
-}
-.modeSegments { display:flex; gap:2px; }
-.modeSegments button {
-  flex:1 1 auto; display:flex; align-items:center; justify-content:center; gap:5px;
-  padding:4px 8px; border:0; border-radius:6px; background:transparent;
-  color:#51665c; font-size:12px; font-weight:550; white-space:nowrap;
-}
-.modeSegments button:hover { background:#eaf0eb; }
-.modeSegments button[aria-pressed=true] { background:var(--accent); color:white; }
-.modeSegments svg {
-  width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7;
-  stroke-linejoin:round; stroke-linecap:round;
-}
-#pickShortcut { display:block; margin:3px 2px 1px; text-align:center; font-size:10px; color:#52645a; }
-@container preview (max-width:240px) {
-  .modeSegments svg { display:none; }
-  .modeSegments button { padding-inline:5px; white-space:normal; }
-}
 #precisionControl { display:grid; justify-items:center; gap:4px; }
 #precisionControl { padding-inline:10px; border-inline:1px solid var(--edge); }
 .previewToolbar small {font-size:10px; line-height:1.2; color:#596b63; text-align:center;}

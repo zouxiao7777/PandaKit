@@ -147,7 +147,7 @@ final class FloatingTools: NSObject {
             background.addSubview(button)
         }
         check.identifier = NSUserInterfaceItemIdentifier(Tool.check.rawValue)
-        check.image = icon(Tool.check.symbol, size: 13)
+        check.image = pandaKitMark(side: 19)
         check.imagePosition = .imageLeading
         check.imageHugsTitle = true
         check.alignment = .center

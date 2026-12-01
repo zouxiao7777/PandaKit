@@ -1,7 +1,6 @@
 import AppKit
 import WebKit
 import ScreenCaptureKit
-import UniformTypeIdentifiers
 import CryptoKit
 
 final class LocalFiles:NSObject,WKURLSchemeHandler {
@@ -11,7 +10,7 @@ final class LocalFiles:NSObject,WKURLSchemeHandler {
         guard let url=task.request.url,url.host=="local" else{return}
         let parts=url.pathComponents.filter{$0 != "/"}
         var f:URL?
-        if parts.count==1,["index.html","app.js", "preview-scroll.js","viewer.js","language.js","style.css","AboutIcon.png"].contains(parts[0]){f=web.appendingPathComponent(parts[0])}
+        if parts.count==1,["index.html","app.js", "preview-scroll.js","viewer.js","language.js","style.css","preview-modes.js","preview-modes.css"].contains(parts[0]){f=web.appendingPathComponent(parts[0])}
         if parts.count==3,parts[0]=="work",UUID(uuidString:parts[1]) != nil,["paths.bin","plate.png"].contains(parts[2]){f=root.appendingPathComponent(parts[1]).appendingPathComponent(parts[2])}
         guard let file=f,let data=try? Data(contentsOf:file,options:.mappedIfSafe) else{task.didFailWithError(PreviewError("预览资源无法读取", "The preview resource could not be opened."));return}
         let type=["html":"text/html","js":"application/javascript","css":"text/css","png":"image/png","bin":"application/octet-stream"][file.pathExtension]!
@@ -26,6 +25,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
     var live=[Input](),extra=[Input](),selected:Input?,token="",header:Header?,ready=false
     var pendingURL:URL?,pendingShot:URL?,exportURL:URL?,exportFocus = -1,lastScan=false,actualOnly=false
     var autoRead=true,lastImageHash:SHA256.Digest?,mapRequest=UUID()
+    private var modeShortcut: PreviewModeShortcut?
     var watch:Timer?
     private var captureDenied = false
     private var editInProgress = false
@@ -35,11 +35,12 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
     private var sliceDate: Date?
     private struct Change {
         let editor: PrintMappingEditor
-        let oldTray: String?, oldColor: String?
+        let base: PrintAssignment
         let choice: PrintSlotOption
     }
     private var drafts = [Int:Change]()
-    private var offered: (Int, PrintMappingEditor, String?, String?, [PrintSlotOption])?
+    private var pickerRequest: Int?
+    private var offered: (Int, PrintMappingEditor, PrintAssignment, [PrintSlotOption])?
     func allowDiscard() -> Bool {
         guard !editInProgress else { return false }
         if drafts.isEmpty { return true }
@@ -56,16 +57,22 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         }
         call("editState",["token":token,"drafts":changes,"message":message?.payload ?? [:]])
     }
-    @MainActor private func pick(_ slot: Int) async {
-        guard !editInProgress else {return}
+    @MainActor private func pick(_ slot: Int, request: Int, key: String) async {
+        guard key == token else { return }
+        func fail(_ reason: UIString) {
+            call("pickerFailed", ["token":key, "request":request, "message":reason.payload])
+        }
+        guard !editInProgress else { fail(UIString("上一次读取仍在进行，请稍后刷新。","The previous read is still in progress. Refresh again shortly.")); return }
+        pickerRequest=request
+        offered=nil
         guard AXIsProcessTrusted() else {
             _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt":true] as CFDictionary)
-            sendEditState(UIString("在「隐私与安全性 → 辅助功能」中允许 PandaKit 后，再点耗材卡。","Allow PandaKit in Privacy & Security → Accessibility, then click the card again."));return
+            fail(UIString("在「隐私与安全性 → 辅助功能」中允许 PandaKit 后，再点耗材卡。","Allow PandaKit in Privacy & Security → Accessibility, then click the card again."));return
         }
         guard let item=selected, let pid=item.pid, let id=liveWindowID, let h=header, let date=sliceDate,
-              let card=displayed.first(where:{ $0["slot"] as? Int == slot }),
+              displayed.contains(where:{ $0["slot"] as? Int == slot }),
               let name=AXPrint.taskName(pid), !name.isEmpty, currentTask.isEmpty || name==currentTask else {
-            sendEditState(PrintMappingEditor.changed.message);return
+            fail(PrintMappingEditor.changed.message);return
         }
         let k=token
         let candidates=liveInputs().filter { $0.pid == pid }
@@ -75,30 +82,31 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
                 return other.slots==h.slots && other.colors==h.colors && abs(w-target)<0.15
             }
             guard possible.count==1,possible.first?.id==item.id else {
-                sendEditState(UIString("同一工程有无法区分的切片。请在 Studio 核对并更换这个任务的槽位。","Several plates in this project have indistinguishable slices. Change this job’s slots in Studio."));return
+                fail(UIString("同一工程有无法区分的切片。请在 Studio 核对并更换这个任务的槽位。","Several plates in this project have indistinguishable slices. Change this job’s slots in Studio."));return
             }
         }
         let editor=PrintMappingEditor(pid:pid,windowID:id,header:h,slice:item.url,modified:date,taskName:name,
                                      isCurrent:{ [weak self] in self?.token==k && self?.liveWindowID==id })
-        editInProgress=true;offered=nil;mapRequest=UUID()
-        let tray=card["tray"] as? String,color=card["color"] as? String
+        editInProgress=true;mapRequest=UUID()
+        defer { editInProgress=false }
         do {
-            let options=try await editor.openPicker(slot:slot,baseTray:tray,baseColor:color)
-            guard token==k else {editInProgress=false;return}
-            offered=(slot,editor,tray,color,options)
+            let (cards,options) = try await editor.openPicker(slot:slot)
+            guard token==k, pickerRequest==request, let card=cards.first(where:{$0["slot"] as? Int==slot}) else {return}
+            displayed=cards
+            offered=(slot,editor,PrintAssignment(card),options)
             presentWindow()
-            call("pickerReady",["token":k,"slot":slot,"options":options.map(\.payload)])
+            call("mapped",["token":k,"cards":cards,"stamp":["source":"live","date":self.date(Date())]])
+            call("pickerReady",["token":k,"request":request,"slot":slot,"options":options.map(\.payload)])
         } catch {
-            if token==k {presentWindow();sendEditState(UIString(error:error))}
+            if token==k && pickerRequest==request {presentWindow();fail(UIString(error:error))}
         }
-        editInProgress=false
     }
     private func choose(slot: Int, tray: String) {
-        guard let (source,editor,oldTray,oldColor,options)=offered,source==slot,
+        guard let (source,editor,base,options)=offered,source==slot,
               let choice=options.first(where:{$0.tray==tray && $0.enabled}) else {sendEditState();return}
-        if choice.tray==oldTray { drafts.removeValue(forKey:slot) }
-        else { drafts[slot]=Change(editor:editor,oldTray:oldTray,oldColor:oldColor,choice:choice) }
-        offered=nil; sendEditState()
+        if choice.tray==base.tray { drafts.removeValue(forKey:slot) }
+        else { drafts[slot]=Change(editor:editor,base:base,choice:choice) }
+        offered=nil; pickerRequest=nil; sendEditState()
     }
     @MainActor private func commit(close: Bool) async {
         guard !editInProgress else {return}
@@ -109,7 +117,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         do {
             for slot in drafts.keys.sorted() {
                 guard let change=drafts[slot] else {continue}
-                let cards=try await change.editor.apply(slot:slot,baseTray:change.oldTray,baseColor:change.oldColor,choice:change.choice)
+                let cards=try await change.editor.apply(slot:slot,base:change.base,choice:change.choice)
                 guard k==token else {break}
                 displayed=cards;drafts.removeValue(forKey:slot);saved+=1
                 call("mapped",["token":k,"cards":cards,"stamp":["source":"live","date":date(Date())]])
@@ -131,10 +139,9 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         lastImageHash=nil
     }
     private var sliceRendered = false
-    private let permissionHint = UIString("macOS 拒绝了 PandaKit 的录屏请求。在系统设置中允许当前安装的 PandaKit，按系统提示重新打开，再点「读取 AMS」。", "macOS denied screen recording for PandaKit. Allow the installed app in System Settings, reopen it if requested, then click Read AMS.")
+    private let permissionHint = UIString("macOS 拒绝了 PandaKit 的录屏请求。在系统设置中允许当前安装的 PandaKit，按系统提示重新打开，再点「读取耗材」。", "macOS denied screen recording for PandaKit. Allow the installed app in System Settings, reopen it if requested, then click Read filaments.")
     private let waitingForJob = UIString("正在显示项目配色。在这个工程点「打印单盘」打开「发送打印任务」，槽位会自动更新。", "Showing project colors. Open Print Plate in this project. Its AMS assignments will appear automatically.")
     var pendingStudio:pid_t?
-    var languageChanged:(() -> Void)?
     var onClose:(() -> Void)?
     var all:[Input]{extra+live}
     func call(_ fn:String,_ data:Any){
@@ -174,17 +181,14 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         try? fm.createDirectory(at:root,withIntermediateDirectories:true)
         let config=WKWebViewConfiguration()
         config.setURLSchemeHandler(LocalFiles(root:root,web:Bundle.main.resourceURL!.appendingPathComponent("PrintCheck")),forURLScheme:"plate")
-        let info = Bundle.main.infoDictionary ?? [:]
-        let appInfo = ["version": info["CFBundleShortVersionString"] as? String ?? "",
-                       "build": info["CFBundleVersion"] as? String ?? ""]
-        let json = String(decoding: try! JSONEncoder().encode(appInfo), as: UTF8.self)
-        let startup = "window.initialLanguage = '\(InterfaceLanguage.current.rawValue)'; window.appInfo = \(json);"
+        let startup = "window.initialLanguage = '\(InterfaceLanguage.current.rawValue)';"
         config.userContentController.addUserScript(WKUserScript(source:startup,injectionTime:.atDocumentStart,forMainFrameOnly:true))
         config.userContentController.add(self,name:"host")
         web=WKWebView(frame:.zero,configuration:config)
         web.navigationDelegate=self
         window=PandaKitWindow(size: NSSize(width: 1050, height: 810), minimum: NSSize(width: 440, height: 340))
         window.configurePreviewScroll(web)
+        modeShortcut = PreviewModeShortcut(window:window,web:web)
         window.contentView=web;window.delegate=self;window.maximizeOnOpen()
         updateNativeLanguage()
         let args=arguments
@@ -195,7 +199,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         if let i=args.firstIndex(of:"--snapshot"),i+1<args.count{pendingShot=URL(fileURLWithPath:args[i+1])}
         if let i=args.firstIndex(of:"--project"),i+1<args.count{pendingURL=URL(fileURLWithPath:args[i+1])}
         watch=Timer.scheduledTimer(withTimeInterval:4,repeats:true){[weak self] _ in
-            guard let self=self,self.autoRead,!self.editInProgress,self.offered == nil,self.drafts.isEmpty,self.exportURL==nil,self.sliceRendered,self.selected?.pid != nil,!self.captureDenied else{return}
+            guard let self=self,self.autoRead,!self.editInProgress,self.pickerRequest == nil,self.drafts.isEmpty,self.exportURL==nil,self.sliceRendered,self.selected?.pid != nil,!self.captureDenied else{return}
             Task{@MainActor in self.capture(quiet:true)}
         }
         web.load(URLRequest(url:URL(string:"plate://local/index.html")!))
@@ -213,6 +217,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         onClose?()
     }
     func shutdown() {
+        modeShortcut=nil
         watch?.invalidate()
         sliceRendered=false
         autoRead=false
@@ -235,7 +240,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         }
         if let item=current { list(item.id);load(item) }
         else {
-            drafts.removeAll();offered=nil;displayed=[];liveWindowID=nil;selected=nil; sliceRendered=false; header=nil; token=UUID().uuidString; mapRequest=UUID()
+            drafts.removeAll();offered=nil;pickerRequest=nil;displayed=[];liveWindowID=nil;selected=nil; sliceRendered=false; header=nil; token=UUID().uuidString; mapRequest=UUID()
             list(""); call("loading",token);call("loaded",["token":token,"error":UIString("当前工程还没有可核对的切片。请先在 Studio 切片。","Slice this project in Studio before checking its colors.").payload])
         }
     }
@@ -251,20 +256,11 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         if same.count==1 {list(same[0].id);load(same[0]);return}
         do{let added=try imported(u);extra.removeAll{$0.url==u};extra=added+extra;list(added[0].id);load(added[0])}catch{notice(UIString(error:error))}
     }
-    func openSlicePanel(){
-        let panel=NSOpenPanel()
-        panel.allowedContentTypes=["3mf","gcode"].compactMap{UTType(filenameExtension:$0)}
-        panel.allowsMultipleSelection=false
-        panel.title=UIString("打开切片或工程","Open Slice or Project").value
-        panel.beginSheetModal(for:window){ answer in
-            if answer == .OK,let url=panel.url { self.openFile(url) }
-        }
-    }
     func date(_ d:Date)->String{let f=DateFormatter();f.dateFormat="MM-dd HH:mm:ss";return f.string(from:d)}
     func load(_ item:Input){
         sliceRendered=false
         let previous=token
-        drafts.removeAll();offered=nil;displayed=[];liveWindowID=nil;currentTask="";sliceDate=mtime(item.url)
+        drafts.removeAll();offered=nil;pickerRequest=nil;displayed=[];liveWindowID=nil;currentTask="";sliceDate=mtime(item.url)
         captureDenied=false;lastImageHash=nil;autoRead=true;mapRequest=UUID();selected=item;token=UUID().uuidString;header=nil;let k=token
         let dir=root.appendingPathComponent(k),base="plate://local/work/"+k+"/"
         call("loading",k)
@@ -303,13 +299,13 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
                     self.displayed=cards;self.liveWindowID=windowID;self.currentTask=taskName
                     self.call("mapped", ["token":k, "cards":cards, "stamp":["source":source,"date":date]])
                     guard self.exportURL != nil else { return }
-                    if cards.contains(where: { $0["unassigned"] as? Bool == true }) {
-                        self.exportError(UIString("此盘还有耗材未分配槽位。","This plate still has unassigned filaments.").value)
+                    if cards.contains(where: { $0["tray"] == nil }) {
+                        self.exportError(UIString("此盘还有耗材缺少已确认的槽位。","Some filaments on this plate still lack a verified assignment.").value)
                     } else {
                         self.call("saveImage",["focus":self.exportFocus,"single":self.actualOnly])
                     }
                 }
-            }catch{DispatchQueue.main.async{if k==self.token && self.mapRequest==request{self.call("mapFailed",UIString(error:error).payload);self.exportError(error.localizedDescription)}}}
+            }catch{DispatchQueue.main.async{if k==self.token && self.mapRequest==request{self.lastImageHash=nil;self.call("mapFailed",UIString(error:error).payload);self.exportError(error.localizedDescription)}}}
         }
     }
     @MainActor func capture(quiet:Bool=false){
@@ -323,7 +319,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
                 // Ask ScreenCaptureKit directly. A legacy CoreGraphics preflight can be
                 // negative even when ScreenCaptureKit can read the authorized window.
                 let content = try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:false)
-                guard k==token && autoRead && !editInProgress else { return }
+                guard k==token && autoRead && !editInProgress && pickerRequest==nil else { return }
                 let owned = content.windows.filter { $0.owningApplication?.processID == pid }
                 var windows = owned.filter { $0.isOnScreen && PrintTaskWindow.isTaskTitle($0.title ?? "") }
                 if windows.isEmpty, let task = PrintTaskWindow.visible(in: pid) {
@@ -341,14 +337,14 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
                 }
                 let name=AXPrint.taskName(pid) ?? ""
                 let im=try await PrintMappingEditor.screenshot(windows[0])
-                guard k==token && autoRead && !editInProgress else{return}
+                guard k==token && autoRead && !editInProgress && pickerRequest==nil else{return}
                 guard let bytes=NSBitmapImageRep(cgImage:im).representation(using:.png,properties:[:]) else{throw PreviewError("未取得窗口图像", "The window image could not be captured.")}
                 let digest=SHA256.hash(data:bytes)
                 if lastImageHash==digest{return};lastImageHash=digest
                 let f=root.appendingPathComponent("window-"+UUID().uuidString+".png")
                 try bytes.write(to:f);mapImage(f,source:"live",date:date(Date()),windowID:windows[0].windowID,taskName:name)
             } catch {
-                guard k==token && autoRead && !editInProgress else { return }
+                guard k==token && autoRead && !editInProgress && pickerRequest==nil else { return }
                 mapRequest=UUID();lastImageHash=nil
                 let e = error as NSError
                 if e.domain == SCStreamErrorDomain && e.code == SCStreamError.Code.userDeclined.rawValue {
@@ -371,23 +367,23 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         guard let b=message.body as? [String:Any],let name=b["name"] as? String else{return}
         if exportURL != nil {fputs(name+"\n",stderr)}
         switch name{
-        case "ready":ready=true;if let u=pendingURL{pendingURL=nil;live=liveInputs();openFile(u)}else{openStudio(pendingStudio)}
+        case "ready":ready=true;refreshLanguage();if let u=pendingURL{pendingURL=nil;live=liveInputs();openFile(u)}else{openStudio(pendingStudio)}
         case "failed":exportError(b["error"] as? String ?? UIString("无法载入","Could not load preview.").value)
         case "rendered":
             guard b["token"] as? String==token else{return}
             if let u=pendingShot{pendingShot=nil;autoRead=false;mapImage(u,source:"supplied",date:date(mtime(u)))}
             else if selected?.pid != nil {sliceRendered=true; Task{@MainActor in capture(quiet:true)}}
             else {exportError(UIString("此文件没有实时任务窗口，请提供 --snapshot 发送窗口截图。","This file has no live print window. Supply a screenshot with --snapshot.").value)}
-        case "language":
-            if let raw=b["value"] as? String, let language=InterfaceLanguage(rawValue:raw) {
-                UserDefaults.standard.set(language.rawValue,forKey:InterfaceLanguage.preference)
-                languageChanged?()
-            }
         case "refresh":if allowDiscard(){refresh(keep:true)}
-        case "open":if allowDiscard(){openSlicePanel()}
-        case "picker":if b["token"] as? String==token, let slot=b["slot"] as? Int {Task{@MainActor in await pick(slot)}}
-        case "chooseTray":if b["token"] as? String==token,let slot=b["slot"] as? Int,let tray=b["tray"] as? String {choose(slot:slot,tray:tray)}
-        case "pickerClosed":offered=nil
+        case "picker":
+            if let key=b["token"] as? String, let slot=b["slot"] as? Int, let request=b["request"] as? Int {
+                Task{@MainActor in await pick(slot,request:request,key:key)}
+            }
+        case "chooseTray":
+            if b["token"] as? String==token, let request=b["request"] as? Int, request==pickerRequest,
+               let slot=b["slot"] as? Int, let tray=b["tray"] as? String {choose(slot:slot,tray:tray)}
+        case "pickerClosed":
+            if b["token"] as? String==token, b["request"] as? Int==pickerRequest {offered=nil;pickerRequest=nil}
         case "commit":if b["token"] as? String==token {Task{@MainActor in await commit(close:b["close"] as? Bool == true)}}
         case "ams":
             autoRead=true
