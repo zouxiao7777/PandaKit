@@ -84,11 +84,11 @@
         [autoSave.submenu addItem:[self command:(zh ? @"设置与立即保存…" : @"Settings and Save Now…") route:@"autosave"]];
         self.fallbackAutoSave = autoSave;
     }
-    [items addObject:[self sectionHeader:(zh ? @"PandaKit 配色管理" : @"PandaKit Color Management")]];
+    [items addObject:[self sectionHeader:(zh ? @"PandaKit-配色管理" : @"PandaKit - Color Management")]];
     [items addObject:[self command:(zh ? @"导入并配色…" : @"Import and Match Colors…") route:@"import"]];
     [items addObject:[self command:(zh ? @"调整所选对象配色…" : @"Recolor Selected Object…") route:@"edit"]];
     [items addObject:NSMenuItem.separatorItem];
-    [items addObject:[self sectionHeader:(zh ? @"PandaKit 实用工具" : @"PandaKit Utilities")]];
+    [items addObject:[self sectionHeader:(zh ? @"PandaKit-实用功能" : @"PandaKit - Utilities")]];
     [items addObject:autoSave];
     [items addObject:[self command:(zh ? @"打印配色核对" : @"Print Color Check") route:@"check"]];
     return items;

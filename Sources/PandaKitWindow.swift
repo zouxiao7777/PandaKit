@@ -3,6 +3,7 @@ import AppKit
 final class PandaKitWindow: NSWindow {
     private var restoreFrame: NSRect?
     private var consumedTitleClick = false
+    var onPreviewScroll: ((NSEvent) -> Void)?
 
     convenience init(size: NSSize, minimum: NSSize) {
         self.init(contentRect: NSRect(origin: .zero, size: size),
@@ -43,6 +44,7 @@ final class PandaKitWindow: NSWindow {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .scrollWheel, attachedSheet == nil { onPreviewScroll?(event) }
         if event.type == .leftMouseDown {
             consumedTitleClick = false
             let point = event.locationInWindow

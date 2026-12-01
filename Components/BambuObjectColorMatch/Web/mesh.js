@@ -206,28 +206,17 @@ class MeshPreview {
     canvas.onpointerleave = () => this.clearHover()
     canvas.oncontextmenu = (e) => e.preventDefault()
     let pinchScale = null
-    canvas.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault()
-        if (pinchScale !== null) return
-        this.pointer = {clientX:e.clientX, clientY:e.clientY}
-        // Chromium reports trackpad pinch as Ctrl+wheel. WebKit sends gesture events.
-        if (e.ctrlKey) {
-          this.changeZoom(Math.exp(-Math.max(-100, Math.min(100, e.deltaY)) * 0.008), e)
-          return
-        }
-        const unit = e.deltaMode
-        const line = unit === WheelEvent.DOM_DELTA_LINE ? 16 : 1
-        const page = unit === WheelEvent.DOM_DELTA_PAGE
-        const dx = e.deltaX * (page ? canvas.clientWidth / this.panes.length : line)
-        const dy = e.deltaY * (page ? canvas.clientHeight : line)
-        this.panByPixels(-dx, -dy)
-        this.queueHover()
-        this.draw()
-      },
-      { passive: false },
-    )
+    bindPreviewScroll(canvas, (event, pan, dx, dy) => {
+      if (pinchScale !== null) return
+      this.pointer = {clientX: event.clientX, clientY: event.clientY}
+      if (!pan) {
+        this.changeZoom(Math.exp(-Math.max(-100, Math.min(100, dy)) * 0.008), event)
+        return
+      }
+      this.panByPixels(-dx, -dy)
+      this.queueHover()
+      this.draw()
+    })
     canvas.addEventListener('gesturestart', (e) => {
       e.preventDefault()
       pinchScale = 1

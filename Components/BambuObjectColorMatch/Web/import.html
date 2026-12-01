@@ -51,7 +51,7 @@
       <div id="workspace" data-layout="side">
         <div id="previewColumn">
           <section class="viewport">
-            <canvas id="model" aria-label="模型颜色比较"></canvas>
+            <canvas id="model" data-preview-scroll aria-label="模型颜色比较"></canvas>
             <div id="paneLabels"></div>
             <div id="peerPointers" aria-hidden="true" hidden></div>
             <div id="empty"></div>
@@ -213,6 +213,7 @@
       <strong></strong><ul></ul>
     </aside>
     <div id="pickCards" aria-hidden="true" hidden></div>
+    <script src="preview-scroll.js"></script>
     <script src="mesh.js"></script>
     <script src="filament-picker.js"></script>
     <script src="local-selection.js"></script>

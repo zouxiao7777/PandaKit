@@ -85,6 +85,8 @@ final class FloatingTools: NSObject {
     private var timer: Timer?
     private var shown: StudioWindow?
     private var english = false
+    private var mainToolbarEnabled = true
+    private var autoSaveMinutes: Double?
     private var collapsed = UserDefaults.standard.bool(forKey: "toolbarCollapsed")
     // Fractions of the host window, measured from its top left.
     private var anchor: NSPoint? {
@@ -134,6 +136,7 @@ final class FloatingTools: NSObject {
             button.identifier = NSUserInterfaceItemIdentifier(tool.rawValue)
             button.image = icon(tool.symbol, size: 14)
             button.imagePosition = .imageLeading
+            button.imageHugsTitle = true
             button.font = .systemFont(ofSize: 11, weight: .medium)
             button.isBordered = false
             button.wantsLayer = true
@@ -146,6 +149,8 @@ final class FloatingTools: NSObject {
         check.identifier = NSUserInterfaceItemIdentifier(Tool.check.rawValue)
         check.image = icon(Tool.check.symbol, size: 13)
         check.imagePosition = .imageLeading
+        check.imageHugsTitle = true
+        check.alignment = .center
         check.isBordered = false
         check.target = self
         check.action = #selector(choose(_:))
@@ -164,34 +169,41 @@ final class FloatingTools: NSObject {
             .withSymbolConfiguration(.init(pointSize: size, weight: .medium))
     }
 
-    func update(enabled: Bool, english: Bool) {
-        self.english = english
-        check.title = english ? "Check print colors" : "核对打印配色"
-        check.setAccessibilityLabel(check.title)
+    private func updateLabels() {
         for (button, tool) in zip(tools, mainTools) {
-            button.title = tool.toolbarTitle(english: english)
-            button.toolTip = tool.title(english: english)
-            button.setAccessibilityLabel(tool.title(english: english))
+            button.title = tool.toolbarTitle(english: english, autoSaveMinutes: autoSaveMinutes)
+            button.toolTip = tool.toolbarHelp(english: english)
+            button.setAccessibilityLabel(button.title)
         }
+    }
+
+    func setAutoSaveMinutes(_ minutes: Double?) {
+        guard minutes != autoSaveMinutes else { return }
+        autoSaveMinutes = minutes
+        updateLabels()
+        if timer != nil { sync(force: true) }
+    }
+
+    func update(enabled: Bool, english: Bool) {
+        mainToolbarEnabled = enabled
+        self.english = english
+        check.title = english ? "Check colors" : "核对配色"
+        check.toolTip = Tool.check.toolbarHelp(english: english)
+        check.setAccessibilityLabel(check.title)
+        updateLabels()
         grip.toolTip = english ? "Drag to move. Click to collapse or expand." : "拖动可移动工具条，点击可收起或展开"
         grip.setAccessibilityLabel(english ? "PandaKit toolbar handle" : "PandaKit 工具条把手")
-        timer?.invalidate()
-        timer = nil
-        if enabled {
-            layout()
-            sync(force: true)
+        sync(force: true)
+        if timer == nil {
             let timer = Timer(timeInterval: 0.35, repeats: true) { [weak self] _ in self?.sync() }
             timer.tolerance = 0.08
             RunLoop.main.add(timer, forMode: .common)
             self.timer = timer
-        } else {
-            shown = nil
-            panel.orderOut(nil)
         }
     }
 
     private var size: NSSize {
-        let widths = tools.reduce(CGFloat.zero) { $0 + ceil($1.fittingSize.width) + 8 }
+        let widths = tools.reduce(CGFloat.zero) { $0 + ceil($1.fittingSize.width) + 14 }
         return NSSize(width: collapsed ? 50 : 68 + widths, height: 34)
     }
 
@@ -206,7 +218,7 @@ final class FloatingTools: NSObject {
             }
             button.isHidden = collapsed
             button.layer?.backgroundColor = nil
-            let width = ceil(button.fittingSize.width) + 8
+            let width = ceil(button.fittingSize.width) + 14
             button.frame = NSRect(x: x, y: 3, width: width, height: 28)
             x += width
         }
@@ -242,7 +254,7 @@ final class FloatingTools: NSObject {
     }
 
     private func sync(force: Bool = false) {
-        guard let window = StudioWindow.front() else {
+        guard let window = StudioWindow.front(), window.sendDialog || mainToolbarEnabled else {
             if panel.isVisible { panel.orderOut(nil) }
             shown = nil
             return
@@ -253,11 +265,12 @@ final class FloatingTools: NSObject {
         for view in background.subviews { view.isHidden = window.sendDialog ? view !== check : view === check }
         if window.sendDialog {
             let thumb = PrintTaskWindow.visible(in: window.pid)?.thumbnail
-            let width = ceil(check.fittingSize.width) + 16
-            let center = thumb?.midX ?? host.minX + min(114, host.width * 0.17)
+            let width = max(124, ceil(check.fittingSize.width) + 32)
+            let center = thumb?.midX ?? host.minX + min(110, host.width * 0.16)
             let top = NSScreen.screens.first?.frame.maxY ?? 0
-            let y = thumb.map { top - $0.maxY } ?? host.maxY - host.height * 0.40
-            let frame = NSRect(x: center - width / 2, y: y - 25, width: width, height: 24)
+            let upperEdge = thumb.map { top - $0.minY } ?? host.maxY - 75
+            let frame = NSRect(x: max(host.minX + 8, center - width / 2),
+                               y: min(host.maxY - 42, upperEdge) - 32, width: width, height: 32)
             check.frame = NSRect(origin: .zero, size: frame.size)
             panel.setFrame(frame, display: true)
             panel.orderFrontRegardless()

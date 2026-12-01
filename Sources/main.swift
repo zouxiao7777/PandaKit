@@ -17,12 +17,24 @@ enum Tool: String, CaseIterable {
             self == .utilities ? (english ? "Utilities" : "实用工具") : (english ? "Color Management" : "配色管理")
         }
     }
-    func toolbarTitle(english: Bool) -> String {
+    func toolbarTitle(english: Bool, autoSaveMinutes: Double?) -> String {
         switch self {
-        case .importModel: return english ? "Import" : "导入配色"
-        case .edit: return english ? "Recolor" : "对象配色"
-        case .autosave: return english ? "AutoSave" : "自动保存"
+        case .importModel: return english ? "Import and Match Colors" : "导入并配色"
+        case .edit: return english ? "Recolor Object" : "调整对象配色"
+        case .autosave:
+            guard let minutes = autoSaveMinutes else { return english ? "AutoSave (off)" : "自动保存（已关闭）" }
+            let interval = minutes.formatted(.number.precision(.fractionLength(0...6)))
+            return english ? "AutoSave (every \(interval) min)" : "自动保存（每\(interval)分）"
         case .check: return english ? "Print Check" : "打印核对"
+        }
+    }
+
+    func toolbarHelp(english: Bool) -> String {
+        switch self {
+        case .importModel: return english ? "Import a model and match its colors" : "导入模型并进行配色"
+        case .edit: return english ? "Adjust the selected model object’s colors" : "调整当前选择模型对象的配色"
+        case .autosave: return english ? "Set the AutoSave interval" : "设置自动保存间隔"
+        case .check: return english ? "Compare project and AMS colors" : "核对工程与 AMS 配色"
         }
     }
 
@@ -51,7 +63,6 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private let home = ProjectHome()
     private let editor = ColorEditorWindow()
     private var routedAtLaunch = false
-    private var servicePID: pid_t?
     private let autoSave = AutoSave()
     private var about: NSWindow?
     private let pandaQuote = NSTextField(wrappingLabelWithString: "")
@@ -79,6 +90,8 @@ final class Launcher: NSObject, NSApplicationDelegate {
         status.button?.imagePosition = .imageLeading
         status.button?.setAccessibilityLabel("PandaKit")
         status.autosaveName = "PandaKit"
+        autoSave.intervalChanged = { [weak self] minutes in self?.floating.setAutoSaveMinutes(minutes) }
+        autoSave.start()
         refreshMenu()
         home.selectLanguage = { [weak self] in self?.setInterfaceLanguage($0) }
         home.showAbout = { [weak self] in self?.showAbout() }
@@ -88,9 +101,6 @@ final class Launcher: NSObject, NSApplicationDelegate {
             guard let editor=self?.editor,editor.ready,editor.importing,!editor.saving else { return }
             editor.colors.retryMissingPalette()
         }
-        autoSave.start()
-        NSApp.servicesProvider = self
-        NSUpdateDynamicServices()
         instance.observe { [weak self] request in
             guard let self else { return }
             if let arguments = request.export {
@@ -290,30 +300,11 @@ final class Launcher: NSObject, NSApplicationDelegate {
 
     @objc private func choose(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? String, let tool = Tool(rawValue: id) else { return }
-        if let pid = servicePID ?? StudioWindow.front()?.pid {
+        if let pid = StudioWindow.front()?.pid {
             open(tool, studio:pid, object:nil)
         } else {
             if home.window == nil { showHome() }
             home.withProject { self.open(tool,studio:$0?.pid,object:nil,identity:$0?.identity) }
-        }
-    }
-
-    @objc(showPandaKit:userData:error:)
-    func showPandaKit(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
-        lastStudio = currentStudio()
-        let caller = lastStudio
-        DispatchQueue.main.async {
-            self.servicePID=caller
-            self.showMenu()
-            self.servicePID=nil
-        }
-    }
-
-    private func showMenu() {
-        if let button = status?.button, button.window?.isVisible == true {
-            button.performClick(nil)
-        } else if let menu = status?.menu {
-            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
         }
     }
 

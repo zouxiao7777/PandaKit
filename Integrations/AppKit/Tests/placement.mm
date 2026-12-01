@@ -28,10 +28,10 @@ static void checkSections(NSMenu *file, NSMenuItem *anchor, FileFixture *ctl, BO
     NSInteger at = [file indexOfItem:anchor];
     require(at >= 5 && file.numberOfItems > at + 1, @"color group is missing");
     NSMenuItem *general = [file itemAtIndex:at-1];
-    require([general.title isEqual:(zh ? @"PandaKit 实用工具" : @"PandaKit Utilities")] && !general.action, @"missing General header above AutoSave");
+    require([general.title isEqual:(zh ? @"PandaKit-实用功能" : @"PandaKit - Utilities")] && !general.action, @"missing General header above AutoSave");
     require([file itemAtIndex:at-2].isSeparatorItem, @"missing separator between groups");
     NSMenuItem *heading = [file itemAtIndex:at-5];
-    require([heading.title isEqual:(zh ? @"PandaKit 配色管理" : @"PandaKit Color Management")] && !heading.action, @"wrong section");
+    require([heading.title isEqual:(zh ? @"PandaKit-配色管理" : @"PandaKit - Color Management")] && !heading.action, @"wrong section");
     NSArray *names = zh ? @[@"导入并配色…", @"调整所选对象配色…", @"打印配色核对"]
                         : @[@"Import and Match Colors…", @"Recolor Selected Object…", @"Print Color Check"];
     NSArray *routes = @[@"import", @"edit", @"check"];

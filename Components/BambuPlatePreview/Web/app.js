@@ -146,7 +146,11 @@ stage.onpointermove=e=>{cursor(e);if(!drag)return;const dx=e.clientX-drag.x,dy=e
 };
 stage.onpointerup=e=>{if(drag&&!drag.pan&&mode==='inspect'&&Math.hypot(e.clientX-drag.ox,e.clientY-drag.oy)<4){selection=viewer.pick(e.clientX,e.clientY);show();}drag=null;};
 stage.onpointercancel=()=>{drag=null;hideCursor();};stage.onpointerleave=hideCursor;stage.oncontextmenu=e=>e.preventDefault();
-stage.addEventListener('wheel',e=>{e.preventDefault();if(pinch!==null||!pathOK)return;if(e.ctrlKey)zoom(Math.exp(-Math.max(-100,Math.min(100,e.deltaY))*.008));else{const scale=e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1;pan(-e.deltaX*scale,-e.deltaY*scale);}},{passive:false});
+bindPreviewScroll(stage, (event, shouldPan, dx, dy) => {
+  if (pinch !== null || !pathOK) return;
+  if (shouldPan) pan(-dx, -dy);
+  else zoom(Math.exp(-Math.max(-100, Math.min(100, dy)) * 0.008));
+});
 stage.addEventListener('gesturestart',e=>{e.preventDefault();pinch=1;},{passive:false});
 stage.addEventListener('gesturechange',e=>{e.preventDefault();if(pinch!==null&&e.scale>0){zoom(e.scale/pinch);pinch=e.scale;}},{passive:false});
 stage.addEventListener('gestureend',e=>{e.preventDefault();pinch=null;},{passive:false});

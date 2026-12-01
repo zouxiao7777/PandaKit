@@ -11,7 +11,7 @@ final class LocalFiles:NSObject,WKURLSchemeHandler {
         guard let url=task.request.url,url.host=="local" else{return}
         let parts=url.pathComponents.filter{$0 != "/"}
         var f:URL?
-        if parts.count==1,["index.html","app.js","viewer.js","language.js","style.css","AboutIcon.png"].contains(parts[0]){f=web.appendingPathComponent(parts[0])}
+        if parts.count==1,["index.html","app.js", "preview-scroll.js","viewer.js","language.js","style.css","AboutIcon.png"].contains(parts[0]){f=web.appendingPathComponent(parts[0])}
         if parts.count==3,parts[0]=="work",UUID(uuidString:parts[1]) != nil,["paths.bin","plate.png"].contains(parts[2]){f=root.appendingPathComponent(parts[1]).appendingPathComponent(parts[2])}
         guard let file=f,let data=try? Data(contentsOf:file,options:.mappedIfSafe) else{task.didFailWithError(PreviewError("预览资源无法读取", "The preview resource could not be opened."));return}
         let type=["html":"text/html","js":"application/javascript","css":"text/css","png":"image/png","bin":"application/octet-stream"][file.pathExtension]!
@@ -184,6 +184,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         web=WKWebView(frame:.zero,configuration:config)
         web.navigationDelegate=self
         window=PandaKitWindow(size: NSSize(width: 1050, height: 810), minimum: NSSize(width: 440, height: 340))
+        window.configurePreviewScroll(web)
         window.contentView=web;window.delegate=self;window.maximizeOnOpen()
         updateNativeLanguage()
         let args=arguments

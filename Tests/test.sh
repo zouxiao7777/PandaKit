@@ -20,4 +20,7 @@ xcrun swiftc Components/BambuPlatePreview/Sources/{Mapping,Language}.swift Tests
 if [[ $# -gt 0 ]]; then
     xcrun swiftc Installer/Installation.swift Tests/InstallerRoundTrip.swift -o "$tmp/install-test"
     "$tmp/install-test" "$@"
+    ditto -x -k "$1" "$tmp/payload"
+    xcrun swiftc Sources/{PandaKitWindow,PreviewScroll}.swift Tests/PreviewScrollTests.swift -o "$tmp/preview-scroll"
+    "$tmp/preview-scroll" "$tmp/payload/PandaKit.app/Contents/Resources"
 fi

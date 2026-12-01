@@ -67,7 +67,7 @@ final class LocalContent: NSObject, WKURLSchemeHandler {
     var file: URL?
     if parts.count == 1,
       [
-        "import.html", "import.js", "import.css", "mesh.js",
+        "import.html", "import.js", "import.css", "mesh.js", "preview-scroll.js",
         "filament-picker.js", "filament-picker.css", "local-selection.js", "mix.js",
       ]
       .contains(parts[0])
@@ -158,6 +158,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     window = PandaKitWindow(size: NSSize(width: 1150, height: 810),
                             minimum: NSSize(width: 480, height: 360))
     let container = NSView(frame: window.contentView!.bounds)
+    window.configurePreviewScroll(web)
     window.contentView = container
     for view in [web as NSView, landing] {
       view.frame = container.bounds

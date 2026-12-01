@@ -51,7 +51,7 @@ const messages = {
   start: ['在 Bambu Studio 中完成切片，再点「刷新」。也可打开已切片的 .gcode.3mf。', 'Slice a plate in Bambu Studio, then click Refresh. You can also open a sliced .gcode.3mf file.'],
   readInstructions: ['等待此盘的 AMS 槽位。', 'Waiting for the AMS assignments for this plate.'],
   noPlate: ['这份切片没有可确认的盘面原图。', 'No plate image is available for this slice.'],
-  orbitHint: ['点模型查看该位置的耗材 · 点下方耗材突出其区域 · 拖动旋转 · 双指平移，捏合缩放 · Shift 拖动平移', 'Click the model to identify a filament or a swatch to highlight its area. Drag to orbit, scroll to pan, pinch to zoom, and Shift-drag to pan.'],
+  orbitHint: ['点模型查看该位置的耗材 · 点下方耗材突出其区域 · 拖动旋转 · 滚轮缩放 · 触控板双指平移，捏合缩放 · Shift 拖动平移', 'Click the model to identify a filament or a swatch to highlight its area. Drag to orbit, use the wheel to zoom, or Shift-drag to pan. On a trackpad, slide two fingers to pan or pinch to zoom.'],
   photoHint: ['工程盘面原图 · 双指或拖动平移，捏合缩放', 'Original plate image · Scroll or drag to pan and pinch to zoom'],
   checkingMismatch: ['项目色与槽位色有明显差异：耗材 {ids}', 'Color mismatch for filament {ids}'],
   checkingMismatchPlural: ['项目色与槽位色有明显差异：耗材 {ids}', 'Color mismatch for filaments {ids}'],

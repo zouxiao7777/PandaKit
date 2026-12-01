@@ -27,7 +27,7 @@
       <button id="capture" data-text="readAMS"></button>
       <button id="screenSettings" data-text="screenSettings" hidden></button>
     </nav>
-    <div id="stage">
+    <div id="stage" data-preview-scroll>
       <canvas id="gl" data-label="model"></canvas>
       <div class="pane"><b data-text="design"></b><i class="cursor" hidden></i></div>
       <div class="pane actual"><b data-text="ams"></b><i class="cursor" hidden></i><span id="waiting"></span></div>
@@ -61,6 +61,7 @@
     <p><a href="https://github.com/zouxiao7777/PandaKit">GitHub · PandaKit</a> · <a href="https://github.com/zouxiao7777">@zouxiao7777</a></p>
     <p class="about-support" data-text="compatibility"></p>
   </dialog>
-  <script src="language.js"></script><script src="viewer.js"></script><script src="app.js"></script>
+  <script src="preview-scroll.js"></script>
+    <script src="language.js"></script><script src="viewer.js"></script><script src="app.js"></script>
 </body>
 </html>

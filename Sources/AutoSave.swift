@@ -34,15 +34,26 @@ final class AutoSave: NSObject {
     private var unit = NSPopUpButton()
     private var message = NSTextField(labelWithString: "")
 
+    var intervalChanged: ((Double?) -> Void)?
+
+    private func reportInterval(_ settings: [AnyHashable: Any]) {
+        let seconds = settings["seconds"] as? Double ?? 180
+        intervalChanged?(settings["enabled"] as? Bool == true ? seconds / 60 : nil)
+    }
+
     func start() {
         previous = settings
+        reportInterval(previous)
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.tick() }
     }
 
     private func tick() {
         let values = settings
         let interval = values["seconds"] as? Double ?? 180
-        if BSScheduleChanged(previous, values) { deadline.removeAll() }
+        if BSScheduleChanged(previous, values) {
+            deadline.removeAll()
+            reportInterval(values)
+        }
         previous = values
         guard values["enabled"] as? Bool == true, AXIsProcessTrusted() else { return }
         let ids = studioProcesses()
@@ -148,6 +159,7 @@ final class AutoSave: NSObject {
             }
             if BSScheduleChanged(previous,s) { deadline.removeAll() }
             previous = s
+            reportInterval(s)
             message.stringValue = enabled.state == .on ? (english ? "Settings saved." : "已应用设置。") : SaveResult.paused.title(english)
             if enabled.state == .on && !AXIsProcessTrusted() { requestAccess() }
         } catch { message.stringValue = error.localizedDescription }
