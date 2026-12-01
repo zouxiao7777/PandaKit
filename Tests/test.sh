@@ -7,6 +7,11 @@ for testname in core localization; do
     xcrun clang -Wno-incompatible-pointer-types -fobjc-arc -framework AppKit -IComponents/AutoSave "Tests/${testname}_tests.m" Components/AutoSave/*.m -o "$tmp/$testname"
     "$tmp/$testname"
 done
+for unit in AutosaveCore Localization; do
+    xcrun clang -fobjc-arc -c "Components/AutoSave/$unit.m" -o "$tmp/$unit.o"
+done
+xcrun swiftc -import-objc-header Components/AutoSave/AutosaveCore.h Sources/{AutoSave,PandaKitWindow,StudioSave}.swift Tests/AutoSaveSettingsTests.swift "$tmp"/{AutosaveCore,Localization}.o -o "$tmp/autosave-settings"
+"$tmp/autosave-settings"
 xcrun clang++ -std=c++17 -fobjc-arc -framework AppKit Integrations/AppKit/Tests/placement.mm -o "$tmp/menu"
 "$tmp/menu"
 xcrun swiftc Components/BambuObjectColorMatch/Sources/{StudioContext,SessionPresets}.swift Tests/StudioSelectionTests.swift -o "$tmp/studio-selection"
@@ -23,4 +28,6 @@ if [[ $# -gt 0 ]]; then
     ditto -x -k "$1" "$tmp/payload"
     xcrun swiftc Sources/{PandaKitWindow,PreviewScroll}.swift Tests/PreviewScrollTests.swift -o "$tmp/preview-scroll"
     "$tmp/preview-scroll" "$tmp/payload/PandaKit.app/Contents/Resources"
+    xcrun swiftc -parse-as-library Tests/PrintPickerTests.swift -o "$tmp/print-picker"
+    "$tmp/print-picker" "$tmp/payload/PandaKit.app/Contents/Resources/PrintCheck"
 fi

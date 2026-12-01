@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 @main enum PrintCardTests {
     static func main() throws {
@@ -18,6 +18,12 @@ import Foundation
         let dimmed = try MappingReader(fixtures.appendingPathComponent("h3c-disabled-support.png")).pickerAppearance()
         precondition(blue?.selectable == true && blue?.color == "#0B2989")
         precondition(dimmed?.selectable == false)
+        let tile = CGContext(data: nil, width: 208, height: 280, bitsPerComponent: 8, bytesPerRow: 0,
+                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        tile.setFillColor(gray: 0.97, alpha: 1)
+        tile.fill(CGRect(x: 0, y: 0, width: tile.width, height: tile.height))
+        let waitingToPaint = try MappingReader(tile.makeImage()!)
+        precondition(waitingToPaint.pickerAppearance() == nil, "An unpainted tile must be retried, even when AX already lists its slot")
         precondition(mixedCards.allSatisfy { $0["materialImage"] != nil && $0["nozzleImage"] != nil })
         precondition(cards.allSatisfy { $0["materialImage"] != nil && $0["nozzleImage"] == nil })
         print("PASS enabled and disabled Studio picker tiles, actual spool color and both card layouts")

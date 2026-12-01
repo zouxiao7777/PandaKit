@@ -97,13 +97,26 @@ function pickerReady(data){
   if(data.token!==token)return;
   working=false;currentSlot=data.slot;mapMessage='';show();
   const opts=by('options');opts.replaceChildren();
+  const rows=new Map();
   for(const option of data.options){
+    if(!rows.has(option.row)){
+      const row=document.createElement('div');row.className='option-row';rows.set(option.row,row);opts.append(row);
+    }
     const button=document.createElement('button');button.className='option';button.disabled=!option.enabled;
-    button.title=option.label;button.setAttribute('aria-label',option.label);
+    const slotLabel=t('slot',{id:option.tray});
+    const materialName=/^[?？](?:\s|$)/.test(option.material)?t('unknownFilament'):option.material;
+    button.title=[slotLabel,materialName,option.nozzle,option.color].filter(Boolean).join(' · ');
+    button.setAttribute('aria-label',button.title);
     button.setAttribute('aria-pressed',String(option.tray===assignment(currentSlot)?.tray));
-    button.append(img(option.image));
+    const slot=document.createElement('strong');slot.className='option-slot';slot.textContent=slotLabel;
+    const reel=document.createElement('span');reel.className='option-reel';reel.style.backgroundColor=option.color;
+    const material=document.createElement('span');material.className='option-material';material.textContent=materialName;
+    button.append(slot,reel,material);
+    if(option.nozzle){
+      const nozzle=document.createElement('span');nozzle.className='option-nozzle';nozzle.textContent=option.nozzle;button.append(nozzle);
+    }
     button.onclick=()=>{by('picker').close();post('chooseTray',{slot:currentSlot,tray:option.tray});};
-    opts.append(button);
+    rows.get(option.row).append(button);
   }
   by('picker').showModal();
 }

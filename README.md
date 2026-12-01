@@ -15,7 +15,7 @@ PandaKit 是面向 Bambu Studio 的 macOS 配色与工程工具。你可以从 F
 
 ## 安装和打开工程
 
-1. 在 Apple 芯片 Mac、macOS 14 或更新版本上打开发布页中的 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。应用安装在当前用户的 `~/Applications/PandaKit.app`，再次运行安装器可以更新或卸载。0.8.42 是临时签名测试版，未经 Apple 公证。更新后 macOS 可能要求重新授予录屏和辅助功能权限，可从首页左下角的「添加系统授权」进入。
+1. 在 Apple 芯片 Mac、macOS 14 或更新版本上打开发布页中的 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。应用安装在当前用户的 `~/Applications/PandaKit.app`，再次运行安装器可以更新或卸载。0.8.43 是临时签名测试版，未经 Apple 公证。更新后 macOS 可能要求重新授予录屏和辅助功能权限，可从首页左下角的「添加系统授权」进入。
 2. 打开 **PandaKit 工作台**，在 **选择一个3MF项目** 下拉框中选择正在运行的工程，或从最近使用的 10 个工程中选择。进程号帮助区分同名和未命名工程。**其他** 分组可从磁盘选择 3MF 或在 Studio 新建空白工程。点工程列表右侧的 **圆形刷新箭头** 获取最新记录，点旁边带右上箭头的 **Bambu Studio 图标** 将已运行的工程切到前台，或打开所选文件。首页和自动保存设置使用小窗口，配色和打印核对使用屏幕可用区域。首页右下角可查看「关于 PandaKit」。再次启动 PandaKit 或从 Studio 调用功能，都会使用同一个 PandaKit 实例。
 3. 在官方 Studio 中使用时，切到目标工程，点浮动工具条上的功能。拖动熊猫把手调整位置，点箭头收起；悬停可查看操作说明，「自动保存」显示当前间隔或「已关闭」。菜单栏 PandaKit 可以切换语言、显示或隐藏工具条。在自行构建的 Studio 中可把两个分组直接加入「文件」菜单。[Studio 菜单源码接入](Integrations/AppKit/README.md)
 4. 导入模型与对象编辑需要带内置 Python 的 macOS 桌面版 Blender。自动保存和打印核对可以单独使用。支持 OBJ、GLB/glTF、PLY、FBX、STL，以及部分 3MF、AMF、SVG。STEP/STP 需要 Open CASCADE 组件，源码中的 `Components/BambuObjectColorMatch/setup-step.sh` 使用 uv 安装该组件。
@@ -67,17 +67,17 @@ PandaKit 是面向 Bambu Studio 的 macOS 配色与工程工具。你可以从 F
 
 ![从项目色到真实槽位颜色的打印前检查](Docs/screenshots/print-check-zh.png)
 
-**自动保存。** 对新工程先手动保存一次，再设置间隔（1 分钟至 30 天，按分钟或小时输入）。PandaKit 使用辅助功能执行 Studio 现有保存命令，工程正在输入或显示对话框时推迟保存。设置面板也能立即保存当前目标。有旧版自动保存扩展时，会识别其配置与计时，避免同一宿主重复定时保存。
+**自动保存。** 对新工程先手动保存一次，再设置间隔（1 分钟至 30 天，按分钟或小时输入）。点「确定」后新设置立即生效，点「取消」或关闭窗口会放弃本次修改。PandaKit 使用辅助功能执行 Studio 现有保存命令，工程正在输入或显示对话框时推迟保存。设置面板也能立即保存当前目标。有旧版自动保存扩展时，会识别其配置与计时，避免同一宿主重复定时保存。
 
 ![自动保存的间隔、手动保存与权限状态](Docs/screenshots/autosave-zh.png)
 
 ## 从源码构建与验证
 
-在 Apple 芯片 Mac 上安装 Xcode Command Line Tools 或 Xcode，使用支持 ScreenCaptureKit 窗口选择器的近期 macOS SDK。运行以下命令。构建目标须为新路径。
+在 Apple 芯片 Mac 上安装 Xcode Command Line Tools 或 Xcode，使用支持 ScreenCaptureKit 窗口选择器的近期 macOS SDK。运行以下命令。默认构建到 `build/Development.noindex/`。日常更新使用安装器覆盖同一份应用，历史交付保留 DMG 或 ZIP。
 
 ```sh
-./build.sh build/PandaKit.app
-open build/PandaKit.app
+./build.sh
+open build/Development.noindex/PandaKit.app
 ./Tests/test.sh
 node --test Components/BambuObjectColorMatch/Tests/test_*.js
 ```
@@ -85,7 +85,7 @@ node --test Components/BambuObjectColorMatch/Tests/test_*.js
 配色引擎测试使用 Blender 内置 Python 与 NumPy。将下列 Python 路径换成对应 Blender 版本。
 
 ```sh
-export PANDAKIT_ENGINE_DIR="$PWD/build/PandaKit.app/Contents/Resources/Engine"
+export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents/Resources/Engine"
 /Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 -B -m unittest discover -s Components/BambuObjectColorMatch/Tests
 ./Scripts/package.sh --adhoc
 ```

@@ -1,5 +1,6 @@
 const messages = {
   readingPicker:['正在读取 Studio 的可选耗材…','Reading available filaments from Studio…'],
+  unknownFilament:['未知耗材','Unknown filament'],
   interaction:['预览操作','Preview controls'], browse:['3D 浏览','3D navigation'], inspect:['查看颜色','Inspect color'],
   materials:['耗材匹配','Filament mapping'], commit:['保存','Save'], commitClose:['保存并关闭','Save and close'],
   pickMaterial:['选择要匹配的耗材','Choose a matching filament'], dirty:['有未保存的槽位更改','Unsaved slot changes'],

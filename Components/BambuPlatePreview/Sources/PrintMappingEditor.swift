@@ -29,11 +29,11 @@ enum AXPrint {
 }
 
 struct PrintSlotOption {
-    let tray: String, label: String, color: String, image: String
+    let tray: String, material: String, nozzle: String, color: String
+    let row: Int
     let enabled: Bool
-    var nozzle: String { label.components(separatedBy:" · ").dropFirst(2).joined(separator:" ") }
     let button: AXUIElement
-    var payload: [String:Any] { ["tray":tray,"label":label,"color":color,"image":image,"enabled":enabled] }
+    var payload: [String:Any] { ["tray":tray,"material":material,"nozzle":nozzle,"color":color,"row":row,"enabled":enabled] }
 }
 
 @MainActor
@@ -131,11 +131,14 @@ struct PrintMappingEditor {
                    tray.range(of:#"^(?:[A-Z]{0,2}[- ]?\d{1,2}|HT-[A-Z])(?:[ -]Ext)?$"#,options:.regularExpression) != nil,
                    let frame = AXPrint.frame(e), rect.insetBy(dx:-1,dy:-1).contains(frame) {
                     let box = CGRect(x:(frame.minX-rect.minX)*sx,y:(frame.minY-rect.minY)*sy,width:frame.width*sx,height:frame.height*sy)
-                    if let cut = image.cropping(to:box.integral), let png = NSBitmapImageRep(cgImage:cut).representation(using:.png,properties:[:]) {
-                        let reader = try MappingReader(cut)
-                        guard let appearance = reader.pickerAppearance() else { throw Self.unavailable }
-                        options.append(PrintSlotOption(tray:tray,label:lines.joined(separator:" · "),color:appearance.color,image:png.base64EncodedString(),enabled:appearance.selectable && AXPrint.attribute(e,kAXEnabledAttribute) as? Bool == true,button:e))
-                    }
+                    guard let cut = image.cropping(to:box.integral),
+                          let appearance = try MappingReader(cut).pickerAppearance() else { throw Self.unavailable }
+                    options.append(PrintSlotOption(tray: tray, material: lines[1],
+                                                   nozzle: lines.dropFirst(2).joined(separator: " "),
+                                                   color: appearance.color,
+                                                   row: Int((frame.minY - rect.minY).rounded()),
+                                                   enabled: appearance.selectable && AXPrint.attribute(e,kAXEnabledAttribute) as? Bool == true,
+                                                   button: e))
                 }
                 return
             }
@@ -155,7 +158,7 @@ struct PrintMappingEditor {
         if confirmed(before) { return before }
         let options = try await openPicker(slot:slot,baseTray:baseTray,baseColor:baseColor)
         try check()
-        guard let option = options.first(where:{ $0.tray == choice.tray && $0.label == choice.label && $0.color == choice.color && $0.enabled }),
+        guard let option = options.first(where:{ $0.tray == choice.tray && $0.material == choice.material && $0.nozzle == choice.nozzle && $0.color == choice.color && $0.enabled }),
               AXUIElementPerformAction(option.button,kAXPressAction as CFString) == .success else { throw Self.unavailable }
         for _ in 0..<3 {
             try await Task.sleep(nanoseconds:180_000_000)

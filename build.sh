@@ -4,7 +4,7 @@ root=$(cd "$(dirname "$0")" && pwd)
 source "$root/Scripts/signing.sh"
 configure_signing
 components="$root/Components"
-dest="${1:-$root/build/PandaKit.app}"
+dest="${1:-$root/build/Development.noindex/PandaKit.app}"
 mkdir -p "$(dirname "$dest")"
 parent=$(cd "$(dirname "$dest")" && pwd)
 dest="$parent/$(basename "$dest")"

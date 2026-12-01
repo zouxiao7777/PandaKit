@@ -71,6 +71,14 @@ struct MappingReader {
         guard width >= 32, height >= 32 else { return nil }
         let backdrop = pixel(width/2,height/12)
         guard pixels[4*((height/12)*width+width/2)+3] >= 253, min(backdrop.r,backdrop.g,backdrop.b)>222 else { return nil }
+        // AX can publish every button while Studio is still painting a flat tile.
+        // Even disabled and white spools have a visible material label below the reel.
+        let materialIsVisible = (height/2..<height*4/5).contains { y in
+            (width/6..<width*5/6).contains { x in
+                pixels[4*(y*width+x)+3] >= 253 && pixel(x,y).distance(backdrop) > 34
+            }
+        }
+        guard materialIsVisible else { return nil }
         let hasLabelInk = (0..<height/4).contains { y in (0..<width/3).contains { x in
             let ink = pixel(x,y); return max(ink.r,ink.g,ink.b)<120
         }}

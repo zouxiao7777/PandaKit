@@ -15,7 +15,7 @@ PandaKit is a color-management and project utility for Bambu Studio on macOS. Op
 
 ## Install and select a project
 
-1. On an Apple silicon Mac running macOS 14 or later, open the release DMG, run **PandaKit Installer**, then choose **Install PandaKit**. The installer places the app in `~/Applications/PandaKit.app` and also supports updates and removal. Version 0.8.42 is an ad-hoc signed test build and has not been notarized by Apple. If macOS asks for Screen Recording or Accessibility access again after an update, open **App permissions** in the lower-left corner of the workspace.
+1. On an Apple silicon Mac running macOS 14 or later, open the release DMG, run **PandaKit Installer**, then choose **Install PandaKit**. The installer places the app in `~/Applications/PandaKit.app` and also supports updates and removal. Version 0.8.43 is an ad-hoc signed test build and has not been notarized by Apple. If macOS asks for Screen Recording or Accessibility access again after an update, open **App permissions** in the lower-left corner of the workspace.
 2. In **PandaKit Workspace**, use **Select a 3MF project** to pick a running project or one of the ten most recently used projects. Process IDs distinguish running projects with identical names. The **Other** group lets you choose a 3MF file or create a blank Studio project. The **circular refresh arrow** updates the list. The **Bambu Studio icon with the up-right arrow** brings a running project forward or opens the selected file. The workspace and AutoSave settings open in compact windows. The color editor and Print Color Check use the available screen area. Find **About PandaKit** in the lower-right corner of the workspace. Launching PandaKit again or invoking it from Studio uses the same PandaKit instance.
 3. From an official Studio installation, click a command on the floating toolbar over the current project. Hover for details. AutoSave displays its interval or off state. Drag the panda handle to move the toolbar and use the arrow to collapse it. The PandaKit menu-bar item controls toolbar visibility and interface language. A source integration adds the same commands to the File menu of a custom Studio build. [Studio integration](Integrations/AppKit/README.md)
 4. Model import and object editing require the macOS desktop build of Blender with its bundled Python. AutoSave and Print Color Check work independently. Import supports OBJ, GLB/glTF, PLY, FBX and STL, plus supported subsets of 3MF, AMF and SVG. STEP/STP requires an Open CASCADE runtime. With uv installed, run `Components/BambuObjectColorMatch/setup-step.sh` to set it up.
@@ -67,17 +67,17 @@ The filament cards show the project material, assigned slot and nozzle details p
 
 ![Inspecting actual AMS slot colors and the used project filaments](Docs/screenshots/print-check-en.png)
 
-**AutoSave.** Save a new project once in Studio, then choose an interval from one minute to 30 days, entered in minutes or hours. PandaKit uses Accessibility to invoke Studio’s own save command. It defers saves during text entry and while dialogs are open. The settings window includes a manual save for the targeted project. PandaKit recognizes the legacy AutoSave extension and its preferences to avoid duplicate timers for the same Studio process.
+**AutoSave.** Save a new project once in Studio, then choose an interval from one minute to 30 days, entered in minutes or hours. Click **OK** to apply the new schedule immediately. **Cancel** or closing the window discards your edits. PandaKit uses Accessibility to invoke Studio’s own save command. It defers saves during text entry and while dialogs are open. The settings window includes a manual save for the targeted project. PandaKit recognizes the legacy AutoSave extension and its preferences to avoid duplicate timers for the same Studio process.
 
 ![AutoSave interval, manual save and access status](Docs/screenshots/autosave-en.png)
 
 ## Build and test
 
-Install Xcode Command Line Tools or Xcode on an Apple silicon Mac. Use a recent macOS SDK with the ScreenCaptureKit window picker. Build to a new destination.
+Install Xcode Command Line Tools or Xcode on an Apple silicon Mac. Use a recent macOS SDK with the ScreenCaptureKit window picker. Development builds default to `build/Development.noindex/`. For updates, replace the installed app using the installer and keep historical releases as DMG or ZIP archives.
 
 ```sh
-./build.sh build/PandaKit.app
-open build/PandaKit.app
+./build.sh
+open build/Development.noindex/PandaKit.app
 ./Tests/test.sh
 node --test Components/BambuObjectColorMatch/Tests/test_*.js
 ```
@@ -85,7 +85,7 @@ node --test Components/BambuObjectColorMatch/Tests/test_*.js
 Engine tests use Blender’s Python and NumPy. Adjust the interpreter path for the Blender version installed on your Mac.
 
 ```sh
-export PANDAKIT_ENGINE_DIR="$PWD/build/PandaKit.app/Contents/Resources/Engine"
+export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents/Resources/Engine"
 /Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 -B -m unittest discover -s Components/BambuObjectColorMatch/Tests
 ./Scripts/package.sh --adhoc
 ```

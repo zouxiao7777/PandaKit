@@ -100,7 +100,7 @@ final class AutoSave: NSObject {
         legacyHostSelected = pid.map { StudioSave.hasLegacyTimer(pid: $0) } ?? false
         self.english = english
         let s = settings
-        let w = window ?? PandaKitWindow(size: NSSize(width: 460, height: 255), minimum: NSSize(width: 360, height: 245))
+        let w = window ?? PandaKitWindow(size: NSSize(width: 460, height: 266), minimum: NSSize(width: 460, height: 266))
         if window == nil { w.center() }
         window = w
         w.title = english ? "PandaKit · AutoSave" : "PandaKit · 自动保存"
@@ -111,6 +111,9 @@ final class AutoSave: NSObject {
         enabled.state = s["enabled"] as? Bool == true ? .on : .off
         stack.addArrangedSubview(enabled)
         amount = NSTextField(string: (s["amount"] as? NSNumber)?.stringValue ?? "3")
+        amount.target = self
+        amount.action = #selector(confirmSettings)
+        amount.cell?.sendsActionOnEndEditing = false
         amount.widthAnchor.constraint(equalToConstant:64).isActive = true
         unit = NSPopUpButton(); unit.addItems(withTitles:english ? ["Minutes","Hours"] : ["分钟","小时"])
         unit.selectItem(at:s["unit"] as? String == "hours" ? 1:0)
@@ -119,15 +122,35 @@ final class AutoSave: NSObject {
         hint.preferredMaxLayoutWidth = 408; stack.addArrangedSubview(hint)
         message = NSTextField(wrappingLabelWithString:AXIsProcessTrusted() ? (pid.flatMap{status[$0]} ?? (english ? "Ready" : "就绪")) : SaveResult.permission.title(english))
         message.preferredMaxLayoutWidth = 408; stack.addArrangedSubview(message)
-        let apply = NSButton(title:english ? "Apply settings" : "应用设置", target:self, action:#selector(applySettings))
         let now = NSButton(title:english ? "Save project now" : "立即保存工程", target:self, action:#selector(saveNow))
         now.isEnabled = pid != nil
-        let buttons = NSStackView(views:[apply,now])
+        let buttons = NSStackView(views:[now])
         if !AXIsProcessTrusted() {
             buttons.addArrangedSubview(NSButton(title:english ? "Allow access…" : "授权辅助功能…",target:self,action:#selector(requestAccess)))
         }
         stack.addArrangedSubview(buttons)
-        w.showForm(stack); w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps:true)
+        w.showForm(stack)
+        let cancel = NSButton(title: english ? "Cancel" : "取消", target: w, action: #selector(NSWindow.performClose(_:)))
+        cancel.keyEquivalent = "\u{1b}"
+        let confirm = NSButton(title: english ? "OK" : "确定", target: self, action: #selector(confirmSettings))
+        confirm.bezelStyle = .rounded
+        confirm.bezelColor = .controlAccentColor
+        confirm.keyEquivalent = "\r"
+        w.defaultButtonCell = confirm.cell as? NSButtonCell
+        let footer = NSStackView(views: [cancel, confirm])
+        footer.spacing = 8
+        footer.translatesAutoresizingMaskIntoConstraints = false
+        if let content = w.contentView {
+            content.addSubview(footer)
+            NSLayoutConstraint.activate([
+                cancel.widthAnchor.constraint(greaterThanOrEqualToConstant: 72),
+                confirm.widthAnchor.constraint(equalTo: cancel.widthAnchor),
+                footer.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -22),
+                footer.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16)
+            ])
+        }
+        w.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps:true)
     }
     @objc private func requestAccess() {
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:true] as CFDictionary
@@ -138,13 +161,17 @@ final class AutoSave: NSObject {
         if !AXIsProcessTrusted() { requestAccess(); return }
         save(studio, manual:true)
     }
-    @objc private func applySettings() {
+    @objc private func confirmSettings() {
         let unitName = unit.indexOfSelectedItem == 1 ? "hours" : "minutes"
         var seconds: Double = 0
-        guard BSIntervalSeconds(amount.stringValue,unitName,&seconds) else {
-            message.stringValue = english ? "Choose an interval from 1 minute to 30 days." : "请输入 1 分钟至 30 天内的间隔。"; return
+        let input = amount.currentEditor()?.string ?? amount.stringValue
+        guard BSIntervalSeconds(input, unitName, &seconds) else {
+            message.stringValue = english ? "Choose an interval from 1 minute to 30 days." : "请输入 1 分钟至 30 天内的间隔。"
+            amount.selectText(nil)
+            return
         }
         var s = settings
+        let turningOn = enabled.state == .on && s["enabled"] as? Bool != true
         s["unit"] = unitName; s["amount"] = seconds / (unitName == "hours" ? 3600 : 60)
         s["seconds"] = seconds; s["enabled"] = enabled.state == .on
         do {
@@ -154,14 +181,18 @@ final class AutoSave: NSObject {
             guard BSWriteSettings(path.path, s, &error) else { throw error ?? CocoaError(.fileWriteUnknown) }
             let own = support.appendingPathComponent("PandaKit/autosave-settings.json")
             if own != path {
-                try fileManager.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
-                guard BSWriteSettings(own.path, s, &error) else { throw error ?? CocoaError(.fileWriteUnknown) }
+                // The legacy settings file above is authoritative while it exists.
+                // Keep a fallback for users who later remove the legacy extension.
+                do {
+                    try fileManager.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    guard BSWriteSettings(own.path, s, &error) else { throw error ?? CocoaError(.fileWriteUnknown) }
+                } catch { NSLog("AutoSave could not mirror its legacy settings: %@", error.localizedDescription) }
             }
             if BSScheduleChanged(previous,s) { deadline.removeAll() }
             previous = s
             reportInterval(s)
-            message.stringValue = enabled.state == .on ? (english ? "Settings saved." : "已应用设置。") : SaveResult.paused.title(english)
-            if enabled.state == .on && !AXIsProcessTrusted() { requestAccess() }
+            window?.close()
+            if turningOn && !AXIsProcessTrusted() { requestAccess() }
         } catch { message.stringValue = error.localizedDescription }
     }
 }
