@@ -1,0 +1,47 @@
+Components/BambuObjectColorMatch/Sources/ColorEditorWindow.swift
+  s_7c75be6f3b0967::t_2e834d0d780e31 175
+Components/BambuPlatePreview/Sources/Mapping.swift
+  s_7c75be6f3b0967::t_4a63b693791d91 71,87-93
+Components/BambuPlatePreview/Sources/PrintCheckWindow.swift
+  s_7c75be6f3b0967::t_06e4ada6001317 53,111,128-129,190,385-389
+Components/BambuPlatePreview/Sources/PrintMappingEditor.swift
+  s_7c75be6f3b0967::t_920542460e792b 32,36,150
+Components/BambuPlatePreview/Web/app.js
+  s_7c75be6f3b0967::t_955a99e12a16a6 44-47,60,72,76-78,104-115,118-119,172-174,206-207
+Components/BambuPlatePreview/Web/index.html
+  s_7c75be6f3b0967::t_62b271ad128192 33-34
+Components/BambuPlatePreview/Web/language.js
+  s_7c75be6f3b0967::t_4b6c6a3d2db706 10-13,56,69,79
+Components/BambuPlatePreview/Web/style.css
+  s_7c75be6f3b0967::t_ab852b40516f65 12,46-50
+Info.plist
+  s_7c75be6f3b0967::t_0b8ba92300b40f 8-9
+README.en.md
+  s_7c75be6f3b0967::t_13fa07c86af745 3,18-21,68,97
+README.md
+  s_7c75be6f3b0967::t_054d1ee3984fb3 3,18-21,68,97
+Sources/PandaKitWindow.swift
+  s_7c75be6f3b0967::t_521853115376c7 16,26,28-29
+Tests/PreviewScrollTests.swift
+  s_7c75be6f3b0967::t_3678dfe6d3bcb5 39-50
+Tests/PrintCardTests.swift
+  s_7c75be6f3b0967::t_f52d1a82cd58b3 37-42
+Tests/PrintPickerTests.swift
+  s_7c75be6f3b0967::t_fdec3542ef7386 7,10,47-48,56,116-131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612011236.39",
+  "base_commit_sha": "60b21168177257c14ccfee74e0ea20f2417ccc3c",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
