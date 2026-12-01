@@ -70,6 +70,7 @@ final class Installer: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.async {
                     if installing {
                         LSRegisterURL(self.installation.destination as CFURL, true)
+                        NSUpdateDynamicServices()
                         let launch = NSWorkspace.OpenConfiguration()
                         launch.activates = false
                         NSWorkspace.shared.openApplication(at: self.installation.destination, configuration: launch) { _, error in

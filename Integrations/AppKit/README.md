@@ -17,4 +17,4 @@ git apply /path/to/PandaKit-Studio-2.9.1.70-file-menu.patch
 
 ## 官方发行版
 
-官方 Studio 2.9.1.70 中，通过 PandaKit 悬浮工具条调用配色和自动保存，通过发送打印任务预览区上方的「核对配色」比较耗材。原生「文件」分组需要宿主包含本目录的菜单组件。PandaKit 0.8.42 起不再注册 macOS 服务。
+PandaKit 0.8.48 起，可在官方 Studio 的 **Bambu Studio → 服务** 直接打开四个工具。菜单用「PandaKit 配色管理」和「PandaKit 实用工具」前缀区分功能，操作对象为当前 Studio 工程。悬浮工具条和发送窗口中的「核对配色」也可使用。官方 Studio 2.9.1.70 的原生「文件」分组需要在宿主构建时接入本目录的组件。

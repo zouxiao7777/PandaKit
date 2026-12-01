@@ -32,7 +32,9 @@ Follow the watermelon flesh from left to right. It’s bright red in the origina
 
 ![The workspace with the watermelon panda project selected and controls for language, updates, and download source](Docs/screenshots/panda/workspace-en.webp)
 
-In the official Studio app, the floating toolbar opens the color tools and AutoSave. Drag the panda handle to move it, use the arrow to collapse it, and toggle its visibility from the PandaKit menu-bar item. In Studio’s send dialog, a separate **Check colors** button appears above the plate thumbnail. A custom Studio build can add these commands to the File menu. [Studio menu integration](Integrations/AppKit/README.md)
+With PandaKit 0.8.48 or later, bring the project forward in the official Studio app and open **Bambu Studio → Services** in the macOS menu bar. Under the **PandaKit Color Management** prefix, choose **Import and Match Colors** or **Recolor Selected Object**. Under **PandaKit Utilities**, choose **AutoSave** or **Print Color Check**. Each command opens its tool directly. To assign a shortcut, find the command in **System Settings → Keyboard → Keyboard Shortcuts → Services**.
+
+The floating toolbar also opens the color tools and AutoSave. Drag the panda handle to move it, use the arrow to collapse it, and toggle its visibility from the PandaKit menu-bar item. In Studio’s send dialog, a separate **Check colors** button appears above the plate thumbnail. A custom Studio build can add these commands to the File menu. [Studio menu integration](Integrations/AppKit/README.md)
 
 ![Studio toolbar showing the two color commands and a five-minute AutoSave interval](Docs/screenshots/panda/toolbar-en.webp)
 

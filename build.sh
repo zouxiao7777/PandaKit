@@ -29,6 +29,11 @@ done
 cp "$components/AutoSave/LICENSE" "$content/Resources/AutoSave-LICENSE.txt"
 xcrun swiftc -F "$content/Frameworks" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks -O -target arm64-apple-macos14.0 -import-objc-header "$components/AutoSave/AutosaveCore.h" "$root"/Sources/*.swift "$components/BambuPlatePreview"/Sources/*.swift "$components/BambuObjectColorMatch"/Sources/*.swift "$stage/AutosaveCore.o" "$stage/Localization.o" -o "$content/MacOS/PandaKit"
 cp "$root/Info.plist" "$content/"
+for language in en zh-Hans; do
+    localization="$language.lproj"
+    mkdir -p "$content/Resources/$localization"
+    plutil -convert binary1 -o "$content/Resources/$localization/ServicesMenu.strings" "$root/Assets/$localization/ServicesMenu.strings"
+done
 if [[ -z "${PANDAKIT_SIGN_IDENTITY:-}" && "${PANDAKIT_UPDATE_CHANNEL:-testing}" == testing ]]; then
     plutil -replace SUFeedURL -string 'https://raw.githubusercontent.com/zouxiao7777/PandaKit/main/Updates/testing.xml' "$content/Info.plist"
 fi

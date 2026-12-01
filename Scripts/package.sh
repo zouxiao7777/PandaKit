@@ -28,7 +28,7 @@ mkdir -p "$src"
 cd "$root"
 shopt -s nullglob
 files=(README.md README.en.md LICENSE .gitignore Info.plist build.sh Assets/PandaKit.png Sources/*.swift Scripts/package.sh Scripts/signing.sh Scripts/sparkle.sh Scripts/publish-update.sh Scripts/verify-release.sh Scripts/render-app-icon.swift)
-files+=(Installer/{build.sh,*.swift} Tests/{*.m,*.sh,*.swift} Tests/Fixtures/*.png Components/AutoSave/{*.h,*.m,LICENSE})
+files+=(Assets/{en,zh-Hans}.lproj/ServicesMenu.strings Installer/{build.sh,*.swift} Tests/{*.m,*.sh,*.swift} Tests/Fixtures/*.png Components/AutoSave/{*.h,*.m,LICENSE})
 files+=(Docs/screenshots/*.png Docs/screenshots/panda/*.webp Examples/Harbor-Light/* Integrations/AppKit/{README.md,PandaKitStudioMenu.mm,studio-v02.09.01.70.patch,export-patch.py} Integrations/AppKit/Tests/placement.mm)
 color=Components/BambuObjectColorMatch
 check=Components/BambuPlatePreview

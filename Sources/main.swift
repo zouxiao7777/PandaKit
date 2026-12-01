@@ -83,6 +83,7 @@ enum Tool: String, CaseIterable {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let args = Array(CommandLine.arguments.dropFirst())
         lastStudio = currentStudio()
+        NSApp.servicesProvider = self
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(activated(_:)),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
@@ -123,7 +124,20 @@ enum Tool: String, CaseIterable {
                 if let error { fputs(error + "\n", stderr) }
                 if !self.routedAtLaunch { exit(error == nil ? 0 : 1) }
             }
-        } else if !routedAtLaunch { showHome() }
+        } else if !routedAtLaunch, notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool != false {
+            showHome()
+        }
+    }
+
+    @objc(openStudioTool:userData:error:)
+    func openStudioTool(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
+        guard let userData, let tool = Tool(rawValue: userData), let studio = currentStudio() else {
+            error?.pointee = (english ? "Open a project in Bambu Studio first." : "请先在 Bambu Studio 中打开工程。") as NSString
+            return
+        }
+        routedAtLaunch = true
+        // Let Studio finish its synchronous service request before querying its selection.
+        DispatchQueue.main.async { self.open(tool, studio: studio, object: nil) }
     }
 
     private func startExport(_ arguments: [String], completion: @escaping (String?) -> Void) {

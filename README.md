@@ -32,7 +32,9 @@
 
 ![工作台选中“吃西瓜的熊猫-PandaKit演示”，下方可切换语言、检查更新和选择下载源](Docs/screenshots/panda/workspace-zh.webp)
 
-在官方 Studio 中也能从悬浮工具条进入配色和自动保存。拖动熊猫移动工具条，点箭头收起，在 PandaKit 菜单栏图标里切换显示。进入发送窗口后，盘面缩略图上方会出现单独的 **核对配色** 按钮。自行构建 Studio 的用户还可以把命令加入「文件」菜单。[Studio 菜单接入说明](Integrations/AppKit/README.md)
+从 0.8.48 起，在官方版 Studio 中切到目标工程，打开屏幕顶部的 **Bambu Studio → 服务**。「PandaKit 配色管理」有 **导入并配色** 和 **调整所选对象配色**，「PandaKit 实用工具」有 **自动保存** 和 **打印配色核对**。四项都可直接点开。要为某项设快捷键，可在 **系统设置 → 键盘 → 键盘快捷键 → 服务** 中找到对应名称。
+
+悬浮工具条也能打开配色和自动保存。拖动熊猫移动工具条，点箭头收起，在 PandaKit 菜单栏图标里切换显示。进入发送窗口后，盘面缩略图上方会出现单独的 **核对配色** 按钮。自行构建 Studio 的用户还可以把命令加入「文件」菜单。[Studio 菜单接入说明](Integrations/AppKit/README.md)
 
 ![Studio 悬浮工具条，自动保存按钮显示每 5 分钟](Docs/screenshots/panda/toolbar-zh.webp)
 
