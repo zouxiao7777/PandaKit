@@ -289,7 +289,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
             open(tool, studio:pid, object:nil)
         } else {
             if home.window == nil { showHome() }
-            home.withProject { open(tool,studio:$0?.pid,object:nil,identity:$0?.identity) }
+            home.withProject { self.open(tool,studio:$0?.pid,object:nil,identity:$0?.identity) }
         }
     }
 

@@ -11,6 +11,8 @@ xcrun clang++ -std=c++17 -fobjc-arc -framework AppKit Integrations/AppKit/Tests/
 "$tmp/menu"
 xcrun swiftc Components/BambuObjectColorMatch/Sources/{StudioContext,SessionPresets}.swift Tests/StudioSelectionTests.swift -o "$tmp/studio-selection"
 "$tmp/studio-selection"
+xcrun swiftc Sources/RecentProjects.swift Tests/RecentProjectsTests.swift -o "$tmp/recent-projects"
+"$tmp/recent-projects"
 xcrun swiftc Sources/SingleInstance.swift Tests/SingleInstanceTests.swift -o "$tmp/single-instance"
 "$tmp/single-instance"
 xcrun swiftc Components/BambuPlatePreview/Sources/{Mapping,Language}.swift Tests/PrintCardTests.swift -o "$tmp/print-cards"

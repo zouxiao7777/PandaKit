@@ -90,7 +90,7 @@ final class AutoSave: NSObject {
         self.english = english
         let s = settings
         let w = window ?? PandaKitWindow(size: NSSize(width: 460, height: 255), minimum: NSSize(width: 360, height: 245))
-        if window == nil { w.maximizeOnOpen() }
+        if window == nil { w.center() }
         window = w
         w.title = english ? "PandaKit · AutoSave" : "PandaKit · 自动保存"
         let stack = NSStackView()

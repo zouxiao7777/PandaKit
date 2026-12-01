@@ -13,8 +13,15 @@ final class ProjectHome: NSObject {
     private var groupLabels = [NSTextField]()
     private var toolButtons = [NSButton]()
     private var projects = [StudioProject]()
-    private var selection: String?
-    private var opening = false
+    private enum Choice: Equatable {
+        case running(String), file(URL), browse, create
+    }
+    private let history = RecentProjects(defaults: .standard,
+        studioConfig: SessionPresets.support.appendingPathComponent("BambuStudio.conf"))
+    private var selection: Choice?
+    private var selectedFile: URL?
+    private var pendingLaunch: Task<Void, Never>?
+    private var opening: Bool { pendingLaunch != nil }
     private(set) var english = false
     var showAbout: (() -> Void)?
     var invoke: ((Tool, StudioProject?) -> Void)?
@@ -44,15 +51,17 @@ final class ProjectHome: NSObject {
         let brand = NSStackView(views: [mark, heading])
         brand.spacing = 12
         label.font = .systemFont(ofSize: 13, weight: .semibold)
+        picker.autoenablesItems = false
         picker.target = self
         picker.action = #selector(selected)
         picker.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         picker.lineBreakMode = .byTruncatingMiddle
         reloadButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: nil)
+        reloadButton.imagePosition = .imageLeading
         reloadButton.target = self
         reloadButton.action = #selector(reload)
         openButton.target = self
-        openButton.action = #selector(openFile)
+        openButton.action = #selector(openInStudio)
         let row = NSStackView(views: [picker, reloadButton, openButton])
         actions.orientation = .vertical
         actions.alignment = .leading
@@ -110,97 +119,324 @@ final class ProjectHome: NSObject {
 
     func updateLanguage(_ value: Bool) {
         english = value
-        label.stringValue = t("选择正在运行的BambuStudio工程", "Select a running Bambu Studio project")
+        label.stringValue = t("选择一个3MF项目", "Select a 3MF project")
         aboutButton.title = t("关于 PandaKit", "About PandaKit")
         picker.setAccessibilityLabel(label.stringValue)
-        reloadButton.toolTip = t("刷新工程列表", "Refresh projects")
-        reloadButton.setAccessibilityLabel(reloadButton.toolTip!)
-        openButton.title = t("打开 3MF 工程…", "Open 3MF Project…")
+        reloadButton.title = t("刷新列表", "Refresh list")
+        openButton.title = t("在BambuStudio打开", "Open in Bambu Studio")
         for (label, group) in zip(groupLabels, Tool.Group.allCases) { label.stringValue = group.title(english: english) }
         for (button, tool) in zip(toolButtons, Tool.Group.allCases.flatMap(\.tools)) {
             button.title = tool.title(english: english).replacingOccurrences(of:"…",with:"")
         }
     }
 
-    @objc private func selected() { selection = picker.selectedItem?.representedObject as? String }
+    private func item(_ title: String, choice: Choice? = nil, path: String? = nil) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.representedObject = choice
+        item.isEnabled = choice != nil
+        item.toolTip = path
+        return item
+    }
+
+    @objc private func selected() {
+        guard let choice = picker.selectedItem?.representedObject as? Choice else { return }
+        switch choice {
+        case .browse:
+            selectCurrentItem()
+            browseForFile { self.selectFile($0) }
+        case .create:
+            selectCurrentItem()
+            launch(file: nil, bringStudioForward: true)
+        case .running, .file:
+            selection = choice
+            selectedFile = currentFile
+            openButton.isEnabled = true
+        }
+    }
+
+    private var currentFile: URL? {
+        switch selection {
+        case .running(let id): return projects.first { $0.identity == id }?.origin
+        case .file(let file): return file
+        default: return nil
+        }
+    }
+
+    private func selectCurrentItem() {
+        if let selection, let item = picker.itemArray.first(where: { $0.representedObject as? Choice == selection }) {
+            picker.select(item)
+        } else {
+            // Command rows never become the closed popup's title, even on first launch.
+            let placeholder = picker.itemArray.first(where: { $0.isHidden }) ?? item("")
+            placeholder.title = currentFile?.deletingPathExtension().lastPathComponent ?? t("请选择项目", "Choose a project")
+            if placeholder.menu == nil {
+                placeholder.isHidden = true
+                picker.menu?.insertItem(placeholder, at: 0)
+            }
+            picker.select(placeholder)
+        }
+        openButton.isEnabled = selection != nil && !opening
+    }
+
     @objc private func reload() { refresh(preferred: nil) }
 
     func refresh(preferred: pid_t?) {
         guard window != nil, !opening else { return }
-        projects = StudioProject.running(lastActive: preferred, all: true, forImport: true)
-        picker.removeAllItems()
+        updateRunningProjects(preferred: preferred)
+        let recent = history.list()
+        if case .running(let id) = selection, !projects.contains(where: { $0.identity == id }) {
+            selection = RecentProjects.file(selectedFile).map(Choice.file)
+        }
+        if case .file(let url) = selection {
+            if let project = runningProject(for: url) { selection = .running(project.identity) }
+            else if RecentProjects.file(url) == nil { selection = nil }
+        }
+        if selection == nil {
+            selection = projects.first.map { .running($0.identity) } ?? recent.first.map(Choice.file)
+        }
+        selectedFile = currentFile
+
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(.sectionHeader(title: t("当前运行中的项目", "Currently running projects")))
         for project in projects {
             let title = project.origin == nil ? t("未命名", "Untitled") : project.title
-            let item = NSMenuItem(title: title + " · " + String(project.pid), action:nil,keyEquivalent:"")
-            item.representedObject = project.identity
-            item.toolTip = project.origin?.path
-            picker.menu?.addItem(item)
+            menu.addItem(item(title + " · " + String(project.pid), choice: .running(project.identity), path: project.origin?.path))
         }
-        if selection == nil { selection = projects.first?.identity }
-        if let i = projects.firstIndex(where: { $0.identity == selection }) {
-            picker.selectItem(at: i)
-        } else {
-            picker.insertItem(withTitle: projects.isEmpty ? t("没有运行中的工程", "No open Studio projects") : t("请选择工程", "Choose a project"),at:0)
-            picker.selectItem(at:0)
+        if projects.isEmpty { menu.addItem(item(t("没有运行中的项目", "No running projects"))) }
+        menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title: t("最近打开的项目", "Recently opened projects")))
+        for url in recent {
+            var name = url.deletingPathExtension().lastPathComponent
+            if recent.contains(where: { $0 != url && $0.lastPathComponent == url.lastPathComponent }) {
+                name += " · " + url.deletingLastPathComponent().lastPathComponent
+            }
+            menu.addItem(item(name, choice: .file(url), path: url.path))
         }
+        if recent.isEmpty { menu.addItem(item(t("暂无最近项目", "No recent projects"))) }
+        menu.addItem(.separator())
+        menu.addItem(.sectionHeader(title: t("其他", "Other")))
+        menu.addItem(item(t("打开其他3MF项目…", "Open another 3MF project…"), choice: .browse))
+        menu.addItem(item(t("新建项目", "New project"), choice: .create))
+        picker.menu = menu
+        selectCurrentItem()
+    }
+
+    private func updateRunningProjects(preferred: pid_t?) {
+        let previous = projects
+        projects = StudioProject.running(lastActive: preferred, all: true, forImport: true)
+        // A first save gives an untitled project a new identity in the same Studio session.
+        if case .running(let id) = selection,
+           let old = previous.first(where: { $0.identity == id }),
+           let current = projects.first(where: { $0.pid == old.pid && $0.session == old.session }) {
+            selection = .running(current.identity)
+            selectedFile = current.origin
+        }
+    }
+
+    private func runningProject(for url: URL) -> StudioProject? {
+        projects.first { $0.origin?.standardizedFileURL.resolvingSymlinksInPath() == url.standardizedFileURL.resolvingSymlinksInPath() }
+    }
+
+    private func selectFile(_ url: URL) {
+        guard let file = RecentProjects.file(url) else { missingFile(); return }
+        _ = history.list(used: file)
+        selection = .file(file)
+        refresh(preferred: nil)
+    }
+
+    private func missingFile() {
+        NSApp.presentError(Failure(t("找不到这个 3MF 项目，请重新选择。", "This 3MF project could not be found. Choose another file.")))
+        refresh(preferred: nil)
     }
 
     func bind(studio: pid_t, identity: String?) {
+        if let pendingLaunch {
+            pendingLaunch.cancel()
+            self.pendingLaunch = nil
+            enableControls(true)
+        }
         let matches = StudioProject.running(lastActive: studio, all: true, forImport: true).filter { $0.pid == studio }
-        selection = matches.first(where: { $0.identity == identity })?.identity
-            ?? matches.first(where: { $0.identity == selection })?.identity ?? matches.first?.identity
+        let match = matches.first { $0.identity == identity }
+            ?? matches.first { selection == .running($0.identity) } ?? matches.first
+        if let match { remember(match) }
         refresh(preferred: studio)
     }
 
-    func withProject(_ perform: (StudioProject?) -> Void) {
-        guard !opening else { window?.makeKeyAndOrderFront(nil); return }
-        if let selection {
-            guard let p = StudioProject.running(lastActive:nil,all:true,forImport:true).first(where: { $0.identity == selection }) else {
-                show(english:english,preferred:nil)
-                return
+    private func remember(_ project: StudioProject) {
+        selection = .running(project.identity)
+        selectedFile = project.origin
+        if let origin = project.origin { _ = history.list(used: origin) }
+    }
+
+    func withProject(_ perform: @escaping (StudioProject?) -> Void) {
+        resolveSelection(bringStudioForward: false, perform: perform)
+    }
+
+    @objc private func openInStudio() { resolveSelection(bringStudioForward: true) { _ in } }
+
+    private func resolveSelection(bringStudioForward: Bool, perform: @escaping (StudioProject?) -> Void) {
+        guard !opening else { return }
+        updateRunningProjects(preferred: nil)
+        let file: URL?
+        let running: StudioProject?
+        switch selection {
+        case .running(let id):
+            file = selectedFile
+            running = projects.first { $0.identity == id } ?? file.flatMap(runningProject)
+        case .file(let url):
+            file = url
+            running = runningProject(for: url)
+        default:
+            perform(nil)
+            return
+        }
+        if let running {
+            remember(running)
+            refresh(preferred: running.pid)
+            if bringStudioForward { foreground(running) }
+            perform(running)
+        } else if let file = RecentProjects.file(file) {
+            launch(file: file, bringStudioForward: bringStudioForward) { perform($0) }
+        } else if file != nil { missingFile() }
+        else { show(english: english, preferred: nil) }
+    }
+
+    private func foreground(_ project: StudioProject) {
+        guard let app = NSRunningApplication(processIdentifier: project.pid), isStudio(app) else { return }
+        app.unhide()
+        if NSApp.isActive { NSApp.yieldActivation(to: app) }
+        app.activate()
+        guard AXIsProcessTrusted() else { return }
+        let studio = AXUIElementCreateApplication(project.pid)
+        AXUIElementSetMessagingTimeout(studio, 0.2)
+        AXUIElementSetAttributeValue(studio, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        let windows = axValue(studio, kAXWindowsAttribute) as? [AXUIElement] ?? []
+        let window = windows.first {
+            let title = (axValue($0, kAXTitleAttribute) as? String)?.trimmingCharacters(in: CharacterSet(charactersIn: "* "))
+            return title == project.title
+        } ?? windows.first
+        if let window {
+            if axValue(window, kAXMinimizedAttribute) as? Bool == true {
+                AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
             }
-            perform(p)
-        } else { perform(nil) }
-    }
-    @objc private func choose(_ sender:NSButton) {
-        guard let id=sender.identifier?.rawValue,let tool=Tool(rawValue:id) else { return }
-        withProject { invoke?(tool,$0) }
-    }
-    @objc func openFile() {
-        guard let window, !opening else { return }
-        let panel=NSOpenPanel()
-        panel.allowedContentTypes = [UTType(filenameExtension:"3mf")!]
-        panel.beginSheetModal(for:window) { [weak self] result in
-            if result == .OK, let u=panel.url { self?.openProject(u) }
+            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
         }
     }
+
+    @objc private func choose(_ sender: NSButton) {
+        guard let id = sender.identifier?.rawValue, let tool = Tool(rawValue: id) else { return }
+        withProject { self.invoke?(tool, $0) }
+    }
+
+    @objc func openFile() { browseForFile { self.openProject($0) } }
+
+    private func browseForFile(_ select: @escaping (URL) -> Void) {
+        guard let window, !opening else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "3mf")!]
+        panel.beginSheetModal(for: window) { result in
+            if result == .OK, let url = panel.url { select(url) }
+        }
+    }
+
     func openProject(_ url: URL) {
         guard !opening else { return }
-        let match = { (p:StudioProject) in p.origin?.resolvingSymlinksInPath().standardizedFileURL == url.resolvingSymlinksInPath().standardizedFileURL }
-        if let project = StudioProject.running(lastActive:nil,all:true,forImport:true).first(where:match) {
-            selection=project.identity;refresh(preferred:project.pid);return
+        guard let file = RecentProjects.file(url) else { missingFile(); return }
+        selection = .file(file)
+        resolveSelection(bringStudioForward: false) { _ in }
+    }
+
+    private func launch(file: URL?, bringStudioForward: Bool, ready: ((StudioProject) -> Void)? = nil) {
+        guard !opening else { return }
+        guard let studio = studioBundleIDs.lazy.compactMap({ NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }).first else {
+            NSApp.presentError(Failure(t("没有找到 Bambu Studio。", "Bambu Studio could not be found.")))
+            return
         }
-        guard let studio=NSWorkspace.shared.urlForApplication(withBundleIdentifier:"com.bambulab.bambu-studio") else {
-            NSApp.presentError(Failure(t("没有找到 Bambu Studio。","Bambu Studio could not be found.")));return
-        }
-        opening=true;picker.removeAllItems();picker.addItem(withTitle:t("正在打开 ","Opening ") + url.lastPathComponent)
-        picker.isEnabled=false;openButton.isEnabled=false
-        let config=NSWorkspace.OpenConfiguration()
-        config.createsNewApplicationInstance=true
-        NSWorkspace.shared.open([url],withApplicationAt:studio,configuration:config) { app,error in
-            Task { @MainActor in
-                defer { self.opening=false;self.picker.isEnabled=true;self.openButton.isEnabled=true;self.refresh(preferred:app?.processIdentifier) }
-                if let error { NSApp.presentError(error);return }
-                guard let app else { return }
-                for _ in 0..<120 {
-                    if let project=StudioProject.running(lastActive:app.processIdentifier,all:true,forImport:true).first(where:{ $0.pid==app.processIdentifier && match($0) }) {
-                        self.selection=project.identity;self.window?.makeKeyAndOrderFront(nil);NSApp.activate();return
-                    }
-                    if app.isTerminated { break }
-                    try? await Task.sleep(nanoseconds:500_000_000)
+        picker.removeAllItems()
+        picker.addItem(withTitle: file.map { t("正在打开 ", "Opening ") + $0.lastPathComponent } ?? t("正在新建项目…", "Creating project…"))
+        enableControls(false)
+        let previousPIDs = Set(studioProcesses())
+        pendingLaunch = Task { @MainActor in
+            do {
+                let config = NSWorkspace.OpenConfiguration()
+                config.createsNewApplicationInstance = true
+                let app: NSRunningApplication
+                if let file {
+                    app = try await NSWorkspace.shared.open([file], withApplicationAt: studio, configuration: config)
+                } else {
+                    app = try await NSWorkspace.shared.openApplication(at: studio, configuration: config)
                 }
-                NSApp.presentError(Failure(self.t("Studio 尚未报告这个工程。待工程载入后刷新列表。","Studio has not reported this project yet. Refresh after the project loads.")))
+                let project = try await waitForProject(file: file, app: app, previousPIDs: previousPIDs)
+                try Task.checkCancellation()
+                remember(project)
+                finishLaunch(preferred: project.pid)
+                if bringStudioForward { foreground(project) }
+                else { window?.makeKeyAndOrderFront(nil); NSApp.activate() }
+                ready?(project)
+            } catch {
+                guard !Task.isCancelled else { return }
+                finishLaunch(preferred: nil)
+                NSApp.presentError(error)
             }
         }
+    }
+
+    private func enableControls(_ enabled: Bool) {
+        picker.isEnabled = enabled
+        reloadButton.isEnabled = enabled
+        openButton.isEnabled = enabled && selection != nil
+        for button in toolButtons { button.isEnabled = enabled }
+    }
+
+    private func finishLaunch(preferred: pid_t?) {
+        pendingLaunch = nil
+        enableControls(true)
+        refresh(preferred: preferred)
+    }
+
+    @MainActor
+    private func waitForProject(file: URL?, app: NSRunningApplication, previousPIDs: Set<pid_t>) async throws -> StudioProject {
+        var requestedBuildPlate = false
+        for _ in 0..<120 {
+            try Task.checkCancellation()
+            let candidates = StudioProject.running(lastActive: app.processIdentifier, all: true, forImport: true)
+            if let file {
+                if let match = candidates.first(where: { $0.origin?.standardizedFileURL.resolvingSymlinksInPath() == file }) {
+                    return match
+                }
+            } else if app.isFinishedLaunching, !previousPIDs.contains(app.processIdentifier),
+                      let blank = candidates.first(where: { $0.pid == app.processIdentifier && $0.origin == nil }) {
+                // A fresh Studio already owns an untitled project. Its New command also
+                // switches from Studio's welcome tab to the build plate when accessible.
+                if requestedBuildPlate || !startNewProject(in: blank.pid) { return blank }
+                requestedBuildPlate = true
+            }
+            if file == nil && app.isTerminated {
+                throw Failure(t("Bambu Studio 在新建项目时退出了，请重试。", "Bambu Studio quit while creating the project. Please try again."))
+            }
+            try await Task.sleep(nanoseconds: 500_000_000)
+        }
+        throw Failure(t("Studio 尚未报告这个项目。待项目载入后刷新列表。", "Studio has not reported this project yet. Refresh after the project loads."))
+    }
+
+    // Only invoke File > New in the fresh Studio instance, never in a user's existing project.
+    private func startNewProject(in pid: pid_t) -> Bool {
+        guard AXIsProcessTrusted() else { return false }
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.2)
+        let windows = axValue(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+        guard !windows.contains(where: { axValue($0, kAXModalAttribute) as? Bool == true }),
+              let bar = axValue(app, kAXMenuBarAttribute),
+              let menus = axValue(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] else { return false }
+        for menu in menus {
+            guard let sub = (axValue(menu, kAXChildrenAttribute) as? [AXUIElement])?.first,
+                  let items = axValue(sub, kAXChildrenAttribute) as? [AXUIElement] else { continue }
+            if let new = items.first(where: {
+                (axValue($0, kAXMenuItemCmdCharAttribute) as? String)?.lowercased() == "n" &&
+                    axValue($0, kAXMenuItemCmdModifiersAttribute) as? Int == 0
+            }) { return AXUIElementPerformAction(new, kAXPressAction as CFString) == .success }
+        }
+        return false
     }
 }
