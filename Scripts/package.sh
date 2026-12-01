@@ -7,6 +7,7 @@ source "$root/Scripts/signing.sh"
 case "${1:-}" in
     "")
         : "${PANDAKIT_SIGN_IDENTITY:?Set a Developer ID Application identity for distribution, or specify --adhoc for a test build.}"
+        : "${PANDAKIT_NOTARY_PROFILE:?Set the name of the notarytool keychain profile for distribution.}"
         ;;
     --adhoc)
         unset PANDAKIT_SIGN_IDENTITY
@@ -25,7 +26,7 @@ mkdir -p "$src"
 # Package source inputs, independent of local builds, models and working copies.
 cd "$root"
 shopt -s nullglob
-files=(README.md README.en.md LICENSE .gitignore Info.plist build.sh Assets/PandaKit.png Sources/*.swift Scripts/package.sh Scripts/signing.sh Scripts/sparkle.sh Scripts/publish-update.sh Scripts/render-app-icon.swift)
+files=(README.md README.en.md LICENSE .gitignore Info.plist build.sh Assets/PandaKit.png Sources/*.swift Scripts/package.sh Scripts/signing.sh Scripts/sparkle.sh Scripts/publish-update.sh Scripts/verify-release.sh Scripts/render-app-icon.swift)
 files+=(Installer/{build.sh,*.swift} Tests/{*.m,*.sh,*.swift} Tests/Fixtures/*.png Components/AutoSave/{*.h,*.m,LICENSE})
 files+=(Docs/screenshots/*.png Examples/Harbor-Light/* Integrations/AppKit/{README.md,PandaKitStudioMenu.mm,studio-v02.09.01.70.patch,export-patch.py} Integrations/AppKit/Tests/placement.mm)
 color=Components/BambuObjectColorMatch
@@ -44,13 +45,27 @@ if [[ -n "${PANDAKIT_SIGN_IDENTITY:-}" && -n "${PANDAKIT_PREVIOUS_APP:-}" ]]; th
     codesign --verify --strict -R="$previous_requirement" "$stage/PandaKit.app"
 fi
 mkdir "$stage/image"
-"$src/Installer/build.sh" "$stage/PandaKit.app" "$stage/image/PandaKit Installer.app"
+if [[ -n "${PANDAKIT_SIGN_IDENTITY:-}" ]]; then
+    ditto -c -k --keepParent "$stage/PandaKit.app" "$stage/notary-app.zip"
+    notarize_and_staple "$stage/notary-app.zip" "$stage/PandaKit.app"
+fi
+installer="$stage/image/PandaKit Installer.app"
+"$src/Installer/build.sh" "$stage/PandaKit.app" "$installer"
+if [[ -n "${PANDAKIT_SIGN_IDENTITY:-}" ]]; then
+    ditto -c -k --keepParent "$installer" "$stage/notary-installer.zip"
+    notarize_and_staple "$stage/notary-installer.zip" "$installer"
+fi
 # The installer and the updater ship exactly the same app bytes.
 mkdir "$stage/update"
 update="PandaKit-$version-update.zip"
-cp "$stage/image/PandaKit Installer.app/Contents/Resources/PandaKit.zip" "$stage/update/$update"
+cp "$installer/Contents/Resources/PandaKit.zip" "$stage/update/$update"
 image="PandaKit-$version-macOS-arm64.dmg"
 hdiutil create -quiet -format UDZO -fs HFS+ -volname "PandaKit $version" -srcfolder "$stage/image" "$stage/$image"
+if [[ -n "${PANDAKIT_SIGN_IDENTITY:-}" ]]; then
+    codesign --sign "$PANDAKIT_SIGN_IDENTITY" --timestamp --identifier local.pandakit.diskimage "$stage/$image"
+    notarize_and_staple "$stage/$image" "$stage/$image"
+    "$src/Scripts/verify-release.sh" "$stage/$image" "$stage/update/$update"
+fi
 hdiutil verify -quiet "$stage/$image"
 archive="PandaKit-$version-source.zip"
 ditto -c -k --norsrc --noextattr --keepParent "$src" "$stage/$archive"

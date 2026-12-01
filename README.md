@@ -1,6 +1,6 @@
 # PandaKit
 
-[English](README.en.md) · [下载 macOS 版](https://github.com/zouxiao7777/PandaKit/releases/latest) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
+[English](README.en.md) · [macOS 安装说明](#安装和打开工程) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
 
 PandaKit 是面向 Bambu Studio 的 macOS 配色与工程工具。你可以从 Finder 打开 PandaKit，选择要处理的切片工程，也可以直接在 Studio 当前工程的悬浮工具条里调用它。两个入口共用同一应用、同一配色编辑器和同一套设置。
 
@@ -15,8 +15,10 @@ PandaKit 是面向 Bambu Studio 的 macOS 配色与工程工具。你可以从 F
 
 ## 安装和打开工程
 
-1. 在 Apple 芯片 Mac、macOS 14 或更新版本上打开发布页中的 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。应用安装在当前用户的 `~/Applications/PandaKit.app`，再次运行安装器可以更新或卸载。0.8.44 是临时签名测试版，未经 Apple 公证。更新后 macOS 可能要求重新授予录屏和辅助功能权限，可从首页左下角的「添加系统授权」进入。从 0.8.44 起，首页左下角的「检查更新」可直接从 GitHub 更新。PandaKit 会定期检查，在应用菜单的「软件更新」里还可开启自动下载并安装。
-2. 打开 **PandaKit 工作台**，在 **选择一个3MF项目** 下拉框中选择正在运行的工程，或从最近使用的 10 个工程中选择。进程号帮助区分同名和未命名工程。**其他** 分组可从磁盘选择 3MF 或在 Studio 新建空白工程。点工程列表右侧的 **圆形刷新箭头** 获取最新记录，点旁边带右上箭头的 **Bambu Studio 图标** 将已运行的工程切到前台，或打开所选文件。首页和自动保存设置使用小窗口，配色和打印核对使用屏幕可用区域。首页右下角可查看「关于 PandaKit」。再次启动 PandaKit 或从 Studio 调用功能，都会使用同一个 PandaKit 实例。
+已安装 0.8.44 或更新版本，可以直接在首页左下角点「检查更新」。首次安装可从 [GitHub Releases](https://github.com/zouxiao7777/PandaKit/releases) 选择最新测试版的 DMG。当前版本采用临时签名，未经 Apple 公证，首次打开安装器时 macOS 可能会提示无法验证开发者。
+
+1. 在 Apple 芯片 Mac、macOS 14 或更新版本上打开 PandaKit 的 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。应用安装在当前用户的 `~/Applications/PandaKit.app`，再次运行安装器可以更新或卸载。更新后 macOS 可能要求重新授予录屏和辅助功能权限，可从首页左下角的「添加系统授权」进入。从 0.8.44 起，首页左下角的「检查更新」可直接从 GitHub 更新。PandaKit 会定期检查，在应用菜单的「软件更新」里还可开启自动下载并安装。
+2. 打开 **PandaKit 工作台**，在 **选择一个3MF项目** 下拉框中选择正在运行的工程，或从最近使用的 10 个工程中选择。进程号帮助区分同名和未命名工程。**其他** 分组可从磁盘选择 3MF 或在 Studio 新建空白工程。点工程列表右侧的 **圆形刷新箭头** 获取最新记录，点旁边带右上箭头的 **Bambu Studio 图标** 将已运行的工程切到前台，或打开所选文件。打印配色核对默认以居中窗口打开，可手动放大。首页右下角可查看「关于 PandaKit」。再次启动 PandaKit 或从 Studio 调用功能，都会使用同一个 PandaKit 实例。
 3. 在官方 Studio 中使用时，切到目标工程，点浮动工具条上的功能。拖动熊猫把手调整位置，点箭头收起；悬停可查看操作说明，「自动保存」显示当前间隔或「已关闭」。菜单栏 PandaKit 可以切换语言、显示或隐藏工具条。在自行构建的 Studio 中可把两个分组直接加入「文件」菜单。[Studio 菜单源码接入](Integrations/AppKit/README.md)
 4. 导入模型与对象编辑需要带内置 Python 的 macOS 桌面版 Blender。自动保存和打印核对可以单独使用。支持 OBJ、GLB/glTF、PLY、FBX、STL，以及部分 3MF、AMF、SVG。STEP/STP 需要 Open CASCADE 组件，源码中的 `Components/BambuObjectColorMatch/setup-step.sh` 使用 uv 安装该组件。
 
@@ -63,7 +65,7 @@ PandaKit 是面向 Bambu Studio 的 macOS 配色与工程工具。你可以从 F
 
 **打印配色核对。** 在 Studio 切片并打开「发送打印任务」，点击左上方预览区内的「核对配色」。也可以从 PandaKit 首页的「实用工具」打开核对页。左侧显示切片中的项目颜色，右侧按当前发送任务的实际槽位着色。「3D 浏览」同步旋转、平移和缩放两个模型。鼠标滚轮缩放，触控板双指滑动平移、捏合缩放。「查看颜色」在两侧显示同一位置的光标，点击模型即可定位对应耗材。未分配槽位的区域在右侧显示为灰色。
 
-下方的耗材卡显示项目材料、实际槽位与 Studio 提供的喷嘴信息。点击卡片可查看当前打印机为这张卡提供的候选耗材，灰色项不可选。选择槽位并点「确定」后，右侧会预览更改。「保存」将指定槽位写回当前发送任务并读回核实。「保存并关闭」核实后返回 Studio，由用户决定何时发送。实时读取使用 macOS 录屏权限，更换槽位使用辅助功能权限。核对页与对象配色共用预览左下角的模式切换，轻按 ⌘ 可在「3D 浏览」与「查看颜色」之间切换。耗材选择弹窗的「刷新」会重读当前任务的可用耗材。单个槽号无法识别时，可点该卡片的叹号手动选择。已验证 H3C 单口径模式的槽位写回，以及 P1S 紧凑卡片的读取。
+下方的耗材卡显示项目材料、实际槽位与 Studio 提供的喷嘴信息。点击卡片可查看当前打印机为这张卡提供的候选耗材，灰色项不可选。选择槽位并点「确定」后，右侧会预览更改。「保存」将指定槽位写回当前发送任务，核实后关闭核对页。「关闭」放弃本次更改。卡片上的「配色差异」标出与项目配色差距明显的所选耗材，槽号与上方说明一致。选择窗口用 Studio 的线盘扇区显示每卷耗材的余量。实时读取使用 macOS 录屏权限，更换槽位使用辅助功能权限。核对页与对象配色共用预览左下角的模式切换，轻按 ⌘ 可在「3D 浏览」与「查看颜色」之间切换。耗材选择弹窗的「刷新」会重读当前任务的可用耗材。单个槽号无法识别时，可点该卡片的叹号手动选择。已验证 H3C 单口径模式的槽位写回，以及 P1S 紧凑卡片的读取。
 
 ![从项目色到真实槽位颜色的打印前检查](Docs/screenshots/print-check-zh.png)
 
@@ -92,7 +94,7 @@ export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents
 ./Scripts/package.sh --adhoc
 ```
 
-测试包生成在 `dist/adhoc/`。构建正式分发包时，将 `PANDAKIT_SIGN_IDENTITY` 设为钥匙串中 Developer ID Application 证书的完整名称或 SHA-1 指纹，再运行 `./Scripts/package.sh`。安装包生成在 `dist/`。首次启用正式签名时，用户可能需要重新授权。后续发布使用相同的 App 标识和开发者团队，并将 `PANDAKIT_PREVIOUS_APP` 指向上一正式签名版的 PandaKit.app，打包时会检查新版本能否通过旧版的签名身份要求。
+测试包生成在 `dist/adhoc/`。如需单独构建 Apple 公证包，将 `PANDAKIT_SIGN_IDENTITY` 设为钥匙串中 Developer ID Application 证书的完整名称或 SHA-1 指纹，使用 `xcrun notarytool store-credentials` 将公证凭据存入钥匙串，并将 `PANDAKIT_NOTARY_PROFILE` 设为该凭据名称。运行 `./Scripts/package.sh` 会依次公证应用、安装器和 DMG，并附上 Apple 的票据。脚本挂载最终 DMG，验证 Gatekeeper 是否接受安装器及其内置应用，并核对更新 ZIP。全部通过后，正式包才会生成在 `dist/`。首个公证版使用新的版本号和构建号。首次启用正式签名时，用户可能需要重新授权。后续发布使用相同的 App 标识和开发者团队，并将 `PANDAKIT_PREVIOUS_APP` 指向上一正式签名版的 PandaKit.app，打包时会检查新版本能否通过旧版的签名身份要求。
 
 `Sources/` 是应用、单实例入口、工作台和工具条。`Components/` 包含自动保存、配色编辑器和打印核对。`Installer/` 与 `Scripts/package.sh` 生成 DMG、源码 ZIP 及 Studio 源码菜单补丁。安装器往返测试可向 `Tests/test.sh` 传入安装包内的 `PandaKit.zip`、版本号，以及可选的旧版 app 路径。
 

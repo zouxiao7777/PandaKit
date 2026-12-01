@@ -4,8 +4,10 @@ import WebKit
 private final class PickerMessages: NSObject, WKScriptMessageHandler {
     var choice: [String: Any]?
     var requests = [Int]()
+    var actions = [String]()
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String:Any] else { return }
+        if let name=body["name"] as? String { actions.append(name) }
         if body["name"] as? String == "chooseTray" { choice=body }
         if body["name"] as? String == "picker", let request=body["request"] as? Int { requests.append(request) }
     }
@@ -42,7 +44,8 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
           const choices=[
             {tray:'2',row:40,material:'Sup.PLA',nozzle:'0.4 mm Standard',color:'#FBFBFB',enabled:false},
             {tray:'4',row:40,material:'PLA',nozzle:'0.4 mm Standard',color:'#F55A74',enabled:true},
-            {tray:'6',row:180,material:'PLA',nozzle:'0.4 mm Standard',color:'#0B2989',enabled:true}];
+            {tray:'6',row:180,material:'PLA',nozzle:'0.4 mm Standard',color:'#0B2989',enabled:true,
+             reelImage:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6nXAAAAAASUVORK5CYII='}];
           pickerReady({token,request:picker.request,slot:1,options:choices});
           const tiles=[...document.querySelectorAll('#options button')];
           by('picker').open && tiles.length===3 && by('options').children.length===2 &&
@@ -50,7 +53,7 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
             tiles[1].getAttribute('aria-pressed')==='true' &&
             tiles[2].innerText.includes('6') && tiles[2].innerText.includes('PLA') &&
             tiles[2].innerText.includes('0.4 mm Standard') &&
-            getComputedStyle(tiles[2].querySelector('.option-reel')).backgroundColor==='rgb(11, 41, 137)'
+            tiles[2].querySelector('img.option-reel')?.src.endsWith(choices[2].reelImage) && tiles[0].innerText.includes('余量未知')
           """)
         precondition(result as? Bool == true, "Studio options must show their slot, filament, nozzle and actual color")
         _ = try await web.evaluateJavaScript("tiles[0].click(); void 0")
@@ -110,6 +113,22 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
             const body=by('options'), footer=by('pickerConfirm').getBoundingClientRect();
             footer.bottom<=innerHeight && body.scrollHeight>=body.clientHeight && by('pickerRefresh').getBoundingClientRect().left<footer.left
             ""","The compact picker keeps refresh and confirm visible")
+        try await check("""
+            finishPicker(false);setLanguage('zh');original[4]='#FFE900';original[5]='#000000';
+            cards.set(4,{tray:'9',color:'#FFFFFF'});cards.set(5,{tray:'6',color:'#0B2989'});show();
+            const differences=by('swatches').querySelectorAll('.color-difference');
+            const report=by('status').querySelector('.difference-summary').textContent;
+            differences.length===2 && differences[0].closest('button').innerText.includes('槽 9') &&
+            report.includes('槽 9、槽 6') && report.includes('项目配色与所选耗材配色') && !report.includes('耗材 5')
+            ""","The summary identifies the same physical slots as the marked cards")
+        try await check("""
+            editState({token,drafts:[{slot:4,tray:'3',color:'#FFE900'}]});
+            by('swatches').querySelectorAll('.color-difference').length===1 && !by('status').textContent.includes('槽 9') &&
+            by('save').textContent==='保存' && by('close').textContent==='关闭' && !by('saveClose')
+            ""","Drafts immediately update the difference badge and summary")
+        try await check("by('close').click();by('save').click();by('close').disabled && by('save').disabled","Saving locks both buttons")
+        for _ in 0..<30 where !messages.actions.contains("commit") { try await Task.sleep(nanoseconds:10_000_000) }
+        precondition(messages.actions.suffix(2).elementsEqual(["closeWithoutSaving","commit"]))
         print("PASS WebKit two-phase selection, cancel, real refresh requests, stale results, error recovery, language, compact footer, spool warnings, and mode keyboard controls")
     }
 }

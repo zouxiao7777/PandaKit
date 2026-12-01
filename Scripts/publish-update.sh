@@ -15,6 +15,9 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/update"
 cp "$folder/$update" "$stage/update/"
+if [[ "$feed" == stable ]]; then
+    "$root/Scripts/verify-release.sh" "$folder/PandaKit-$version-macOS-arm64.dmg" "$stage/update/$update"
+fi
 "$root/Scripts/sparkle.sh" "$stage/sparkle"
 account=local.pandakit.launcher
 expected=$(plutil -extract SUPublicEDKey raw "$root/Info.plist")

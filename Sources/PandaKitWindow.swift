@@ -13,7 +13,7 @@ final class PandaKitWindow: NSWindow {
         isReleasedWhenClosed = false
     }
 
-    func maximizeOnOpen() {
+    func positionOnOpen(maximized: Bool) {
         collectionBehavior.insert(.fullScreenNone)
         let pointer = NSEvent.mouseLocation
         guard let display = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else {
@@ -23,9 +23,10 @@ final class PandaKitWindow: NSWindow {
         let available = display.visibleFrame
         let width = min(frame.width, available.width * 0.9)
         let height = min(frame.height, available.height * 0.9)
-        restoreFrame = NSRect(x: available.midX - width / 2, y: available.midY - height / 2,
+        let normal = NSRect(x: available.midX - width / 2, y: available.midY - height / 2,
                               width: width, height: height)
-        setFrame(available, display: false)
+        restoreFrame = maximized ? normal : nil
+        setFrame(maximized ? available : normal, display: false)
     }
 
     override func zoom(_ sender: Any?) {

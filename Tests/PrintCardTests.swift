@@ -34,6 +34,12 @@ import AppKit
         let dimmed = try MappingReader(fixtures.appendingPathComponent("h3c-disabled-support.png")).pickerAppearance()
         precondition(blue?.selectable == true && blue?.color == "#0B2989")
         precondition(dimmed?.selectable == false)
+        guard let sector=blue?.reelImage, let bytes=Data(base64Encoded:sector),
+              let bitmap=NSBitmapImageRep(data:bytes), let crop=bitmap.cgImage else { fatalError("Missing Studio reel sector") }
+        let reel=try MappingReader(crop)
+        let filled=reel.pixel(reel.width/2+8, reel.height/5)
+        let empty=reel.pixel(reel.width/2-5, reel.height/5)
+        precondition(filled.hex == "#0B2989" && filled.distance(empty)>100, "Keep both the painted and empty arc from Studio")
         let tile = CGContext(data: nil, width: 208, height: 280, bitsPerComponent: 8, bytesPerRow: 0,
                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
         tile.setFillColor(gray: 0.97, alpha: 1)

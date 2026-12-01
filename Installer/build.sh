@@ -16,7 +16,7 @@ for field in ("SUFeedURL", "SUPublicEDKey", "SUEnableAutomaticChecks", "SUVerify
 info.update(CFBundleName="PandaKit Installer", CFBundleExecutable="PandaKitInstaller", CFBundleIdentifier="local.pandakit.installer")
 Path(sys.argv[2]).write_bytes(plistlib.dumps(info))
 PY
-ditto -c -k --norsrc --noextattr --keepParent "$input" "$dest/Contents/Resources/PandaKit.zip"
+ditto -c -k --sequesterRsrc --keepParent "$input" "$dest/Contents/Resources/PandaKit.zip"
 xcrun swiftc -O -target arm64-apple-macos14.0 "$root"/Installer/*.swift "$root/Sources/PandaKitWindow.swift" -o "$dest/Contents/MacOS/PandaKitInstaller"
 codesign "${signing_options[@]}" "$dest"
 codesign --verify --deep --strict "$dest"

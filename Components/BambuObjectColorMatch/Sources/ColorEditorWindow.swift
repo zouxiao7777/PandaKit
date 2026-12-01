@@ -172,7 +172,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     modeShortcut = PreviewModeShortcut(window:window, web:web)
     window.delegate = self
     window.title = t("对象配色", "Object Color Match")
-    window.maximizeOnOpen()
+    window.positionOnOpen(maximized: true)
     importing = entry.isImport
     updateTitle()
     loadPage()

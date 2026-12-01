@@ -50,7 +50,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         alert.addButton(withTitle:UIString("放弃更改","Discard changes").value)
         return alert.runModal() == .alertSecondButtonReturn
     }
-    func windowShouldClose(_ sender: NSWindow) -> Bool { allowDiscard() }
+    func windowShouldClose(_ sender: NSWindow) -> Bool { !editInProgress }
     private func sendEditState(_ message: UIString? = nil) {
         let changes = drafts.map { slot, change -> [String:Any] in
             ["slot":slot,"tray":change.choice.tray,"color":change.choice.color,"nozzle":change.choice.nozzle]
@@ -108,7 +108,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         else { drafts[slot]=Change(editor:editor,base:base,choice:choice) }
         offered=nil; pickerRequest=nil; sendEditState()
     }
-    @MainActor private func commit(close: Bool) async {
+    @MainActor private func commit() async {
         guard !editInProgress else {return}
         let k=token
         guard let pid=selected?.pid, let id=liveWindowID else {sendEditState(PrintMappingEditor.changed.message);return}
@@ -125,10 +125,8 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
             editInProgress=false
             guard k==token else{return}
             sendEditState(UIString("Studio 中的耗材匹配已核对。","Filament assignments verified in Studio."))
-            if close {
-                window.performClose(nil)
-                if StudioWindow.visible(for:pid)?.id == id { NSRunningApplication(processIdentifier:pid)?.activate(options:[]) }
-            } else {presentWindow()}
+            window.performClose(nil)
+            if StudioWindow.visible(for:pid)?.id == id { NSRunningApplication(processIdentifier:pid)?.activate(options:[]) }
         } catch {
             editInProgress=false
             guard token==k else{return}
@@ -189,7 +187,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         window=PandaKitWindow(size: NSSize(width: 1050, height: 810), minimum: NSSize(width: 440, height: 340))
         window.configurePreviewScroll(web)
         modeShortcut = PreviewModeShortcut(window:window,web:web)
-        window.contentView=web;window.delegate=self;window.maximizeOnOpen()
+        window.contentView=web;window.delegate=self;window.positionOnOpen(maximized: false)
         updateNativeLanguage()
         let args=arguments
         if args.contains("--export"), args.last == "--export" { exportFinished?("Missing export destination."); return }
@@ -384,7 +382,11 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
                let slot=b["slot"] as? Int, let tray=b["tray"] as? String {choose(slot:slot,tray:tray)}
         case "pickerClosed":
             if b["token"] as? String==token, b["request"] as? Int==pickerRequest {offered=nil;pickerRequest=nil}
-        case "commit":if b["token"] as? String==token {Task{@MainActor in await commit(close:b["close"] as? Bool == true)}}
+        case "closeWithoutSaving":
+            guard b["token"] as? String == token, !editInProgress else { return }
+            drafts.removeAll()
+            window.performClose(nil)
+        case "commit":if b["token"] as? String==token {Task{@MainActor in await commit()}}
         case "ams":
             autoRead=true
             Task{@MainActor in capture()}

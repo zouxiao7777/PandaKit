@@ -36,6 +36,18 @@ private final class PreviewScrollInput: NSEvent {
       let web = WKWebView(frame: .zero)
       let window = PandaKitWindow(
         size: NSSize(width: 800, height: 500), minimum: NSSize(width: 400, height: 300))
+      let scrollTestFrame = window.frame
+      if !isMesh {
+        window.positionOnOpen(maximized: false)
+        let normal = window.frame
+        guard let screen = window.screen else { fatalError("Missing preview screen") }
+        precondition(normal.width < screen.visibleFrame.width && normal.height < screen.visibleFrame.height)
+        window.zoom(nil)
+        precondition(window.frame != normal)
+        window.zoom(nil)
+        precondition(window.frame == normal, "Manual zoom should restore the review window to its normal size")
+      }
+      window.setFrame(scrollTestFrame, display: false)
       window.contentView = web
       window.configurePreviewScroll(web)
       window.orderBack(nil)

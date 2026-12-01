@@ -29,11 +29,11 @@ enum AXPrint {
 }
 
 struct PrintSlotOption {
-    let tray: String, material: String, nozzle: String, color: String
+    let tray: String, material: String, nozzle: String, color: String, reelImage: String
     let row: Int
     let enabled: Bool
     let button: AXUIElement
-    var payload: [String:Any] { ["tray":tray,"material":material,"nozzle":nozzle,"color":color,"row":row,"enabled":enabled] }
+    var payload: [String:Any] { ["tray":tray,"material":material,"nozzle":nozzle,"color":color,"row":row,"enabled":enabled,"reelImage":reelImage] }
 }
 
 struct PrintAssignment: Equatable {
@@ -147,7 +147,7 @@ struct PrintMappingEditor {
                           let appearance = try MappingReader(cut).pickerAppearance() else { throw Self.unavailable }
                     options.append(PrintSlotOption(tray: tray, material: lines[1],
                                                    nozzle: lines.dropFirst(2).joined(separator: " "),
-                                                   color: appearance.color,
+                                                   color: appearance.color, reelImage: appearance.reelImage,
                                                    row: Int((frame.minY - rect.minY).rounded()),
                                                    enabled: appearance.selectable && AXPrint.attribute(e,kAXEnabledAttribute) as? Bool == true,
                                                    button: e))

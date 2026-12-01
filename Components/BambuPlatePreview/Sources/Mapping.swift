@@ -68,7 +68,7 @@ struct MappingReader {
     }
     /// In the official picker dimmed tiles still expose AXEnabled. Read the slot
     /// label contrast after the popup animation, and the upper arc of the spool.
-    func pickerAppearance() -> (selectable:Bool, color:String)? {
+    func pickerAppearance() -> (selectable:Bool, color:String, reelImage:String)? {
         guard width >= 32, height >= 32 else { return nil }
         let backdrop = pixel(width/2,height/12)
         guard pixels[4*((height/12)*width+width/2)+3] >= 253, min(backdrop.r,backdrop.g,backdrop.b)>222 else { return nil }
@@ -84,7 +84,13 @@ struct MappingReader {
             let ink = pixel(x,y); return max(ink.r,ink.g,ink.b)<120
         }}
         let spool = median(Int(Double(width)*0.55),Int(Double(height)*0.24),1)
-        return (hasLabelInk,spool.hex)
+        // Keep the sector drawn by Studio, including partial white spools and the external reel.
+        let side = CGFloat(width) * 0.52
+        let reelRect = CGRect(x: (CGFloat(width) - side) / 2, y: CGFloat(height) * 0.365 - side / 2,
+                              width: side, height: side).integral
+        guard let reel = image.cropping(to: reelRect),
+              let png = NSBitmapImageRep(cgImage: reel).representation(using: .png, properties: [:]) else { return nil }
+        return (hasLabelInk, spool.hex, png.base64EncodedString())
     }
     func cards(_ originals:[RGB], includeObscured:Bool=false)->[Card]{
         var found=[Card]()
