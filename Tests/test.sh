@@ -16,7 +16,7 @@ xcrun swiftc Sources/RecentProjects.swift Tests/RecentProjectsTests.swift -o "$t
 xcrun swiftc Sources/SingleInstance.swift Tests/SingleInstanceTests.swift -o "$tmp/single-instance"
 "$tmp/single-instance"
 xcrun swiftc Components/BambuPlatePreview/Sources/{Mapping,Language}.swift Tests/PrintCardTests.swift -o "$tmp/print-cards"
-"$tmp/print-cards" Tests/Fixtures/p1s-cards.png
+"$tmp/print-cards" Tests/Fixtures/p1s-cards.png Tests/Fixtures/h3c-incomplete-cards.png
 if [[ $# -gt 0 ]]; then
     xcrun swiftc Installer/Installation.swift Tests/InstallerRoundTrip.swift -o "$tmp/install-test"
     "$tmp/install-test" "$@"

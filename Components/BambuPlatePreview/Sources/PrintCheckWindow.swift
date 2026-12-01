@@ -20,18 +20,17 @@ final class LocalFiles:NSObject,WKURLSchemeHandler {
     }
     func webView(_ webView:WKWebView,stop task:WKURLSchemeTask){}
 }
-final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WKNavigationDelegate,SCContentSharingPickerObserver {
+final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WKNavigationDelegate {
     let root=fm.temporaryDirectory.appendingPathComponent("plate-preview-"+UUID().uuidString)
     var window:PandaKitWindow!,web:WKWebView!
     var live=[Input](),extra=[Input](),selected:Input?,token="",header:Header?,ready=false
     var pendingURL:URL?,pendingShot:URL?,exportURL:URL?,exportFocus = -1,lastScan=false,actualOnly=false
-    var autoRead=true,hadLiveWindow=false,lastImageHash:SHA256.Digest?,mapRequest=UUID()
+    var autoRead=true,lastImageHash:SHA256.Digest?,mapRequest=UUID()
     var watch:Timer?
-    private var chosenWindow: SCContentFilter?
-    private var pickerToken: String?
-    private var pickerActive = false
-    private var needsWindowChoice = false
-    private let choiceHint = UIString("macOS 未允许这个 PandaKit 副本自动读取窗口。点「选择任务窗口…」，选择 Studio 的「发送打印任务」。", "macOS did not allow this copy of PandaKit to capture automatically. Choose Select Print Window and select Studio’s Send Print Job window.")
+    private var captureDenied = false
+    private var sliceRendered = false
+    private let permissionHint = UIString("macOS 拒绝了 PandaKit 的录屏请求。在系统设置中允许当前安装的 PandaKit，按系统提示重新打开，再点「读取 AMS」。", "macOS denied screen recording for PandaKit. Allow the installed app in System Settings, reopen it if requested, then click Read AMS.")
+    private let waitingForJob = UIString("正在显示项目配色。在这个工程点「打印单盘」打开「发送打印任务」，槽位会自动更新。", "Showing project colors. Open Print Plate in this project. Its AMS assignments will appear automatically.")
     var pendingStudio:pid_t?
     var languageChanged:(() -> Void)?
     var onClose:(() -> Void)?
@@ -93,7 +92,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         if let i=args.firstIndex(of:"--snapshot"),i+1<args.count{pendingShot=URL(fileURLWithPath:args[i+1])}
         if let i=args.firstIndex(of:"--project"),i+1<args.count{pendingURL=URL(fileURLWithPath:args[i+1])}
         watch=Timer.scheduledTimer(withTimeInterval:4,repeats:true){[weak self] _ in
-            guard let self=self,self.autoRead,self.exportURL==nil,self.header != nil,self.selected?.pid != nil,self.pickerToken==nil,(self.chosenWindow != nil || (!self.needsWindowChoice && CGPreflightScreenCaptureAccess())) else{return}
+            guard let self=self,self.autoRead,self.exportURL==nil,self.sliceRendered,self.selected?.pid != nil,!self.captureDenied else{return}
             Task{@MainActor in self.capture(quiet:true)}
         }
         web.load(URLRequest(url:URL(string:"plate://local/index.html")!))
@@ -112,8 +111,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
     }
     func shutdown() {
         watch?.invalidate()
-        stopPicker()
-        chosenWindow=nil
+        sliceRendered=false
         autoRead=false
         token=UUID().uuidString
         mapRequest=UUID()
@@ -123,9 +121,18 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
     func openStudio(_ pid:pid_t?) {
         live=liveInputs()
         guard let pid else { refresh(keep:true);return }
-        if let item=live.first(where:{$0.pid==pid}) { list(item.id);load(item) }
+        let plates = live.filter { $0.pid == pid }
+        var current = plates.first
+        if plates.count > 1, let grams = PrintTaskWindow.visible(in: pid)?.grams {
+            let matches = plates.filter { plate in
+                guard let header = try? Header(plate.url), let weight = header.grams else { return false }
+                return abs(grams - weight) <= 0.025 + Double(header.slots.count) * 0.005
+            }
+            if matches.count == 1 { current = matches[0] }
+        }
+        if let item=current { list(item.id);load(item) }
         else {
-            selected=nil; header=nil; token=UUID().uuidString; mapRequest=UUID()
+            selected=nil; sliceRendered=false; header=nil; token=UUID().uuidString; mapRequest=UUID()
             list(""); call("loading",token);call("loaded",["token":token,"error":UIString("当前工程还没有可核对的切片。请先在 Studio 切片。","Slice this project in Studio before checking its colors.").payload])
         }
     }
@@ -134,7 +141,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         live=liveInputs()
         let next=(keep ? all.first{$0.id==selected?.id}:nil) ?? (pendingStudio == nil ? all.first : live.first{$0.pid==pendingStudio})
         list(next?.id ?? "")
-        if let next=next{load(next)}else{selected=nil;token=UUID().uuidString;call("loading",token);call("loaded",["token":token])}
+        if let next=next{load(next)}else{selected=nil;sliceRendered=false;header=nil;token=UUID().uuidString;call("loading",token);call("loaded",["token":token])}
     }
     func openFile(_ u:URL){
         let same=live.filter{$0.origin?.standardizedFileURL==u.standardizedFileURL}
@@ -149,10 +156,9 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
     }
     func date(_ d:Date)->String{let f=DateFormatter();f.dateFormat="MM-dd HH:mm:ss";return f.string(from:d)}
     func load(_ item:Input){
-        stopPicker()
-        chosenWindow=nil
+        sliceRendered=false
         let previous=token
-        lastImageHash=nil;hadLiveWindow=false;autoRead=true;mapRequest=UUID();selected=item;token=UUID().uuidString;header=nil;let k=token
+        captureDenied=false;lastImageHash=nil;autoRead=true;mapRequest=UUID();selected=item;token=UUID().uuidString;header=nil;let k=token
         let dir=root.appendingPathComponent(k),base="plate://local/work/"+k+"/"
         call("loading",k)
         let helper=Bundle.main.url(forAuxiliaryExecutable:"plate-paths")!
@@ -185,7 +191,16 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
             do{
                 defer{if u.deletingLastPathComponent()==self.root,u.lastPathComponent.hasPrefix("window-"){try? fm.removeItem(at:u)}}
                 let cards=try MappingReader(u).read(colors:h.colors,slots:h.slots,grams:h.grams)
-                DispatchQueue.main.async{if k==self.token && self.mapRequest==request{self.call("mapped",["token":k,"cards":cards,"stamp":["source":source,"date":date]]);if self.exportURL != nil {self.call("saveImage",["focus":self.exportFocus,"single":self.actualOnly])}}}
+                DispatchQueue.main.async {
+                    guard k == self.token, self.mapRequest == request else { return }
+                    self.call("mapped", ["token":k, "cards":cards, "stamp":["source":source,"date":date]])
+                    guard self.exportURL != nil else { return }
+                    if cards.contains(where: { $0["unassigned"] as? Bool == true }) {
+                        self.exportError(UIString("此盘还有耗材未分配槽位。","This plate still has unassigned filaments.").value)
+                    } else {
+                        self.call("saveImage",["focus":self.exportFocus,"single":self.actualOnly])
+                    }
+                }
             }catch{DispatchQueue.main.async{if k==self.token && self.mapRequest==request{self.call("mapFailed",UIString(error:error).payload);self.exportError(error.localizedDescription)}}}
         }
     }
@@ -193,35 +208,35 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         guard let pid=selected?.pid else{notice(UIString("打开运行中工程的切片后可读取窗口，也可导入此盘的发送窗口截图。", "Select a slice from an open Studio project to read its window, or import a screenshot for this plate."));return}
         guard !lastScan else{return};lastScan=true
         let k=token
-        if !quiet{lastImageHash=nil;call("mapPending",UIString("正在读取 Bambu Studio 发送窗口…", "Reading the Bambu Studio print window…").payload)}
+        if !quiet{captureDenied=false;lastImageHash=nil;call("mapPending",UIString("正在读取 Bambu Studio 发送窗口…", "Reading the Bambu Studio print window…").payload)}
         Task{
             defer{lastScan=false}
             do{
-                let filter: SCContentFilter
-                if let chosenWindow {
-                    filter = chosenWindow
-                } else {
-                    let list = try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
-                    guard k==token && autoRead else { return }
-                    let wins = list.windows.filter {
-                        $0.owningApplication?.processID == pid && Self.isSendWindow($0)
+                // Ask ScreenCaptureKit directly. A legacy CoreGraphics preflight can be
+                // negative even when ScreenCaptureKit can read the authorized window.
+                let content = try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:false)
+                guard k==token && autoRead else { return }
+                let owned = content.windows.filter { $0.owningApplication?.processID == pid }
+                var windows = owned.filter { $0.isOnScreen && PrintTaskWindow.isTaskTitle($0.title ?? "") }
+                if windows.isEmpty, let task = PrintTaskWindow.visible(in: pid) {
+                    windows = owned.filter {
+                        let title = $0.title ?? ""
+                        return (title.isEmpty || PrintTaskWindow.isTaskTitle(title)) && task.matches($0.frame)
                     }
-                    if wins.isEmpty && quiet && exportURL==nil {
-                        if hadLiveWindow {
-                            hadLiveWindow=false;lastImageHash=nil;mapRequest=UUID()
-                            call("mapFailed",UIString("发送窗口已关闭。重新打开后会自动读取。","The print window is closed. It will be read again when reopened.").payload)
-                        }
-                        return
-                    }
-                    guard wins.count==1 else { throw PreviewError("请在当前工程打开「发送打印任务」，或点「选择任务窗口…」指定窗口。","Open Send Print Job in the current project or use Select Print Window.") }
-                    filter = SCContentFilter(desktopIndependentWindow:wins[0])
                 }
+                guard windows.count == 1 else {
+                    let message = windows.isEmpty ? waitingForJob : UIString("此工程有多个发送窗口。请保留要核对的任务后重试。","This project has multiple print windows. Keep the one to check open and retry.")
+                    lastImageHash=nil;mapRequest=UUID()
+                    call("mapFailed",message.payload)
+                    exportError(message.value)
+                    return
+                }
+                let filter = SCContentFilter(desktopIndependentWindow:windows[0])
                 let c=SCStreamConfiguration()
                 c.ignoreShadowsSingleWindow = true
                 c.width=Int(filter.contentRect.width*CGFloat(filter.pointPixelScale));c.height=Int(filter.contentRect.height*CGFloat(filter.pointPixelScale));c.showsCursor=false
                 let im=try await SCScreenshotManager.captureImage(contentFilter:filter,configuration:c)
                 guard k==token && autoRead else{return}
-                hadLiveWindow=true
                 guard let bytes=NSBitmapImageRep(cgImage:im).representation(using:.png,properties:[:]) else{throw PreviewError("未取得窗口图像", "The window image could not be captured.")}
                 let digest=SHA256.hash(data:bytes)
                 if lastImageHash==digest{return};lastImageHash=digest
@@ -232,74 +247,14 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
                 mapRequest=UUID();lastImageHash=nil
                 let e = error as NSError
                 if e.domain == SCStreamErrorDomain && e.code == SCStreamError.Code.userDeclined.rawValue {
-                    needsWindowChoice = true
-                    chosenWindow = nil
-                    call("mapFailed",choiceHint.payload)
-                    exportError(choiceHint.value)
-                    if !quiet { chooseWindow() }
+                    captureDenied = true
+                    call("captureDenied",permissionHint.payload)
+                    exportError(permissionHint.value)
                 } else {
-                    if chosenWindow != nil { chosenWindow=nil;needsWindowChoice=true }
                     call("mapFailed",UIString(error:error).payload)
                     exportError(error.localizedDescription)
                 }
             }
-        }
-    }
-    private static func isSendWindow(_ window: SCWindow) -> Bool {
-        let title = window.title?.lowercased() ?? ""
-        return ["发送打印任务","發送列印任務","send print job","send print task"].contains { title.contains($0) }
-    }
-    private func chooseWindow() {
-        guard selected?.pid != nil,header != nil else {
-            notice(UIString("请先选择运行中工程的切片。","Select a sliced plate from a running project first."))
-            return
-        }
-        if pickerToken != nil { return }
-        pickerToken=token
-        let picker=SCContentSharingPicker.shared
-        var options=SCContentSharingPickerConfiguration()
-        options.allowedPickerModes = .singleWindow
-        options.excludedBundleIDs = [Bundle.main.bundleIdentifier ?? "local.pandakit.launcher"]
-        options.allowsChangingSelectedContent = false
-        picker.defaultConfiguration=options
-        if !pickerActive { picker.add(self); pickerActive = true }
-        picker.isActive=true
-        picker.present(using:.window)
-    }
-    private func stopPicker() {
-        guard pickerActive else { return }
-        pickerActive=false
-        pickerToken=nil
-        let picker=SCContentSharingPicker.shared
-        picker.remove(self)
-        picker.isActive=false
-    }
-    func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
-        DispatchQueue.main.async {
-            guard self.pickerToken == self.token else { return }
-            self.pickerToken=nil
-            if #available(macOS 15.2, *) {
-                // A user-selected single-window filter can omit its window list or
-                // title when broad Screen Recording access is unavailable. The
-                // card colors and slice weight are validated after capture.
-                let owners = filter.includedWindows.compactMap { $0.owningApplication?.processID }
-                guard !owners.contains(where: { $0 != self.selected?.pid }) else {
-                    if self.chosenWindow == nil { self.stopPicker() }
-                    self.call("mapFailed",UIString("请选择当前切片所属 Studio 工程的「发送打印任务」窗口。","Select the Send Print Job window of the Studio project containing this slice.").payload)
-                    return
-                }
-            }
-            self.chosenWindow=filter;self.autoRead=true;self.lastImageHash=nil
-            self.capture()
-        }
-    }
-    func contentSharingPicker(_ picker:SCContentSharingPicker,didCancelFor stream:SCStream?) {
-        DispatchQueue.main.async { self.pickerToken=nil; if self.chosenWindow == nil { self.stopPicker() } }
-    }
-    func contentSharingPickerStartDidFailWithError(_ error:Error) {
-        DispatchQueue.main.async {
-            self.stopPicker()
-            self.notice(UIString(error:error))
         }
     }
     func save(_ b:[String:Any]){
@@ -318,8 +273,8 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         case "rendered":
             guard b["token"] as? String==token else{return}
             if let u=pendingShot{pendingShot=nil;autoRead=false;mapImage(u,source:"supplied",date:date(mtime(u)))}
-            else if CGPreflightScreenCaptureAccess(), selected?.pid != nil {Task{@MainActor in capture(quiet:true)}}
-            else{if selected?.pid != nil { notice(choiceHint) };exportError(UIString("当前无法读取实时窗口，请提供 --snapshot 发送窗口截图。","The live window is unavailable. Supply a print window screenshot with --snapshot.").value)}
+            else if selected?.pid != nil {sliceRendered=true; Task{@MainActor in capture(quiet:true)}}
+            else {exportError(UIString("此文件没有实时任务窗口，请提供 --snapshot 发送窗口截图。","This file has no live print window. Supply a screenshot with --snapshot.").value)}
         case "language":
             if let raw=b["value"] as? String, let language=InterfaceLanguage(rawValue:raw) {
                 UserDefaults.standard.set(language.rawValue,forKey:InterfaceLanguage.preference)
@@ -330,9 +285,9 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         case "shot":panel(true)
         case "ams":
             autoRead=true
-            if chosenWindow==nil && (needsWindowChoice || !CGPreflightScreenCaptureAccess()) { chooseWindow() }
-            else { Task{@MainActor in capture()} }
-        case "chooseWindow":chooseWindow()
+            Task{@MainActor in capture()}
+        case "screenSettings":
+            if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {NSWorkspace.shared.open(url)}
         case "select":if let id=b["id"] as? String,let input=all.first(where:{$0.id==id}){load(input)}
         case "fullscreen":window.toggleFullScreen(nil)
         case "save":save(b)

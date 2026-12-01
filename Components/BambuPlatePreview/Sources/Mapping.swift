@@ -40,13 +40,14 @@ private let digits:[(String,[Bool])] = {
 struct Card {
     let x:Int,y:Int,w:Int,source:RGB,target:RGB
     let compact:Bool
+    let unassigned:Bool
 }
 struct MappingReader {
     let image:CGImage, width:Int,height:Int
     var pixels:[UInt8]
     init(_ url:URL)throws {
         guard let src=CGImageSourceCreateWithURL(url as CFURL,nil),let im=CGImageSourceCreateImageAtIndex(src,0,nil),
-              im.width<=10000,im.height<=10000,im.width*im.height<=40_000_000 else{throw PreviewError("无法读取窗口截图。", "The window screenshot could not be read.")}
+              im.width>=5,im.height>=5,im.width<=10000,im.height<=10000,im.width*im.height<=40_000_000 else{throw PreviewError("无法读取窗口截图。", "The window screenshot could not be read.")}
         image=im;width=im.width;height=im.height
         var bytes=[UInt8](repeating:0,count:width*height*4)
         let ok=bytes.withUnsafeMutableBytes { raw -> Bool in
@@ -69,8 +70,9 @@ struct MappingReader {
             func px(_ t:Double)->Int{x+Int((t*scale).rounded())}
             func py(_ t:Double)->Int{y+Int((t*scale).rounded())}
             guard px(90)<width,py(52)<height,py(-18)>0 else{return}
-            let orig=median(px(78),py(-10),1)
-            guard originals.contains(where:{$0.distance(orig)<15}),pixel(px(10),py(-10)).distance(orig)<14 else{return}
+            // Sample both edges away from the centered material name (e.g. Sup.PLA).
+            let orig=median(px(7),py(-6),1)
+            guard originals.contains(where:{$0.distance(orig)<15}),median(px(85),py(-6),1).distance(orig)<14 else{return}
             // The wheel has a thin outline on each side of a solid spool swatch.
             let target=median(px(19),py(15),1)
             guard pixel(px(19),py(13)).distance(target)<13,pixel(px(19),py(17)).distance(target)<13 else{return}
@@ -83,8 +85,10 @@ struct MappingReader {
             for i in px(8)...px(83){let value=pixel(i,py(30)).distance(base)>25;if old != value{changes+=1;old=value}}
             // A second independent anchor is the neutral bottom border at 84 DIP.
             var border=false
+            var warningBorder=false
             for off in 60...67 where py(Double(off))<height{
                 let c=pixel(px(70),py(Double(off)))
+                if c.r>180 && c.g<85 && c.b<90 {warningBorder=true}
                 if c.distance(RGB(172,172,172))<14 || c.distance(RGB(0,174,66))<40 {border=true}
             }
             // Single-nozzle P1S cards end just below the AMS row. Hotend
@@ -96,9 +100,19 @@ struct MappingReader {
                         || c.distance(RGB(0,174,66))<40
                 }
             }
-            guard compact || border || changes>=5 else{return}
+            // Studio replaces the spool and slot number with a red circled ! for an unassigned filament.
+            func hasWarningInk(_ offsets: ClosedRange<Int>) -> Bool {
+                offsets.contains { dx in
+                    (12...18).contains { dy in
+                        let ink=pixel(px(Double(dx)),py(Double(dy)))
+                        return ink.r>155 && ink.r-ink.g>100 && ink.r-ink.b>100
+                    }
+                }
+            }
+            let unassigned=warningBorder && hasWarningInk(5...11) && hasWarningInk(13...21) && hasWarningInk(23...30)
+            guard compact || border || changes>=5 || unassigned else{return}
             if found.contains(where:{abs($0.x-x)<Int(5*scale)+2 && abs($0.y-y)<Int(4*scale)+1}){return}
-            found.append(Card(x:x,y:y,w:w,source:orig,target:target,compact:compact))
+            found.append(Card(x:x,y:y,w:w,source:orig,target:target,compact:compact,unassigned:unassigned))
         }
         for y in 2..<(height-2){
             var start = -1
@@ -184,6 +198,7 @@ struct MappingReader {
         if let g=grams{try verifyWeight(g,matches[0][0])}
         var trayColors=[String:RGB]()
         return try zip(slots,matches[0]).map{slot,c in
+            if c.unassigned {return ["slot":slot,"unassigned":true]}
             guard let label=label(c) else{throw PreviewError("耗材 \(slot+1) 的槽号未能确认。请使用清晰、完整的发送窗口截图。", "Could not confirm the AMS slot for filament \(slot+1). Import a clear screenshot of the entire Send Print Job window.")}
             if let other=trayColors[label],other.distance(c.target)>12{throw PreviewError("同一槽号出现两种颜色，无法确认本次映射。", "Two colors were detected for the same AMS slot. Check the mapping in Studio.")}
             trayColors[label]=c.target

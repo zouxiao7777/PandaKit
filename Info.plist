@@ -5,8 +5,8 @@
 <key>CFBundleName</key><string>PandaKit</string>
 <key>CFBundleIdentifier</key><string>local.pandakit.launcher</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>47</string>
-<key>CFBundleShortVersionString</key><string>0.8.37</string>
+<key>CFBundleVersion</key><string>48</string>
+<key>CFBundleShortVersionString</key><string>0.8.38</string>
 <key>CFBundleIconFile</key><string>PandaKit.icns</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSScreenCaptureUsageDescription</key><string>PandaKit 读取当前 Bambu Studio 窗口中的对象名称或打印任务耗材卡，用于对象配色和打印配色核对。</string>
