@@ -4,17 +4,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>PandaKit</title>
         <item>
-            <title>0.8.48</title>
-            <pubDate>Wed, 02 Dec 2026 06:24:59 +0800</pubDate>
-            <sparkle:fullReleaseNotesLink>https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.48</sparkle:fullReleaseNotesLink>
-            <sparkle:version>58</sparkle:version>
-            <sparkle:shortVersionString>0.8.48</sparkle:shortVersionString>
+            <title>0.8.55</title>
+            <pubDate>Thu, 03 Dec 2026 02:00:42 +0800</pubDate>
+            <sparkle:fullReleaseNotesLink>https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.55</sparkle:fullReleaseNotesLink>
+            <sparkle:version>65</sparkle:version>
+            <sparkle:shortVersionString>0.8.55</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.48/PandaKit-0.8.48-update.zip" length="4059992" type="application/octet-stream" sparkle:edSignature="RJueUnCEVe1luf1f0MGRCR5brJkfONr3BdgYLawQZvXEW/SwEmzKzujoMih4Glf2QZZnXkhyk8xxsbUFg/9oBA=="></enclosure>
+            <enclosure url="https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.55/PandaKit-0.8.55-update.zip" length="4082654" type="application/octet-stream" sparkle:edSignature="STwLhhOo2GPuQGlP6ebAPlQPuzEuGWEUWHOTJP6yBrptdtal1W/f1xjIVwSUz4LmQIv8qQk0L9uaA3/Bb6AMDg=="></enclosure>
         </item>
     </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 5dK28ZVOhxVENQbsY08lGHOhmbLOUyLfMwror3K9CusKBv1ai6Tn7lqYTrRiqerkL8Hucw6phHet/Byjg+cCDg==
+edSignature: b/m9UAcd3F9op5nIa3nHVbDZi1993J+GlfDstjf8W8aKfxpwTPbCU+3dtumRMhyhTzsseZfyrwfJD40K7dCrDQ==
 length: 1269
 -->
