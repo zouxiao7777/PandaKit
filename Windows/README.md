@@ -1,0 +1,37 @@
+# PandaKit for Windows
+
+[Windows x64 安装包 / Download the installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.51/PandaKit-0.8.51-Windows-x64-Setup.exe) · [发布说明与 SHA-256 / Release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.51)
+
+## 安装和使用
+
+1. 在 Windows 10（1809 或更高版本）或 Windows 11 x64 上运行安装包，从开始菜单打开 **PandaKit**。安装到当前用户目录，可通过 Windows 的「已安装的应用」卸载。安装包未做 Authenticode 代码签名，SmartScreen 可能会提示发布者未知。
+2. **导入模型并配色**。拖入模型，简化颜色，在三维预览中按颜色、局部区域或对象选择，再匹配单色或混色耗材。可使用示例耗材，也可从已保存的 Studio 工程读取。导出的 3MF 可以重新编辑或用 Studio 打开。3MF、AMF 和已切片文件可直接读取。OBJ、STL、GLB、glTF、PLY、SVG 和 FBX 需要 Blender。若安装在自定义目录，在「设置」中选择 `blender.exe`。STEP/STP 还需要在设置中选择装有 `cadquery-ocp` 的 Python。
+3. **编辑 3MF 工程对象**。选择已经在 Bambu Studio 保存的工程，再按名称选择一个或多个对象。可以另存副本，或写回原工程。写回会检查文件是否已被其他程序修改，并在工程旁生成「调色前」备份。
+4. **读取 AMS 耗材**。在编辑器的耗材来源中选择「连接局域网打印机」，填写设备 LAN IP、序列号、机型和 LAN 访问码。需要打印机允许局域网状态读取，并安装含打印机证书和机型预设的 Bambu Studio。访问码只在当次读取时使用。若设备仅允许云连接，可使用 Studio 工程中保存的耗材列表。
+5. **打印配色核对**。打开 `.gcode` 或已切片的 `.gcode.3mf`，选择打印盘，点「核对耗材卡」。可选 Studio 的发送窗口，或打开该盘的完整截图。PandaKit 会尝试从耗材卡采样线盘颜色。请对照发送窗口确认槽号和颜色，然后对比外表面路径或导出核对图。实际打印槽位请在 Studio 发送窗口中修改。
+6. **自动保存**。先在 Studio 手动保存一次 3MF，在 PandaKit 工作台刷新并选择该工程，然后设置间隔或点「立即保存」。使用自定义菜单的 Studio 版本在该工程位于前台时接受定时保存。切换到其他工程、编辑文字或打开模态对话框时会推迟。PandaKit 运行期间可通过悬浮工具栏打开这些工具。
+
+## Installation and use
+
+Run the x64 installer on Windows 10 version 1809 or later, or Windows 11. Launch **PandaKit** from Start. It installs for the current user and can be removed in Windows Settings. The installer is unsigned. SmartScreen may display an unknown-publisher warning.
+
+- **Import and match colors** opens the shared 0.8.51 editor with linked 3D views, color simplification, surface and object selection, filament matching and mixing. Export a 3MF or open the export in Studio. Blender is required for OBJ, STL, GLB/glTF, PLY, SVG and FBX. For STEP/STP, also select a Python interpreter with `cadquery-ocp` in Settings. The 3MF, AMF and sliced-plate workflows run with the included engine.
+- **Recolor objects** opens a saved Studio 3MF. Select objects by name, then save a copy or apply the colors with a backup and a concurrent-change check.
+- **Connect to a LAN printer** in the filament menu uses the IP address, serial number, model and LAN access code displayed by the printer. Studio supplies the printer CA certificates and installed filament profiles. The access code stays in memory for the request. Use a saved Studio project to supply filaments for a cloud-only printer.
+- **Print color check** opens exported G-code or a sliced 3MF. Choose a plate and capture the corresponding Studio send dialog or open a screenshot. Confirm the slot labels and spool colors, compare the exterior toolpaths and export a PNG. Make print-job slot changes in Studio.
+- **AutoSave** targets a running Studio project that has been saved as a 3MF. Select it in the workspace. Studio builds with a custom File menu receive their timed save shortcut when the bound window is in the foreground. Saving waits while a dialog or text control has focus.
+
+## Build and verify
+
+Use an x64 Visual Studio developer PowerShell with MSVC, Python 3.12 and Inno Setup 6. From the repository root, run the following commands.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r Windows/requirements.txt
+.\Windows\build.ps1
+```
+
+The installer is written to `dist/windows`. CI installs it into a path containing Chinese characters, opens the installed GUI, imports a model, exports and reopens its 3MF, renders a G-code plate, then uninstalls the application. The integration job runs the shared import and mixing tests with the official Windows distributions of Blender and Studio. [Windows build workflow](../.github/workflows/windows.yml)
+
+PandaKit uses dynamically loaded PySide6 and Qt 6.10.2. Their distribution metadata and license notices ship with the application. The corresponding Qt and PySide sources are available from the Qt Project. [Qt sources](https://download.qt.io/archive/qt/6.10/6.10.2/submodules/) · [PySide sources](https://code.qt.io/cgit/pyside/pyside-setup.git/tag/?h=v6.10.2)

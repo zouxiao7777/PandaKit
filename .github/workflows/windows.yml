@@ -68,3 +68,37 @@ jobs:
           name: PandaKit-Windows-x64
           path: dist/windows/*
           if-no-files-found: error
+  integrations:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: Windows/requirements.txt
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Test with official Studio and Blender for Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tools = "$env:RUNNER_TEMP/pandakit-tools"
+          New-Item -ItemType Directory -Force $tools | Out-Null
+          gh release download v02.09.02.62 --repo bambulab/BambuStudio -p '*win*.zip' -D $tools
+          if ($LASTEXITCODE) { throw 'Studio download failed' }
+          7z x (Get-Item "$tools/*win*.zip").FullName "-o$tools/studio" -y -bso0
+          if ($LASTEXITCODE) { throw 'Studio extraction failed' }
+          $env:PANDAKIT_STUDIO_DIR = (Get-ChildItem "$tools/studio" -Recurse -Filter bambu-studio.exe | Select-Object -First 1).DirectoryName
+          if (!$env:PANDAKIT_STUDIO_DIR) { throw 'Studio executable missing' }
+          curl.exe -fsSL --retry 3 https://download.blender.org/release/Blender5.0/blender-5.0.1-windows-x64.zip -o "$tools/blender.zip"
+          if ($LASTEXITCODE) { throw 'Blender download failed' }
+          7z x "$tools/blender.zip" "-o$tools/blender" -y -bso0
+          if ($LASTEXITCODE) { throw 'Blender extraction failed' }
+          $env:PANDAKIT_BLENDER = (Get-ChildItem "$tools/blender" -Recurse -Filter blender.exe | Select-Object -First 1).FullName
+          python -m pip install -r Windows/requirements.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./Windows/build.ps1 -EnginesOnly
+          python Windows/check_integrations.py

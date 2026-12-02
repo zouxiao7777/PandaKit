@@ -1,3 +1,4 @@
+param([switch]$EnginesOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $engine = 'Components/BambuObjectColorMatch/Engine'
@@ -7,6 +8,7 @@ foreach ($name in @('regions','color-mixer','plate-paths')) {
     & cl /nologo /std:c++17 /EHsc /MT /O2 /utf-8 $source "/Fe:$engine/$name.exe" "/Fo:build/windows/$name.obj"
     if ($LASTEXITCODE -ne 0) { throw "C++ build failed: $name" }
 }
+if ($EnginesOnly) { return }
 python -c "from PIL import Image; Image.open('Assets/PandaKit.png').resize((256,256),Image.Resampling.LANCZOS).save('build/windows/PandaKit.ico')"
 if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }
 python -m PyInstaller --noconfirm --clean Windows/PandaKit.spec

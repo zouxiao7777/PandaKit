@@ -1,6 +1,8 @@
 # PandaKit
 
-[简体中文](README.md) · [Installation and updates](#install) · [Bambu Studio Services menu](#studio-services) · [Download the macOS release](https://github.com/zouxiao7777/PandaKit/releases/latest) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
+[简体中文](README.md) · [Installation and updates](#install) · [Bambu Studio Services menu](#studio-services) · [Download the macOS release](https://github.com/zouxiao7777/PandaKit/releases/latest) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues) · [Windows x64 installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.51/PandaKit-0.8.51-Windows-x64-Setup.exe)
+
+The Windows edition uses the 0.8.51 color workspace and supports model coloring, 3MF object editing, print color checks and Studio project AutoSave. [Windows installation and usage](Windows/README.md)
 
 > 🐼 “Ever since I was little, I’ve wanted to have my photo taken in color.”
 

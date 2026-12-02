@@ -5,7 +5,7 @@ from pathlib import Path
 
 def default_studio():
     if os.name == "nt":
-        return Path(os.environ["ProgramFiles"]) / "Bambu Studio"
+        return Path(os.environ.get("PANDAKIT_STUDIO_DIR") or Path(os.environ["ProgramFiles"]) / "Bambu Studio")
     return Path("/Applications/BambuStudio.app")
 
 
