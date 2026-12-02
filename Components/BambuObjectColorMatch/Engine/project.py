@@ -4,13 +4,13 @@ from array import array
 from collections import defaultdict
 from functools import lru_cache
 from itertools import count
+from studio_paths import helper
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
 from xml.etree import ElementTree as ET
 from xml.parsers import expat
 from zipfile import ZipFile, ZIP_DEFLATED
 import copy
-import fcntl
 import hashlib
 import json
 import os
@@ -352,7 +352,7 @@ def extract(src, object_id, out, *, regions=True):
     slots = np.memmap(out / "slots.bin", "u1", "r")
     n = 0
     if regions:
-        binary = Path(__file__).with_name("regions")
+        binary = helper("regions")
         subprocess.run([str(binary), str(out)], check=True)
         labels = np.memmap(out / "regions.bin", "<u4", "r")
         n = int(labels.max()) + 1
@@ -681,7 +681,13 @@ def apply(src, out, request, destination=None, writer=None):
         "bambu-model-colors-" + hashlib.sha256(os.fsencode(src)).hexdigest() + ".lock"
     )
     with lock.open("a+b") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        if os.name == "nt":
+            import msvcrt
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX)
         stamp = load(out / "session.json")["hash"]
 
         def check():
@@ -705,7 +711,7 @@ def apply(src, out, request, destination=None, writer=None):
                 if z.testzip():
                     raise ValueError("Archive verification failed")
             shutil.copystat(src, tmp)
-            with tmp.open("rb") as f:
+            with tmp.open("r+b") as f:
                 os.fsync(f.fileno())
             backup = None
             if destination == src:

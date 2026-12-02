@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cctype>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <limits>
@@ -72,7 +73,7 @@ class Reader {
         }
     }
 public:
-    explicit Reader(const char *path): out(path,std::ios::binary) {out.exceptions(std::ios::badbit|std::ios::failbit);}
+    explicit Reader(const std::filesystem::path &path): out(path,std::ios::binary) {out.exceptions(std::ios::badbit|std::ios::failbit);}
     void line(std::string &s) {
         if (s.empty()) return;
         if (s.back()=='\r') s.pop_back();
@@ -120,10 +121,15 @@ public:
     }
     void finish(){out.close(); if(!count) throw std::runtime_error("no_surface");}
 };
-int main(int argc,char **argv) {
+#ifdef _WIN32
+int wmain(int argc, wchar_t **argv)
+#else
+int main(int argc, char **argv)
+#endif
+{
     if(argc!=3) return 2;
     try {
-        std::ifstream input(argv[1]); if(!input) throw std::runtime_error("cannot_open");
+        std::ifstream input{std::filesystem::path(argv[1])}; if(!input) throw std::runtime_error("cannot_open");
         Reader reader(argv[2]); std::string line;
         while(std::getline(input,line)) reader.line(line);
         if(input.bad()) throw std::runtime_error("read_interrupted");

@@ -1,0 +1,78 @@
+"""Exercise the installed desktop app with a private fixture and real web views."""
+import json
+import time
+from pathlib import Path
+from zipfile import ZipFile
+
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QFileDialog
+
+
+def exercise(home, report):
+    directory = report.parent / "PandaKit 测试"
+    directory.mkdir(exist_ok=True)
+    source = directory / "样件.amf"
+    source.write_text("""<amf unit="millimeter"><object id="1"><mesh><vertices>""" +
+        "".join(f"<vertex><coordinates><x>{x}</x><y>{y}</y><z>{z}</z></coordinates></vertex>" for x,y,z
+                in ((0,0,0),(10,0,0),(0,10,0),(0,0,10))) + "</vertices><volume>" +
+        "".join(f"<triangle><v1>{a}</v1><v2>{b}</v2><v3>{c}</v3></triangle>" for a,b,c
+                in ((0,1,2),(0,1,3),(1,2,3),(0,2,3))) + "</volume></mesh></object></amf>", encoding="utf-8")
+    out = directory / "配色.3mf"
+    slice_path = directory / "切片.gcode"
+    slice_path.write_text("; filament_colour = #FF0000\n; filament_type = PLA\n; filament: 1\n"
+                          "; FEATURE: Outer wall\nM83\nG1 X1 Y1 Z0.2\nG1 X10 E1\nG1 Y10 E1\n",encoding="ascii")
+    original_save = QFileDialog.getSaveFileName
+    QFileDialog.getSaveFileName = lambda *args:(str(out), "3MF")
+    editor = home.open_file(source)
+    started = time.monotonic()
+    checks = []
+    def finish(err=None):
+        QFileDialog.getSaveFileName = original_save
+        report.write_text(json.dumps(dict(checks=checks, error=err),ensure_ascii=False),encoding="utf-8")
+        QApplication.exit(1 if err else 0)
+    def poll():
+        if time.monotonic() - started > 90:
+            editor.page.runJavaScript("document.body.innerText.slice(-1400)", lambda msg:finish(f"Timeout: {msg}"))
+            return
+        if len(checks) == 0:
+            editor.page.runJavaScript("typeof hasGeometry!=='undefined' && hasGeometry && !!paletteID && groups.length>0", imported)
+        elif len(checks) == 1:
+            if editor.result == out:
+                try:
+                    with ZipFile(out) as archive:
+                        assert archive.testzip() is None and "Metadata/color_match.json" in archive.namelist()
+                    checks.append("export 3MF through editor")
+                    switch("restore")
+                except Exception as exc:
+                    finish(str(exc))
+                    return
+            else:
+                later()
+        elif len(checks) == 2:
+            editor.page.runJavaScript("typeof restored!=='undefined' && restored && hasGeometry", restored)
+        else:
+            editor.page.runJavaScript("typeof pathOK!=='undefined' && pathOK && viewer.count>0", rendered)
+    def switch(kind):
+        nonlocal editor
+        editor = home.open_file(out if kind=="restore" else slice_path)
+        later()
+    def later():
+        QTimer.singleShot(300,poll)
+    def imported(ok):
+        if ok:
+            checks.append("load mesh, palette and WebGL views")
+            editor.page.runJavaScript("document.getElementById('step2').click();document.getElementById('save').click()")
+        later()
+    def restored(ok):
+        if ok:
+            checks.append("reopen color assignments")
+            switch("plate")
+        else:
+            later()
+    def rendered(ok):
+        if ok:
+            checks.append("render sliced G-code toolpaths")
+            finish()
+        else:
+            later()
+    later()

@@ -3,6 +3,7 @@ from bisect import bisect_right
 from collections import defaultdict
 from itertools import combinations
 import json
+from studio_paths import default_studio, helper, resources, support_dir
 from pathlib import Path
 import re
 import subprocess
@@ -11,7 +12,7 @@ import numpy as np
 from filament_names import color_catalog
 from mix_config import MIX_DEFAULTS, expand, slot_value
 
-DEFAULT_STUDIO = Path("/Applications/BambuStudio.app")
+DEFAULT_STUDIO = default_studio()
 
 
 def family(cfg, i):
@@ -39,7 +40,7 @@ def annotate(rows, cfg):
 
 
 def catalog(studio):
-    path = studio / "Contents/Resources/filament_mixing/standard_color_recipes.json"
+    path = resources(studio) / "filament_mixing/standard_color_recipes.json"
     if not path.exists():
         return {}
     result = {}
@@ -98,8 +99,8 @@ def predictions(recipes, rows, table):
             lines.append(" ".join(f"{h[1:]} {w}" for h,w in parts))
             missing.append(i)
     if lines:
-        helper = Path(__file__).with_name("color-mixer")
-        proc = subprocess.run([str(helper)],input="\n".join(lines)+"\n",text=True,capture_output=True,check=True)
+        binary = helper("color-mixer")
+        proc = subprocess.run([str(binary)],input="\n".join(lines)+"\n",text=True,capture_output=True,check=True)
         for i,h in zip(missing,proc.stdout.splitlines(), strict=True):
             output[i] = (h,"predicted")
     return output
@@ -204,7 +205,7 @@ def set_recipe(cfg, index, slots, ratios, color):
 
 def kit_template(cfg, studio, out):
     from session_presets import export_session
-    roots = [Path.home()/"Library/Application Support/BambuStudio/system/BBL",studio/"Contents/Resources/profiles/BBL"]
+    roots = [support_dir() / "system/BBL",resources(studio) / "profiles/BBL"]
     machine = cfg.get("printer_settings_id","")
     diameter = slot_value(cfg,"nozzle_diameter",0,"0.4")
     fallback = f'{cfg.get("printer_model","")} {diameter} nozzle'
@@ -298,11 +299,11 @@ def run(source, request, out, studio=DEFAULT_STUDIO):
             raise ValueError("Unknown mix operation")
     if reply.get("changed"):
         config=out/"project.config"
-        config.write_text(json.dumps(cfg,ensure_ascii=False))
+        config.write_text(json.dumps(cfg,ensure_ascii=False), encoding='utf-8')
         palette(config,out,studio)
         updated=json.loads((out/"palette.json").read_bytes())
         for old,row in enumerate(rows,1):
             updated[remap[old]-1].update({k:v for k,v in row.items() if k in ("tray","name","colorName")})
-        (out/"palette.json").write_text(json.dumps(updated,ensure_ascii=False))
+        (out/"palette.json").write_text(json.dumps(updated,ensure_ascii=False), encoding='utf-8')
         reply["items"]=updated
-    (out/"mix.json").write_text(json.dumps(reply,ensure_ascii=False))
+    (out/"mix.json").write_text(json.dumps(reply,ensure_ascii=False), encoding='utf-8')

@@ -61,13 +61,14 @@ class MeshPreview {
         int id=(facePicking ? triangle : regionID)+1;
         if(picking){frag=vec4(float(id&255),float((id>>8)&255),float((id>>16)&255),float((id>>24)&255))/255.;return;}
         uint state=0u;
-        int owner=regionID, sourceOwner=regionID;
+        int owner=regionID, sourceOwner=regionID, targetID=regionID;
         if(facePicking) {
           state=texelFetch(faceState, ivec2(triangle%faceWidth, triangle/faceWidth),0).r;
           owner=int(state >> 5u);
-          sourceOwner=int(texelFetch(sourceOwners,ivec2(triangle%faceWidth,triangle/faceWidth),0).r);
+          uvec2 ids=texelFetch(sourceOwners,ivec2(triangle%faceWidth,triangle/faceWidth),0).rg;
+          sourceOwner=int(ids.r); targetID=int(ids.g);
         }
-        int pos=regionID*2;ivec2 cell=ivec2(pos%atlasWidth,pos/atlasWidth);
+        int pos=targetID*2;ivec2 cell=ivec2(pos%atlasWidth,pos/atlasWidth);
         int materialCell=owner*2+1;
         vec4 before=texelFetch(atlas,cell,0);
         vec3 color=after?texelFetch(atlas,ivec2(materialCell%atlasWidth,materialCell/atlasWidth),0).rgb:(rawBefore?rawColor:before.rgb);
@@ -252,7 +253,7 @@ class MeshPreview {
     if (this.hoverFrame) cancelAnimationFrame(this.hoverFrame)
     this.hoverFrame = 0
   }
-  setFaceOwners(labels, base = labels, groups = []) {
+  setFaceOwners(labels, base = labels, groups = [], targets = labels) {
     const gl = this.gl
     this.faceWidth = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 2048, labels.length)
     this.faceHeight = Math.ceil(labels.length / this.faceWidth)
@@ -266,15 +267,16 @@ class MeshPreview {
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
     // Global picking can reach the base row underneath a whole-object assignment.
-    const sources = new Uint32Array(this.facePixels.length)
+    const sources = new Uint32Array(this.facePixels.length * 2)
     for (let i = 0; i < labels.length; i++) {
       const owner = labels[i]
       const source = groups[owner]?.modelObject ? base[i] : owner
-      sources[i] = source
+      sources[i * 2] = source
+      sources[i * 2 + 1] = targets[i]
     }
     gl.activeTexture(gl.TEXTURE3)
     gl.bindTexture(gl.TEXTURE_2D,this.sourceTexture)
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.R32UI,this.faceWidth,this.faceHeight,0,gl.RED_INTEGER,gl.UNSIGNED_INT,sources)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32UI,this.faceWidth,this.faceHeight,0,gl.RG_INTEGER,gl.UNSIGNED_INT,sources)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
     gl.activeTexture(gl.TEXTURE0)
@@ -369,7 +371,7 @@ class MeshPreview {
     const gl = this.gl
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo)
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
-    if (this.picker) this.setFaceOwners(ids,base,groups)
+    if (this.picker) this.setFaceOwners(ids,base,groups,targets)
     this.ranges = [f.length]
     this.center = [0, 1, 2].map((i) => (bounds[i] + bounds[i + 3]) * 0.5)
     this.radius = Math.max(

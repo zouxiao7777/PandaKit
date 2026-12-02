@@ -1,6 +1,7 @@
 """Translate the selected printer's fresh status report into a project palette."""
 from functools import lru_cache
 import json
+from studio_paths import resources, support_dir
 from pathlib import Path
 import re
 
@@ -46,8 +47,8 @@ def device_palette(report_file, device_file, studio, out):
     report = json.loads(report_file.read_bytes())
     device = json.loads(device_file.read_bytes())
     slots = loaded_slots(report)
-    system = Path.home() / "Library/Application Support/BambuStudio/system/BBL"
-    bundled = studio / "Contents/Resources/profiles/BBL"
+    system = support_dir() / "system/BBL"
+    bundled = resources(studio) / "profiles/BBL"
     roots = [system, bundled]
 
     @lru_cache(None)
@@ -118,7 +119,7 @@ def device_palette(report_file, device_file, studio, out):
             row["colorName"] = name
         row["name"] = label + " · " + (tray.get("tray_sub_brands") or tray["tray_type"])
         row["tray"] = label
-    path.write_text(json.dumps(rows, ensure_ascii=False))
+    path.write_text(json.dumps(rows, ensure_ascii=False), encoding='utf-8')
 
 
 def remap_to_project(source, target, request):

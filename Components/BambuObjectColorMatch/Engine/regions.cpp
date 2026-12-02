@@ -54,7 +54,12 @@ public:
       parent[std::max(a, b)] = std::min(a, b);
   }
 };
-int main(int argc, char **argv) {
+#ifdef _WIN32
+int wmain(int argc, wchar_t **argv)
+#else
+int main(int argc, char **argv)
+#endif
+{
   try {
     if (argc != 2)
       return 2;

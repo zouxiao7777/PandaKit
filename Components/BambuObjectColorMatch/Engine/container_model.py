@@ -129,7 +129,7 @@ def extract(src, out):
     rgb.tofile(out / "rgb.bin")
     meta = dict(name=src.stem, faces=len(f), vertices=len(v), bounds=low+high, height=h,
                 rawHeight=h, unitless=False, modelObjects=model_objects)
-    (out / "mesh.json").write_text(json.dumps(meta, ensure_ascii=False))
+    (out / "mesh.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
 
 if __name__ == "__main__":
     extract(*map(Path, sys.argv[1:]))

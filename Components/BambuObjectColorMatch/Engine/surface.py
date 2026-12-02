@@ -1,6 +1,7 @@
 """Adjust quantized paint using only triangles that share an edge."""
 import heapq
 import os
+from studio_paths import helper
 from pathlib import Path
 import subprocess
 import numpy as np
@@ -65,7 +66,7 @@ def merge_fragments(mesh, out, labels, areas, adjacent, length, labs, percent):
     os.link(mesh / "faces.bin", out / "faces.bin")
     labels.tofile(out / "slots.bin")
     (out / "midpoints.bin").touch()
-    subprocess.run([Path(__file__).with_name("regions"), out], check=True)
+    subprocess.run([helper("regions"), out], check=True)
     regions = np.fromfile(out / "regions.bin", "<u4")
     sizes = np.bincount(regions, weights=areas)
     color = np.empty(len(sizes), np.uint8)

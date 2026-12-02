@@ -1,5 +1,6 @@
 """Expand the initiating Studio session's published selections with its installed presets."""
 import json
+from studio_paths import resources, studio_binary, support_dir
 from pathlib import Path
 import re
 import subprocess
@@ -54,10 +55,10 @@ def export_session(source, studio):
         not re.fullmatch(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?", color) for color in colors
     ):
         raise ValueError("Studio 耗材列表尚未就绪 / Incomplete Studio filament list")
-    support = Path.home() / "Library/Application Support/BambuStudio"
+    support = support_dir()
     user = support / "user" / component(snapshot.get("folder") or "default")
     catalogs = [user, *sorted((support / "system").glob("*/")),
-                *sorted((studio / "Contents/Resources/profiles").glob("*/"))]
+                *sorted((resources(studio) / "profiles").glob("*/"))]
     resolved = {}
 
     def profile(kind, name, chain=()):
@@ -93,7 +94,7 @@ def export_session(source, studio):
         settings = [write(kind, presets[field], kind) for kind, field in (("machine", "machine"), ("process", "process"))]
         filaments = [write("filament", name, i) for i, name in enumerate(names)]
         output = root / "project.config"
-        command = [str(studio / "Contents/MacOS/BambuStudio"), "--datadir", str(root / "data"),
+        command = [str(studio_binary(studio)), "--datadir", str(root / "data"),
                    "--load-settings", ";".join(settings),
                    "--load-filaments", ";".join(filaments), "--export-settings", str(output)]
         subprocess.run(command, cwd=root, check=True, stdout=subprocess.DEVNULL, timeout=30)

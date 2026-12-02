@@ -318,3 +318,43 @@ test('reset restores the entry mask and is one undoable selection change', () =>
     assert.deepEqual(Array.from(draft.faces()),original)
   }
 })
+
+test('sample an omitted original color, redefine it, and retain distinct target rows', () => {
+  const raw = Uint8Array.of(255,10,80, 210,90,10, 210,90,10)
+  const groups = [{hex:'#D25A0A',faces:3,ratio:1}]
+  const selection = makeSelection([0,0,0],new Int32Array(9).fill(-1),[.2,.4,.4],groups,raw)
+  const draft = new RegionDraft(3)
+  draft.add(0,{faces:Uint32Array.of(0)})
+  const {id} = selection.saveDraft(draft,null,true)
+  assert.equal(groups[id].hex,'#FF0A50')
+  selection.redefineColor(id,'#0088FF')
+  selection.redefineColor(0,'#FFCC33')
+  selection.refreshTarget()
+  const visible = () => Array.from(selection.target.ids,i => selection.target.colors[i].hex)
+  assert.deepEqual(visible(),['#0088FF','#FFCC33','#FFCC33'])
+  assert.equal(selection.payload()[0].sampleFace,0)
+  assert.equal(selection.payload()[1].colorRow,id)
+  assert.equal(selection.faceHex(0),'#FF0A50')
+  selection.remove(id,0)
+  selection.refreshTarget()
+  assert.deepEqual(visible(),['#FFCC33','#FFCC33','#FFCC33'])
+})
+
+test('the original model column measures raw RGB independently of target colors and region edits', () => {
+  const s = makeSelection([0,0,0,0],new Int32Array(12).fill(-1),[.25,.25,.25,.25],
+    [{hex:'#FFBB00',faces:4,ratio:1}],Uint8Array.of(255,80,0, 255,80,0, 255,84,0, 255,84,0))
+  const original = () => s.originalColorSummaries()
+  assert.equal(original()[0].colors[0],'#FF5200')
+  assert.equal(original()[0].approximate,true)
+  const local = s.commit(0,{faces:Uint32Array.of(0,1)},true)
+  assert.deepEqual([...original()[local].colors],['#FF5000'])
+  s.redefineColor(0,'#000000')
+  s.redefineColor(local,'#0000FF')
+  assert.equal(original()[0].colors[0],'#FF5200')
+  assert.deepEqual([...original()[local].colors],['#FF5000'])
+  const edit = new RegionDraft(4,Uint8Array.of(1,1,0,0),local,true)
+  edit.add(2,{faces:Uint32Array.of(2)})
+  s.saveDraft(edit)
+  assert.deepEqual([...original()[local].colors],['#FF5000','#FF5400'])
+  assert.equal(original()[local].count,2)
+})

@@ -217,12 +217,15 @@ def extract(source, out, cad_z_up=False):
                 yy = np.clip((coord[:, 1] * height).astype(int), 0, height - 1)
                 # Byte-backed sRGB image buffers expose encoded samples via
                 # Blender RNA. Decode exactly once before multiplying vertex tints.
-                import OpenImageIO as oiio
+                try:
+                    import OpenImageIO as oiio
+                except ImportError:
+                    oiio = None
 
                 file = bpy.path.abspath(img.filepath)
                 reader = (
                     oiio.ImageInput.open(file)
-                    if not img.packed_file and Path(file).is_file() and not img.is_float
+                    if oiio and not img.packed_file and Path(file).is_file() and not img.is_float
                     else None
                 )
                 if reader:
@@ -282,7 +285,7 @@ def extract(source, out, cad_z_up=False):
         unitless=suffix in (".obj", ".ply"),
         rawHeight=float(high[2] - low[2]),
     )
-    (out / "mesh.json").write_text(json.dumps(meta, ensure_ascii=False))
+    (out / "mesh.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":

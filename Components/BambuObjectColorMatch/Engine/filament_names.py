@@ -1,13 +1,14 @@
 """Look up a spool in Studio's installed material color catalog."""
 import json
+from studio_paths import default_studio, resources, support_dir
 from pathlib import Path
 import re
 
 
 def color_catalog(studio=None):
     relative = Path("BBL/filament/filaments_color_codes.json")
-    locations = (Path.home() / "Library/Application Support/BambuStudio/system",
-                 (studio or Path("/Applications/BambuStudio.app")) / "Contents/Resources/profiles")
+    locations = (support_dir() / "system",
+                 resources(studio or default_studio()) / "profiles")
     for root in locations:
         try:
             entries = json.loads((root / relative).read_bytes())["data"]

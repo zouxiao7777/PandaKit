@@ -127,20 +127,20 @@
               <label><input type="checkbox" id="auto"> <span data-t="auto"></span></label>
               <button id="advanced" data-t="advanced" aria-expanded="false"></button>
               <button id="regroup" data-t="regroup"></button>
+              <button id="pickTarget" data-t="pickTarget"></button>
             </div>
             <div id="advancedPanel" class="params" hidden>
               <label><span data-t="smooth"></span> <input id="smooth" type="range" min="0" max="10" value="5"> <output id="smoothValue">5</output></label>
               <label><span data-t="gap"></span> <input id="gap" type="number" min="0" max="5" step=".01" value="0"> %</label>
             </div>
-            <div id="chips"></div>
           </div>
           <div class="scroll" id="tableArea">
             <table>
               <thead>
                 <tr>
-                  <th data-t="source"></th>
+                  <th data-t="raw"></th><th data-t="source"></th>
                   <th data-t="area"></th>
-                  <th data-t="filament"></th><th data-t="objectActions"></th>
+                  <th class="material" data-t="filament"></th><th data-t="objectActions"></th>
                 </tr>
               </thead>
               <tbody id="rows"></tbody>
@@ -163,6 +163,19 @@
         <div class="dialogActions"><button value="cancel" data-t="cancel" type="submit" formnovalidate></button><button id="acceptObjects" value="apply" class="primary" data-t="confirm"></button></div>
       </form>
     </dialog>
+    <div id="targetColorMenu" popover="manual" role="dialog" aria-label="目标颜色" hidden>
+      <section><h2 data-t="existingTargets"></h2><div class="colorOptions" id="existingTargets"></div></section>
+      <section><h2 data-t="projectColors"></h2><div class="colorOptions" id="projectColors"></div></section>
+      <section><h2 id="customColorTitle" data-t="customColor"></h2>
+        <form id="customColorForm">
+          <input id="targetSwatch" type="color" aria-labelledby="customColorTitle">
+          <div class="customValue"><output id="targetName" for="targetSwatch targetHex"></output>
+            <label>HEX <input id="targetHex" type="text" required pattern="#?[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <button class="primary" type="submit" data-t="useColor"></button>
+        </form>
+      </section>
+    </div>
     <dialog id="regionOverlapDialog" class="objectDialog" aria-labelledby="regionOverlapTitle" aria-describedby="regionOverlapMessage">
       <form method="dialog">
         <h2 id="regionOverlapTitle" data-t="regionOverlapTitle"></h2>

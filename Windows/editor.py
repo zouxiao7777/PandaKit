@@ -1,0 +1,278 @@
+import base64
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from PySide6.QtCore import Qt, QUrl, Signal, Slot
+from PySide6.QtWidgets import QFileDialog, QMainWindow, QMessageBox
+from PySide6.QtWebEngineWidgets import QWebEngineView
+
+from browser import configure
+from plate_check import MappingDialog
+import studio
+import workspace as ws
+
+
+class Editor(QMainWindow):
+    done = Signal(object, object, object)
+
+    def __init__(self, home, source, kind, initial_palette=None):
+        super().__init__()
+        self.setAttribute(Qt.WA_DeleteOnClose)
+        self.home, self.source, self.kind = home, source, kind
+        self.t = home.t
+        self.initial_palette = initial_palette
+        self.result = None
+        self.dirty = self.drafting = self.busy = False
+        self.ids = []
+        self.snapshots = {}
+        self.scratch = TemporaryDirectory(prefix="PandaKit-")
+        self.root = Path(self.scratch.name)
+        studio_path = home.setting("studio")
+        self.session = ws.ColorSession(self.root, source, Path(studio_path).parent if studio_path else None)
+        self.executor = ThreadPoolExecutor(1)
+        self.done.connect(self.finished)
+        self.view = QWebEngineView()
+        self.setCentralWidget(self.view)
+        self.page = configure(self.view, self.root, self.receive, home.english)
+        self.setWindowTitle(f"{source.name} · PandaKit")
+        self.resize(1280, 820)
+        self.setMinimumSize(820, 580)
+        if kind == "plate":
+            self.members = ws.plates(source)
+            self.current_plate = next(iter(self.members))
+            self.page.setUrl(QUrl("panda://app/plate/index.html"))
+        else:
+            entry = "object" if kind == "object" else "import"
+            self.page.setUrl(QUrl("panda://app/color/import.html?entry="+entry))
+
+    def call(self, fn, data):
+        self.page.runJavaScript(f"void {fn}({json.dumps(data,ensure_ascii=True,allow_nan=False)})")
+
+    def send(self, event, data=None):
+        self.call("receive", dict(data or {}, type=event))
+
+    def job(self, work, success, failure=None):
+        if self.busy:
+            return
+        self.busy = True
+        def run():
+            try:
+                result = work()
+            except Exception as exc:
+                self.done.emit(failure or self.error, str(exc), None)
+            else:
+                self.done.emit(success, result, None)
+        self.executor.submit(run)
+
+    @Slot(object, object, object)
+    def finished(self, callback, result, _):
+        self.busy = False
+        try:
+            callback(result)
+        except Exception as exc:
+            self.error(str(exc))
+
+    def error(self, message):
+        if self.kind == "plate":
+            self.call("loaded", dict(token=self.token, error=message))
+        else:
+            self.send("error", dict(channel="model", message=message))
+        self.statusBar().showMessage(message)
+
+    def confirm_leave(self):
+        return not (self.dirty or self.drafting) or QMessageBox.question(self, "PandaKit", self.t(
+            "放弃当前未保存的配色修改？", "Discard unsaved color edits?")) == QMessageBox.Yes
+
+    def closeEvent(self, event):
+        if self.busy or not self.confirm_leave():
+            if self.busy:
+                self.statusBar().showMessage(self.t("请等待当前操作完成。", "Wait for the current operation to finish."))
+            event.ignore()
+            return
+        self.executor.shutdown(wait=False)
+        self.home.editors.discard(self)
+        self.scratch.cleanup()
+        event.accept()
+
+    def load_model(self, ids):
+        self.ids = ids
+        if ids:
+            self.send("selection", dict(ids=ids))
+        self.send("reading")
+        self.snapshots.clear()
+        blender, step = self.home.setting("blender"), self.home.setting("step")
+        def loaded(messages):
+            self.dirty = self.drafting = False
+            for event, data in messages:
+                self.send(event, data)
+        self.job(lambda:self.session.load(self.kind, ids, blender, step, self.initial_palette), loaded)
+
+    def open_objects(self, objects):
+        self.send("objects", dict(objects=objects))
+        if len(objects) == 1:
+            self.load_model([objects[0]["id"]])
+        else:
+            self.send("chooseProjectObjects")
+
+    def list_sources(self):
+        self.running = {x.identity:x for x in studio.targets() if x.config}
+        self.send("projects", dict(items=[dict(id=k,name=v.title) for k,v in self.running.items()]))
+
+    def switch_palette(self, file, ident):
+        if not file or not self.confirm_leave():
+            return
+        self.send("readingPalette", dict(name=file.name, sourceID=ident))
+        self.job(lambda:self.session.load_palette(file,ident), lambda msg:self.send("palette",msg),
+                 lambda err:self.send("error",dict(channel="palette",message=err)))
+
+    @Slot(dict)
+    def receive(self, msg):
+        try:
+            if self.kind == "plate":
+                self.plate_action(msg)
+            else:
+                self.color_action(msg)
+        except Exception as exc:
+            self.error(str(exc))
+
+    def color_action(self, m):
+        a = m.get("action")
+        s = self.session
+        if a == "ready":
+            self.send("language", dict(en=self.home.english))
+            self.list_sources()
+            if self.kind == "object":
+                self.send("objectProject", dict(name=self.source.stem))
+                self.job(s.catalog,self.open_objects)
+            else:
+                self.load_model([])
+        elif a in ("dirty","drafting"):
+            setattr(self,a,bool(m["value"]))
+        elif a == "language":
+            self.home.language(bool(m["en"]))
+        elif a in ("list", "listOnly"):
+            self.list_sources()
+        elif a == "devices":
+            self.send("devices", dict(items=[],message=self.t("可从已保存的 Studio 工程读取耗材。", "Load the filament list from a saved Studio project.")))
+        elif a == "targetProjectColors":
+            src = self.source if self.source.suffix.lower() == ".3mf" else s.palette_source
+            data = []
+            if src and src.suffix.lower()==".3mf":
+                cfg = json.loads(ws.match.config_bytes(src))
+                data = [dict(id=i+1,hex=v[:7],name=(cfg.get("filament_settings_id",[])+[""]*128)[i])
+                        for i,v in enumerate(cfg.get("filament_colour",[]))]
+            self.send("targetProjectColors",dict(request=m["request"],items=data))
+        elif a in ("model","importMode","current","open","editMode"):
+            self.home.choose("object" if a in ("current","open","editMode") else "import")
+        elif self.busy:
+            return
+        elif a == "select":
+            if self.confirm_leave():
+                self.load_model(m["ids"])
+            else:
+                self.send("selection",dict(ids=self.ids))
+        elif a == "rememberPalette" and s.palette and m["id"] == s.palette.name:
+            self.snapshots[m["id"]] = s.palette, s.palette_source
+        elif a == "restoreObjectPalette" and m["id"] in self.snapshots:
+            s.palette, s.palette_source = self.snapshots[m["id"]]
+        elif a == "regroup" and s.groups and m["group"] == s.groups.name:
+            self.send("grouping",dict(count=m["count"]))
+            self.job(lambda:s.regroup(m["count"],m["smooth"],m["gap"],m["regions"]),
+                     lambda data:self.send("groups",data),lambda err:self.send("error",dict(channel="group",message=err)))
+        elif a == "mix" and s.palette and s.groups and m["palette"] == s.palette.name and m["group"] == s.groups.name:
+            self.job(lambda:s.mix(m),lambda data:self.send("mixResult",data),
+                     lambda err:self.send("mixResult",dict(token=m["token"],error=err)))
+        elif a in ("default","objectPalette","live","project"):
+            if a == "default":
+                self.switch_palette(ws.ENGINE/"default.config","sample")
+            elif a == "objectPalette":
+                self.switch_palette(self.source,"object")
+            elif a == "live" and m["id"] in self.running:
+                self.switch_palette(self.running[m["id"]].config,m["id"])
+            elif a == "project":
+                file,_ = QFileDialog.getOpenFileName(self,"3MF",str(self.source.parent),"3MF (*.3mf)")
+                if file:
+                    self.switch_palette(Path(file),"file")
+        elif a in ("export","applyObject","copyObject","mixProject","add"):
+            self.save(a,m)
+        elif a in ("reopen","openResult") and self.result:
+            self.home.open_studio(self.result)
+        elif a == "refineResult" and self.result:
+            self.home.open_file(self.result,"object")
+
+    def save(self, action, msg):
+        edit = self.kind=="object"
+        if action == "applyObject" and edit:
+            if QMessageBox.question(self,"PandaKit", self.t(
+                f"将配色写回 {self.source.name}？原文件将备份到同目录。请先在 Studio 保存修改，写回后重新打开。",
+                f"Apply to {self.source.name}? A backup will be kept beside it. Save Studio changes first and reopen after applying.")) != QMessageBox.Yes:
+                return
+            dest = self.source
+        else:
+            path,_ = QFileDialog.getSaveFileName(self,"3MF",str(self.source.with_name(self.source.stem+"-PandaKit.3mf")),"3MF (*.3mf)")
+            if not path:
+                return
+            dest = Path(path)
+            if dest.resolve() == self.source.resolve():
+                raise ValueError(self.t("请为导出副本选择新文件名。","Choose a new filename for the copy."))
+        self.send("saving")
+        def saved(_):
+            self.result, self.dirty = dest, False
+            if edit and dest == self.source:
+                self.load_model(self.ids)
+            else:
+                self.send("saved",dict(name=dest.name))
+            if action in ("mixProject","add"):
+                self.home.open_studio(dest)
+        self.job(lambda:self.session.save(dest,msg,edit),saved,
+                 lambda err:self.send("error",dict(channel="export",message=err)))
+
+    def load_slice(self):
+        out = ws.folder(self.root)
+        self.token = out.name
+        index = self.current_plate
+        self.call("loading",self.token)
+        def loaded(data):
+            self.slice_data = data
+            self.call("loaded",dict(data, token=self.token))
+        self.job(lambda:ws.load_plate(self.source,self.members[index],out),loaded)
+
+    def plate_action(self, m):
+        a = m.get("name")
+        if a in ("ready","refresh"):
+            items = [dict(id=k,label=f"{self.source.name} · {k}") for k in self.members]
+            self.call("setSources",dict(list=items,id=self.current_plate))
+            if not self.busy:
+                self.load_slice()
+        elif a=="select" and m["id"] in self.members and not self.busy:
+            self.current_plate = m["id"]
+            self.call("setSources",dict(list=[dict(id=k,label=f"{self.source.name} · {k}") for k in self.members],id=self.current_plate))
+            self.load_slice()
+        elif a=="fullscreen":
+            self.showNormal() if self.isFullScreen() else self.showFullScreen()
+        elif a=="closeWithoutSaving":
+            self.close()
+        elif a=="ams" and m.get("token")==self.token:
+            file,_ = QFileDialog.getOpenFileName(self,self.t("选择此盘发送窗口的完整截图","Select a screenshot of this plate’s send dialog"),"","PNG / JPEG (*.png *.jpg *.jpeg)")
+            if file:
+                self.page.runJavaScript("used",lambda ids:self.map_image(file,ids))
+        elif a=="save" and m.get("token")==self.token:
+            path,_ = QFileDialog.getSaveFileName(self,"PNG",str(self.source.with_suffix(".png")),"PNG (*.png)")
+            if path:
+                Path(path).write_bytes(base64.b64decode(m["png"],validate=True))
+
+    def map_image(self, file, used):
+        try:
+            colors = self.slice_data["colors"]
+            slots = self.slice_data.get("slots") or [int(i) for i in used]
+            if not slots or any(i<0 or i>=len(colors) for i in slots):
+                raise ValueError(self.t("切片缺少可核对的耗材编号。","Missing filament IDs in the slice."))
+            dialog = MappingDialog(self,file,slots,colors)
+            if dialog.exec():
+                self.call("mapped",dict(token=self.token,cards=dialog.cards,stamp=dict(source="import",date=datetime.now().strftime("%H:%M"))))
+                self.statusBar().showMessage(self.t("已按截图确认。槽位更改请在 Studio 的发送窗口操作。","Checked against the screenshot. Change slot assignments in Studio’s send dialog."))
+        except Exception as exc:
+            self.call("notice",str(exc))
