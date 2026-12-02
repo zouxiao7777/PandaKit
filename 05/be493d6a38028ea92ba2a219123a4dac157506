@@ -1,0 +1,23 @@
+.github/workflows/windows.yml
+  s_26ad1310cdeb20::t_6f59270a0e6c9e 46-48
+Components/BambuObjectColorMatch/Web/import.js
+  s_26ad1310cdeb20::t_857f5c62da1f91 406,410,1445
+Windows/browser.py
+  s_26ad1310cdeb20::t_bf6049252fd742 5,77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "05be493d6a38028ea92ba2a219123a4dac157506",
+  "prompts": {},
+  "sessions": {
+    "s_26ad1310cdeb20": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366a-2f28-75d3-a115-c592a8b61324",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
