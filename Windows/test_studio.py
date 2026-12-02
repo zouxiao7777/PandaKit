@@ -25,7 +25,7 @@ def exercise():
             if wparam == 102:
                 try:
                     file, _, _ = gui.GetOpenFileNameW(hwndOwner=hwnd,Filter="3MF\0*.3mf\0",
-                        Flags=win32con.OFN_EXPLORER | win32con.OFN_FILEMUSTEXIST)
+                        Flags=win32con.OFN_EXPLORER | win32con.OFN_FILEMUSTEXIST | win32con.OFN_NOCHANGEDIR)
                     imported.append(Path(file))
                 except gui.error:
                     pass
@@ -95,7 +95,8 @@ def exercise():
                         while not future.done():
                             gui.PumpWaitingMessages()
                             time.sleep(.01)
-                        assert future.result() and imported == [source], imported
+                        assert future.result(), "The file dialog did not accept the model"
+                        assert len(imported) == 1 and imported[0].samefile(source), imported
                 finally:
                     guard.cancel()
                 gui.SetWindowText(hwnd,"Other - BambuStudio")
