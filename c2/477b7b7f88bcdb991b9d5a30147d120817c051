@@ -1,0 +1,39 @@
+.github/workflows/windows.yml
+  s_26ad1310cdeb20::t_77fd840712d32c 45-47,53,55-56
+Components/BambuObjectColorMatch/Web/import.js
+  s_26ad1310cdeb20::t_0e6d8219935e8e 1114-1118
+Components/BambuPlatePreview/Web/app.js
+  s_26ad1310cdeb20::t_66aee99076282c 134-138,229
+Components/BambuPlatePreview/Web/language.js
+  s_26ad1310cdeb20::t_b76b2ddafc9b77 2
+Windows/PandaKit.spec
+  s_26ad1310cdeb20::t_8269f94d002792 13
+Windows/editor.py
+  s_26ad1310cdeb20::t_54d7006e468c95 2,10,16-17,162-175,275,277,283-299
+Windows/main.py
+  s_26ad1310cdeb20::t_35840860fb963e 223,235,237
+Windows/printer.py
+  s_26ad1310cdeb20::t_8d380bd68a1236 1-89
+Windows/requirements.txt
+  s_26ad1310cdeb20::t_acf197a8f46935 7
+Windows/studio.py
+  s_26ad1310cdeb20::t_6373d6584b27ce 4,43-52,60,63-65,67,75,107-128,130-164
+Windows/workspace.py
+  s_26ad1310cdeb20::t_e803e565db71a2 196,198-199,208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "c2477b7b7f88bcdb991b9d5a30147d120817c051",
+  "prompts": {},
+  "sessions": {
+    "s_26ad1310cdeb20": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366a-2f28-75d3-a115-c592a8b61324",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
