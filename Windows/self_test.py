@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 
 
 def exercise(home, report):
+    print("Creating test fixtures", flush=True)
     directory = report.parent / "PandaKit 测试"
     directory.mkdir(exist_ok=True)
     source = directory / "样件.amf"
@@ -24,6 +25,7 @@ def exercise(home, report):
     original_save = QFileDialog.getSaveFileName
     QFileDialog.getSaveFileName = lambda *args:(str(out), "3MF")
     editor = home.open_file(source)
+    print("Opened model editor", flush=True)
     started = time.monotonic()
     checks = []
     def finish(err=None):

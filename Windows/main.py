@@ -4,6 +4,13 @@ import subprocess
 import sys
 import time
 
+# A packaged GUI has no console. Keep the installed-app test diagnostics beside its report.
+if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
+    import faulthandler
+    log = open(sys.argv[2] + ".log", "w", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = log
+    faulthandler.enable(log)
+
 from PySide6.QtCore import QSettings, Qt, QTimer, QLocale
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
@@ -257,6 +264,10 @@ class Home(QMainWindow):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
+        from PySide6.QtCore import qInstallMessageHandler
+        qInstallMessageHandler(lambda mode, context, msg: print(f"Qt {mode}: {msg}", flush=True))
+        print("Starting installed GUI test", flush=True)
     register()
     app = QApplication(sys.argv[:1])
     app.setApplicationName("PandaKit")
