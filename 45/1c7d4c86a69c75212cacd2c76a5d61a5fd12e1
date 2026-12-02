@@ -1,0 +1,23 @@
+.github/workflows/windows.yml
+  s_26ad1310cdeb20::t_b80a4e4354be67 47-48
+Windows/README.md
+  s_26ad1310cdeb20::t_4f199668d674d9 8-13,17
+Windows/main.py
+  s_26ad1310cdeb20::t_6f116d3bb8f626 2,209-213,288-292
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "451c7d4c86a69c75212cacd2c76a5d61a5fd12e1",
+  "prompts": {},
+  "sessions": {
+    "s_26ad1310cdeb20": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366a-2f28-75d3-a115-c592a8b61324",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
