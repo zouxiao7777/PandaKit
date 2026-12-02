@@ -31,7 +31,9 @@ class Editor(QMainWindow):
         self.dirty = self.drafting = self.busy = False
         self.ids = []
         self.snapshots = {}
-        self.scratch = TemporaryDirectory(prefix="PandaKit-")
+        self.mix_serial = 0
+        self.pending_mix = None
+        self.scratch = TemporaryDirectory(prefix="PandaKit-", ignore_cleanup_errors=True)
         self.root = Path(self.scratch.name)
         studio_path = home.setting("studio")
         self.session = ws.ColorSession(self.root, source, Path(studio_path).parent if studio_path else None)
@@ -40,6 +42,7 @@ class Editor(QMainWindow):
         self.view = QWebEngineView()
         self.setCentralWidget(self.view)
         self.page = configure(self.view, self.root, self.receive, home.english)
+        self.page.destroyed.connect(self.scratch.cleanup)
         self.setWindowTitle(f"{source.name} · PandaKit")
         self.resize(1280, 820)
         self.setMinimumSize(820, 580)
@@ -97,7 +100,6 @@ class Editor(QMainWindow):
             return
         self.executor.shutdown(wait=False)
         self.home.editors.discard(self)
-        self.scratch.cleanup()
         event.accept()
 
     def load_model(self, ids):
@@ -183,6 +185,15 @@ class Editor(QMainWindow):
             self.send("targetProjectColors",dict(request=m["request"],items=data))
         elif a in ("model","importMode","current","open","editMode"):
             self.home.choose("object" if a in ("current","open","editMode") else "import")
+        elif a == "cancelMix":
+            self.mix_serial += 1
+            self.pending_mix = None
+        elif a == "mix":
+            if s.palette and s.groups and m["palette"] == s.palette.name and m["group"] == s.groups.name:
+                self.mix_serial += 1
+                self.pending_mix = m
+                if not self.busy:
+                    self.start_mix()
         elif self.busy:
             return
         elif a == "select":
@@ -198,9 +209,6 @@ class Editor(QMainWindow):
             self.send("grouping",dict(count=m["count"]))
             self.job(lambda:s.regroup(m["count"],m["smooth"],m["gap"],m["regions"]),
                      lambda data:self.send("groups",data),lambda err:self.send("error",dict(channel="group",message=err)))
-        elif a == "mix" and s.palette and s.groups and m["palette"] == s.palette.name and m["group"] == s.groups.name:
-            self.job(lambda:s.mix(m),lambda data:self.send("mixResult",data),
-                     lambda err:self.send("mixResult",dict(token=m["token"],error=err)))
         elif a in ("default","objectPalette","live","project"):
             if a == "default":
                 self.switch_palette(ws.ENGINE/"default.config","sample")
@@ -218,6 +226,23 @@ class Editor(QMainWindow):
             self.home.open_studio(self.result)
         elif a == "refineResult" and self.result:
             self.home.open_file(self.result,"object")
+
+    def start_mix(self):
+        message, serial = self.pending_mix, self.mix_serial
+        self.pending_mix = None
+        def reply(result=None, error=None):
+            if serial == self.mix_serial:
+                if error:
+                    self.send("mixResult",dict(token=message["token"],error=error))
+                else:
+                    out, data = result
+                    if data.get("changed"):
+                        self.session.palette = out
+                        self.dirty = True
+                    self.send("mixResult",data)
+            if self.pending_mix:
+                self.start_mix()
+        self.job(lambda:self.session.mix(message),reply,lambda err:reply(error=err))
 
     def save(self, action, msg):
         edit = self.kind=="object"

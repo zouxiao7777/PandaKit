@@ -1,6 +1,7 @@
 """Read a Studio send-dialog screenshot and let the operator confirm each slot."""
 import numpy as np
-from PIL import Image
+from io import BytesIO
+from PIL import Image, ImageCms
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPixmap
 from PySide6.QtWidgets import (QColorDialog, QDialog, QDialogButtonBox, QFormLayout,
@@ -9,7 +10,12 @@ from PySide6.QtWidgets import (QColorDialog, QDialog, QDialogButtonBox, QFormLay
 
 def card_samples(image, colors):
     """Locate a unique complete sequence of project-color cards at the same scale."""
-    rgb = np.asarray(image.convert("RGB"), dtype="int16")
+    profile = image.info.get("icc_profile")
+    image = image.convert("RGB")
+    if profile:
+        image = ImageCms.profileToProfile(image, ImageCms.ImageCmsProfile(BytesIO(profile)),
+                                          ImageCms.createProfile("sRGB"))
+    rgb = np.asarray(image, dtype="int16")
     h, w = rgb.shape[:2]
     neutral = (rgb[:, :, 0] >= 158) & (rgb[:, :, 0] <= 229) & (rgb.max(2) - rgb.min(2) < 12)
     expected = np.array([[int(v[i:i+2], 16) for i in (1, 3, 5)] for v in colors])
@@ -28,10 +34,13 @@ def card_samples(image, colors):
             def pixel(dx, dy):
                 x, yy = xy(dx, dy)
                 return rgb[yy, x]
-            source = pixel(7, -6)
+            def median(dx,dy):
+                x,yy=xy(dx,dy)
+                return np.median(rgb[yy-1:yy+2,x-1:x+2],axis=(0,1)).astype(int)
+            source = median(7, -6)
             if np.min(np.max(np.abs(expected-source), axis=1)) >= 15 or max(abs(pixel(85,-6)-source)) >= 14:
                 continue
-            color = pixel(19,15)
+            color = median(19,15)
             if any(max(abs(pixel(19,dy)-color)) > 14 for dy in (13,17)):
                 continue
             if sum(max(abs(pixel(dx,15)-pixel(3,15))) > 48 for dx in range(5,27)) < 2:

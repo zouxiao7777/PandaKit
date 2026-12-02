@@ -6,7 +6,7 @@ from PySide6.QtCore import QFile, QIODevice, QObject, Signal, Slot
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import (QWebEnginePage, QWebEngineProfile, QWebEngineScript,
     QWebEngineSettings, QWebEngineUrlRequestJob, QWebEngineUrlScheme, QWebEngineUrlSchemeHandler)
-from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import QApplication
 
 from workspace import WEB, PLATE
 
@@ -71,10 +71,11 @@ class Bridge(QObject):
 
 def configure(view, root, receive, english):
     # Each editor gets its own origin storage and its own temporary data root.
-    profile = QWebEngineProfile(view)
+    profile = QWebEngineProfile(QApplication.instance())
     handler = Files(root, profile)
     profile.installUrlSchemeHandler(b"panda", handler)
-    page = Page(profile, profile)
+    page = Page(profile, view)
+    page.destroyed.connect(profile.deleteLater)
     view.setPage(page)
     page.settings().setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, False)
     page.settings().setAttribute(QWebEngineSettings.WebAttribute.NavigateOnDropEnabled, False)

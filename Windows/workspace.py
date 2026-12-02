@@ -52,8 +52,6 @@ def find_exe(configured, name):
 
 
 def run_external(args):
-    # An external Blender must load its own runtime, including when PyInstaller
-    # has added the application's DLL directory to the parent process.
     proc = subprocess.run(list(map(str, args)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if proc.returncode:
@@ -157,9 +155,8 @@ class ColorSession:
         mixing.run(self.palette, request, out, self.studio)
         data = project.load(out / "mix.json")
         if data.get("changed"):
-            self.palette = out
             data["id"] = out.name
-        return dict(data, token=msg["token"])
+        return out, dict(data, token=msg["token"])
 
     def save(self, dest, msg, edit):
         if msg["palette"] != self.palette.name or msg["group"] != self.groups.name:

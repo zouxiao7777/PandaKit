@@ -1,4 +1,4 @@
-import os
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -15,7 +15,7 @@ from PySide6.QtCore import QSettings, Qt, QTimer, QLocale
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
     QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
-    QSpinBox, QToolBar, QVBoxLayout, QWidget)
+    QSpinBox, QVBoxLayout, QWidget)
 
 from browser import register
 from editor import Editor
@@ -34,6 +34,10 @@ class Home(QMainWindow):
         self.recent = self.prefs.value("recent", [], type=list)
         self.target = None
         self.timers = {}
+        try:
+            self.intervals = json.loads(self.setting("projectIntervals") or "{}")
+        except ValueError:
+            self.intervals = {}
         self.setWindowTitle(f"PandaKit {VERSION} · Windows")
         self.setAcceptDrops(True)
         self.resize(640,480)
@@ -125,6 +129,10 @@ class Home(QMainWindow):
         self.projects.setCurrentIndex(selected)
         self.projects.blockSignals(False)
         self.select_target(selected)
+        for path, minutes in self.intervals.items():
+            matches = [p for p in projects if p.origin and str(p.origin)==path]
+            if len(matches)==1 and (path not in self.timers or self.timers[path][0].identity != matches[0].identity):
+                self.timers[path] = matches[0],minutes,time.monotonic()+minutes*60
 
     def select_target(self,i):
         self.target = self.projects.itemData(i)
@@ -228,9 +236,12 @@ class Home(QMainWindow):
         if d.exec():
             self.prefs.setValue("interval",minutes.value())
             if check.isChecked():
+                self.intervals[key] = minutes.value()
                 self.timers[key] = item,minutes.value(),time.monotonic()+minutes.value()*60
             else:
+                self.intervals.pop(key,None)
                 self.timers.pop(key,None)
+            self.prefs.setValue("projectIntervals",json.dumps(self.intervals))
 
     def request_save(self,item,activate=False):
         try:
