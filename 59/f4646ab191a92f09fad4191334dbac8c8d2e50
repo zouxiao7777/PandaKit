@@ -1,0 +1,31 @@
+.github/workflows/windows.yml
+  s_26ad1310cdeb20::t_8c4b752a7b6d27 71-104
+Components/BambuObjectColorMatch/Engine/studio_paths.py
+  s_26ad1310cdeb20::t_577a9b2f9a538b 8
+README.en.md
+  s_26ad1310cdeb20::t_98c29dc788814a 3-5
+README.md
+  s_26ad1310cdeb20::t_7f1efbaaa1797d 3-5
+Windows/README.md
+  s_26ad1310cdeb20::t_e6739f2916ddee 1-37
+Windows/build.ps1
+  s_26ad1310cdeb20::t_f29b8ceff97f84 1,11
+Windows/check_integrations.py
+  s_26ad1310cdeb20::t_0fa61fb2598652 1-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "59f4646ab191a92f09fad4191334dbac8c8d2e50",
+  "prompts": {},
+  "sessions": {
+    "s_26ad1310cdeb20": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366a-2f28-75d3-a115-c592a8b61324",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
