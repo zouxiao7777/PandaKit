@@ -147,7 +147,15 @@ def apply_regions(mesh, groups, labels, regions, base=None):
                if needs_models else {})
     underlay = model_underlay(groups, labels, base, objects)
     areas = np.memmap(mesh / "area.bin", "<f4", "r")
+    raw_colors = None
     for edit in regions:
+        if "colorRow" in edit:
+            row, color = edit["colorRow"], edit["hex"]
+            if (type(row) != int or not 0 <= row < len(groups) or groups[row].get("locked")
+                    or not isinstance(color, str) or not re.fullmatch(r"#[0-9A-F]{6}", color)):
+                raise ValueError("Invalid target color")
+            groups[row].update(hex=color, sourceColor=True)
+            continue
         if "modelObject" in edit or "modelMaterial" in edit:
             create = "modelObject" in edit
             if create:
@@ -281,8 +289,16 @@ def apply_regions(mesh, groups, labels, regions, base=None):
         if type(parent) != int or not 0 <= parent < len(groups) or not np.any(labels[faces] == parent):
             raise ValueError("Invalid local face selection")
         serial = 1 + max((row.get("region", 0) for row in groups), default=0)
+        group = dict(hex=groups[parent]["hex"], parent=groups[parent].get("parent", parent), region=serial)
+        if "sampleFace" in edit:
+            seed = edit["sampleFace"]
+            if type(seed) != int or not np.any(faces == seed):
+                raise ValueError("Invalid sampled source face")
+            if raw_colors is None:
+                raw_colors = np.memmap(mesh / "rgb.bin", "u1", "r").reshape(-1, 3)
+            group.update(hex="#" + bytes(raw_colors[seed]).hex().upper(), sourceColor=True)
         labels[faces] = len(groups)
-        groups.append(dict(hex=groups[parent]["hex"], parent=groups[parent].get("parent", parent), region=serial))
+        groups.append(group)
     counts = np.bincount(labels, minlength=len(groups))
     ratios = np.bincount(labels, weights=areas, minlength=len(groups))
     for i, row in enumerate(groups):
@@ -383,6 +399,52 @@ def group(mesh, output, limit, smooth=5, gap=0.):
         for j, i in enumerate(order)
     ]
     write_json(output / "groups.json", info)
+
+
+def retain_selections(mesh, previous, output, edits):
+    """Keep manually defined rows on the same triangles when recalculating the automatic colors."""
+    old = read_json(previous / "groups.json")
+    owners = np.fromfile(previous / "labels.bin", label_dtype(old))
+    base_file = previous / "base.bin"
+    original = np.fromfile(base_file, "<u4") if base_file.exists() else base_owners(old, owners)
+    owners = apply_regions(mesh, old, owners, edits, original)
+    keep = [i for i, g in enumerate(old) if g.get("sourceColor") or g.get("explicitGlobal")
+            or "region" in g or "modelObject" in g or g.get("locked")]
+    if not keep:
+        return
+    automatic = read_json(output / "groups.json")
+    new_base = np.fromfile(output / "labels.bin", label_dtype(automatic))
+    if len(new_base) != len(owners):
+        raise ValueError("The source mesh changed")
+    pinned = np.isin(original, keep)
+    remaining = np.unique(new_base[~pinned])
+    groups = [automatic[i] for i in remaining]
+    auto_ids = np.zeros(len(automatic), "<u4")
+    auto_ids[remaining] = np.arange(len(groups))
+    new_base = auto_ids[new_base]
+    retained = [(len(groups) + n, i) for n, i in enumerate(keep)]
+    remap = np.full(len(old), -1, np.int64)
+    for dest, src in retained:
+        remap[src] = dest
+        groups.append(dict(old[src]))
+    new_base[pinned] = remap[original[pinned]]
+    labels = np.where(remap[owners] >= 0, remap[owners], new_base)
+    areas = np.fromfile(mesh / "area.bin", "<f4")
+    for dest, src in retained:
+        row = groups[dest]
+        if "parent" in row:
+            mask = owners == src
+            if not mask.any():
+                mask = original == row["parent"]
+            row["parent"] = int(np.bincount(new_base[mask]).argmax()) if mask.any() else int(new_base[0])
+    counts = np.bincount(labels, minlength=len(groups))
+    ratios = np.bincount(labels, weights=areas, minlength=len(groups))
+    for i, row in enumerate(groups):
+        row.update(faces=int(counts[i]), ratio=float(ratios[i]))
+    new_base.tofile(output / "base.bin")
+    labels.astype(label_dtype(groups)).tofile(output / "labels.bin")
+    write_json(output / "groups.json", groups)
+    write_json(output / "retained.json", retained)
 
 
 def config_bytes(src, studio=None):
@@ -829,6 +891,8 @@ if __name__ == "__main__":
     action, *args = sys.argv[1:]
     if action == "group":
         group(Path(args[0]), Path(args[1]), int(args[2]), int(args[3]), float(args[4]))
+        if len(args) == 7:
+            retain_selections(Path(args[0]), Path(args[5]), Path(args[1]), read_json(Path(args[6])))
     elif action == "palette":
         palette(*map(Path, args))
     elif action == "mix":

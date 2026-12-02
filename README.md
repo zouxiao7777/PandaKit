@@ -1,8 +1,8 @@
 # PandaKit
 
-[English](README.en.md) · [安装与更新](#install) · [Bambu Studio 服务菜单](#studio-services) · [下载 macOS 正式版](https://github.com/zouxiao7777/PandaKit/releases/latest) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues) · [Windows x64 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.51/PandaKit-0.8.51-Windows-x64-Setup.exe)
+[English](README.en.md) · [安装与更新](#install) · [Bambu Studio 服务菜单](#studio-services) · [macOS 0.8.55 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.55/PandaKit-0.8.55-macOS-arm64.dmg) · [Windows 0.8.55 x64 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.55/PandaKit-0.8.55-Windows-x64-Setup.exe) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
 
-Windows 版基于 0.8.51 配色编辑器，提供模型配色、3MF 对象编辑、打印配色核对和 Studio 工程自动保存。 [Windows 安装与使用](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.51/Windows/README.md)
+Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安装包，从开始菜单打开 PandaKit。Windows 0.8.55 支持模型配色、3MF 对象编辑、打印配色核对和 Studio 工程自动保存。核对后如需改槽，在 Studio 发送窗口中操作。下文按 macOS 0.8.55 的界面介绍。[Windows 安装与使用](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.55/Windows/README.md) · [Windows 发布说明与校验值](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.55)
 
 > 🐼「我从小的梦想就是拍张彩色照片」
 
@@ -17,18 +17,15 @@ Windows 版基于 0.8.51 配色编辑器，提供模型配色、3MF 对象编辑
 <a id="studio-services"></a>
 ## 从 Bambu Studio 的「服务」打开 PandaKit
 
-[安装 PandaKit 0.8.48 或更新版本](#install) 后，先在官方 macOS 版 Bambu Studio 中点一下要操作的工程窗口。再到**屏幕顶部菜单栏**，打开 **Bambu Studio → 服务**，直接点下面四条命令中的一条。「PandaKit 配色管理」和「PandaKit 实用工具」是命令名称的前缀。
+在 Mac 上安装 PandaKit 0.8.55 后，在官方 Bambu Studio 中点一下要操作的工程窗口，然后打开屏幕顶部的 **Bambu Studio → 服务**。点选下表中的分组，PandaKit 会在鼠标旁弹出菜单，再点具体命令。
 
-| 服务菜单中的完整名称 | 用它做什么 |
+| 服务分组 | 弹出菜单中的命令 |
 | --- | --- |
-| PandaKit 配色管理 · 导入并配色 | [导入并简化模型颜色](#import)，再[匹配手头的耗材](#match) |
-| PandaKit 配色管理 · 调整所选对象配色 | [修改已保存工程中所选对象的配色](#edit) |
-| PandaKit 实用工具 · 打印配色核对 | [切片后查看模型各部位对应的 AMS 槽位](#check) |
-| PandaKit 实用工具 · 自动保存 | [立即保存工程或设置保存间隔](#autosave) |
+| **PandaKit-通用** | [首页](#install) |
+| **PandaKit-颜色管理** | [导入并配色](#import)、[调整选择对象配色](#edit) |
+| **PandaKit-实用工具** | [打印核对](#check)、[自动保存](#autosave) |
 
-![官方 Bambu Studio 2.9.1.70 的「服务」菜单，四条 PandaKit 命令各占一行](Docs/screenshots/services-menu-zh.png)
-
-在官方 Bambu Studio 2.9.1.70 上，四条命令均已逐一点开验证。PandaKit 未运行时，点击命令会启动它。要换工程，先点另一个工程窗口，再从同一菜单选择命令。要给常用命令设快捷键，在 **系统设置 → 键盘 → 键盘快捷键 → 服务** 中找到它的完整名称。
+PandaKit 未运行时，点选分组会启动它。要换工程，先点另一个工程窗口。要为分组设置快捷键，在 **系统设置 → 键盘 → 键盘快捷键 → 服务** 中查找分组名称。[0.8.48 旧版服务菜单截图](Docs/screenshots/services-menu-zh.png)
 
 进入配色编辑器后，还可以[只改瓜瓤、果皮或整个对象](#select)，或[用已有卷料调出新颜色并导出 3MF](#mix)。
 
@@ -36,7 +33,7 @@ Windows 版基于 0.8.51 配色编辑器，提供模型配色、3MF 对象编辑
 <a id="install"></a>
 ## 安装、更新与工作台
 
-1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，下载并打开 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[下载 PandaKit-0.8.48-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.48/PandaKit-0.8.48-macOS-arm64.dmg) · [v0.8.48 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.48)
+1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，下载并打开 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[下载 PandaKit-0.8.55-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.55/PandaKit-0.8.55-macOS-arm64.dmg) · [v0.8.55 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.55)
 2. 此版本使用临时签名，未经 Apple 公证。macOS 首次打开可能提示无法验证开发者。辅助功能用于操作 Studio 的保存和槽位选择，录屏用于读取发送窗口的耗材卡与画布选区。在工作台点 **添加系统授权**，可分别查看两项权限，红色的「未授权」表示该项还需在 macOS 系统设置中开启。两项都开启后，工作台按钮显示 **已完成系统授权**。更新后，macOS 可能要求重新授权。
 3. **0.8.44 起**可在工作台左下角点 **检查更新**，也可在应用菜单的 **软件更新** 中开启自动下载与安装。**0.8.45 起**，旁边的 **下载源** 默认先连 GitHub，连接失败时依次尝试 `gh-proxy.com` 和 `ghproxy.net`，也可手动指定。Sparkle 会验证更新清单与更新包的签名。[正式版更新订阅](Updates/stable.xml)
 4. 打开 **PandaKit 工作台**，选择正在运行的 Studio 工程、最近 10 个工程或磁盘上的 3MF。也可以新建空白工程。圆形箭头刷新列表，Studio 图标打开所选文件或切回对应窗口。地球仪切换简体中文和 English。同名工程可用进程号区分。从工作台或 Studio 打开工具，都会回到同一个 PandaKit 实例。
@@ -51,8 +48,9 @@ Windows 版基于 0.8.51 配色编辑器，提供模型配色、3MF 对象编辑
 ## 从带贴图的 OBJ 开始
 
 1. 安装带内置 Python 的 macOS 桌面版 Blender。打开 **导入并配色**，将 OBJ 拖入窗口或点 **选择文件**。本例把 `吃西瓜的熊猫-原模型.obj`、它引用的 `.mtl` 与 `熊猫3d模型_basecolor.jpg` 放在同一目录。换用自己的模型时，保持 MTL 中的贴图相对路径有效。
-2. PandaKit 在这份 OBJ 上读到 **1,972,557 个三角面、52,998 种面颜色**。在 **简化颜色** 输入 **8**，点 **应用简化**。对照熊猫的眼圈、西瓜籽和瓜皮条纹，看小部位是否仍能分辨。也可选 **自动色数**，或指定 1–32 色，在 **高级选项** 调整边界平滑度和小色块的合并阈值。
-3. 拖动模型旋转，鼠标滚轮缩放，触控板双指平移、捏合缩放。各窗格共享视角。可在双图与三图、左右与上下布局间切换，拖动分隔条给模型或列表留出空间。轻按 ⌘ 在浏览与取色之间切换。
+2. 导入后，左上角显示源文件名和路径，点 **更换模型** 可换文件。在 **目标工程** 中可切换运行中的 Studio 工程，列表显示 **已保存** 或 **未保存**。界面语言在工作台首页切换。
+3. PandaKit 在这份 OBJ 上读到 **1,972,557 个三角面、52,998 种面颜色**。在 **简化颜色** 把 **目标色数** 调为 **8**，点 **应用简化**，观察眼圈、西瓜籽和瓜皮条纹。可用滑块或输入框指定 1–32 色，也可选 **自动色数**。边界平滑度和小色块合并阈值直接显示在色数下方。
+4. 拖动模型旋转，鼠标滚轮缩放，触控板双指平移、捏合缩放。各窗格共享视角。可在双图与三图、左右与上下布局间切换，拖动分隔条给模型或列表留出空间。鼠标停在预览中时，轻按 ⌘ 在 **3D 浏览** 和 **选取颜色** 间切换。
 
 ![熊猫原贴图和 8 色简化结果；眼圈、西瓜籽、红瓤与两种绿色瓜皮仍可分辨](Docs/screenshots/panda/simplify-zh.webp)
 
@@ -72,17 +70,28 @@ Windows 版基于 0.8.51 配色编辑器，提供模型配色、3MF 对象编辑
 <a id="select"></a>
 ## 只改模型的一部分
 
-在匹配页点预览左下角的 **选取颜色**。下面三种方式使用同一份熊猫 OBJ。
+在 **3D 浏览** 中，鼠标显示为系统箭头。单击模型与单击列表中的颜色行有相同的筛选效果。点到已保存的局部颜色对象时，优先定位该对象。点预览内的 **全部颜色** 即可恢复完整模型。
+
+点预览左下角的 **选取颜色**，可以按全局颜色、连通表面或整个对象选择。下表的面数取自熊猫示例截图。
 
 | 方式 | 如何操作 | 在熊猫上看到的结果 |
 | --- | --- | --- |
 | **全局选取** | 点目标预览里的红色瓜瓤，列表定位到对应的颜色行。 | 所有归入这一红色的表面一起高亮，共 **119,102 个三角面**。[看全局选取截图](Docs/screenshots/panda/global-zh.webp) |
-| **局部选取** | 保持 **仅选择同色**，点瓜瓤的一块连通表面。用精度滑块或 + / − 调范围，点 **保存颜色对象**。 | 这次选中 **100,770 个面**。保存后多出第 9 行，它能独立配耗材，原有 8 个目标色仍可对照。[看保存后的局部颜色行](Docs/screenshots/panda/region-zh.webp) |
+| **局部选取** | 开启 **仅选择同色**，将鼠标停在瓜瓤上预览边界。点一下加入选区，再点 **保存颜色对象**。 | 示例中选了 **100,770 个面**。保存后多出第 9 行，可独立配耗材。[看保存后的局部颜色行](Docs/screenshots/panda/region-zh.webp) |
 | **对象选取** | 点整个模型或 **按名称选择**，再保存。多对象模型可一次勾选多个。 | 这份 OBJ 只有一个命名网格，熊猫和西瓜一起被选中。每个已选对象各有一行，可悬停立方体图标查看快照。[看对象选取截图](Docs/screenshots/panda/objects-zh.webp) |
 
-![局部选取红瓤时的边界，以及仅选择同色、精度、多区域和保存控件](Docs/screenshots/panda/local-zh.webp)
+局部选取的两个滑块可以单独调整。在模型上使用滚轮时，当前数值会短暂显示在鼠标旁。
 
-多区域选取支持增加、减少、撤销、重做和重置。新旧局部区域重叠时可保留原区域或覆盖重叠部分。列表支持锁定、删除、合并与撤销对象操作。重新给整个对象分配耗材、将覆盖已有表面配色时，编辑器会请你确认。
+| 想选到的范围 | 调整方法 |
+| --- | --- |
+| 只选接近点击处原色的表面 | 把 **色差判定** 拉向 **精细**。拉向 **粗略** 可容许更大的色差。也可按住 **Shift** 滚动。 |
+| 顺着曲面扩大选区，或在细小分界处停住 | 把 **分界判定** 拉向 **平滑** 可跨过更大的相邻色差和折角。拉向 **清晰** 会在较弱的边界停住。也可按住 **Option**（Windows 为 **Alt**）滚动。 |
+
+左键追加区域，右键扣除。按住 **⌘**（Windows 为 **Ctrl**）再左键点击，即可反选命中的区域，同时取消已选的面、加入此前未选的面。暂时切回 **3D 浏览** 会隐藏选区，回到 **选取颜色** 即可继续。草稿支持撤销、重做和重置。新旧局部区域重叠时，可保留原区域或覆盖重叠部分。
+
+![熊猫原示例中局部选区的边界](Docs/screenshots/panda/local-zh.webp)
+
+颜色列表的 **颜色匹配** 标题与 **简化颜色** 同级。点标题栏的 **多选颜色对象** 可勾选多行进行合并，筛选后也可在这里点 **全部颜色**。列表支持锁定和删除，整个对象的耗材分配将覆盖已有表面配色时会请你确认。底栏的 **撤销对象操作** 和 **重做对象操作** 在简化、匹配两步共用。
 
 <a id="mix"></a>
 ## 调配颜色，导出可编辑的 3MF
@@ -96,7 +105,7 @@ OBJ 没有固有长度单位。在底部确认 **模型高度**，本例取 **10
 <a id="edit"></a>
 ## 修改已经涂好的工程
 
-1. 先在 Studio 保存可编辑的 3MF 并选中对象，点 **调整所选对象配色**。单个可编辑对象会直接载入；多个对象优先使用 Studio 选区，无法识别时可按名称勾选。手动选择对象无需录屏权限。
+1. 先在 Studio 保存可编辑的 3MF 并选中对象，打开 **调整选择对象配色**。编辑器顶部先显示 **当前项目** 的文件名、路径和 **更换项目**，再显示 **当前所选对象**。点击对象名称或数量可重新勾选。单个可编辑对象会直接载入，多个对象优先使用 Studio 选区，无法识别时可按名称选择。手动选择对象无需录屏权限。
 2. 打开熊猫的演示 3MF 后，编辑器直接进入耗材匹配，读出已有对象 **组合体** 和表面涂色。可以返回简化步骤。本例将原先使用 **4 号粉色** 的表面改为 **6 号红色 PLA Sparkle**；预览里可以看到这是熊猫嘴边的一小块粉色。[看这次改动的部位](Docs/screenshots/panda/edited-zh.webp)
 3. 选 **另存工程副本** 保留两版，或先保存 Studio 中的改动，再选 **保存回工程**。写回会在原文件旁建立备份。到 Studio 重新打开更新后的 3MF 并重新切片。本例另存的副本重新读入后，该颜色行恢复为 6 号。
 

@@ -38,7 +38,6 @@ final class ImportLanding: NSView {
   private let message = NSTextField(wrappingLabelWithString: "")
   private let choose = NSButton()
   private let back = NSButton()
-  private let language = NSPopUpButton()
   private let projectLabel = NSTextField(labelWithString: "")
   private let icon = NSImageView()
   private let outline = CAShapeLayer()
@@ -49,7 +48,6 @@ final class ImportLanding: NSView {
   private var projectName: String?
   var select: (URL) -> Void = { _ in }
   var resume: () -> Void = {}
-  var changeLanguage: (Bool) -> Void = { _ in }
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -89,9 +87,6 @@ final class ImportLanding: NSView {
     back.bezelStyle = .rounded
     back.target = self
     back.action = #selector(goBack)
-    language.addItems(withTitles: ["中文", "English"])
-    language.target = self
-    language.action = #selector(switchLanguage)
     projectLabel.textColor = .secondaryLabelColor
     projectLabel.lineBreakMode = .byTruncatingTail
     projectLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -102,7 +97,7 @@ final class ImportLanding: NSView {
     content.spacing = 12
     content.setCustomSpacing(22, after: formats)
     content.setCustomSpacing(14, after: choose)
-    for v in [zone, back, language, projectLabel] {
+    for v in [zone, back, projectLabel] {
       v.translatesAutoresizingMaskIntoConstraints = false
       addSubview(v)
     }
@@ -123,11 +118,9 @@ final class ImportLanding: NSView {
       message.widthAnchor.constraint(equalTo: content.widthAnchor),
       icon.heightAnchor.constraint(equalToConstant: 48), icon.widthAnchor.constraint(equalToConstant: 54),
       choose.widthAnchor.constraint(greaterThanOrEqualToConstant: 136),
-      language.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -22),
-      language.topAnchor.constraint(equalTo: topAnchor, constant: 18),
       projectLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 24),
-      projectLabel.trailingAnchor.constraint(lessThanOrEqualTo: language.leadingAnchor, constant: -16),
-      projectLabel.centerYAnchor.constraint(equalTo: language.centerYAnchor),
+      projectLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -24),
+      projectLabel.topAnchor.constraint(equalTo: topAnchor, constant: 18),
       back.topAnchor.constraint(equalTo: zone.bottomAnchor, constant: 14),
       back.centerXAnchor.constraint(equalTo: centerXAnchor)
     ])
@@ -143,8 +136,6 @@ final class ImportLanding: NSView {
     localize()
   }
   private func localize() {
-    language.selectItem(at: english ? 1 : 0)
-    language.setAccessibilityLabel(english ? "Interface language" : "界面语言")
     projectLabel.stringValue = projectName.map { (english ? "Destination · " : "目标工程 · ") + $0 } ?? ""
     back.title = english ? "Return to current model" : "返回当前模型"
     choose.attributedTitle = NSAttributedString(string: english ? "Choose File…" : "选择文件…",
@@ -176,12 +167,6 @@ final class ImportLanding: NSView {
     CATransaction.commit()
   }
   @objc private func goBack() { resume() }
-  @objc private func switchLanguage() {
-    english = language.indexOfSelectedItem == 1
-    invalid = false
-    localize()
-    changeLanguage(english)
-  }
   @objc private func pick() {
     guard let window, window.attachedSheet == nil else { return }
     let panel = NSOpenPanel()

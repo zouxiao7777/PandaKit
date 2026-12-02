@@ -236,7 +236,7 @@ test('same-color boundary, precision endpoints and locked barriers apply to the 
   assert.equal(selection.candidate(2,0,null,'add',false),null)
 })
 
-test('an editable draft subtracts intersections, replaces in single mode and replays undo and redo', () => {
+test('an editable draft accumulates after subtraction and replays undo and redo', () => {
   const draft = new RegionDraft(6)
   const stroke = (seed,faces,op) => draft.add(seed,{faces:Uint32Array.from(faces)},op)
   stroke(1,[0,1,2],'add')
@@ -246,8 +246,8 @@ test('an editable draft subtracts intersections, replaces in single mode and rep
   draft.undo()
   assert.deepEqual(Array.from(draft.faces()),[0,1,2,4,5])
   draft.redo()
-  stroke(3,[3,4],'replace')
-  assert.deepEqual(Array.from(draft.faces()),[3,4])
+  stroke(3,[3,4])
+  assert.deepEqual(Array.from(draft.faces()),[0,3,4,5])
   draft.undo()
   assert.deepEqual(Array.from(draft.faces()),[0,5])
   assert.equal(draft.anchor,0)
@@ -298,17 +298,95 @@ test('precision follows connected texture colors along a stripe, independent of 
   assert.deepEqual(faces(100,false),[0])
 })
 
+test('boundary precision stops at local texture steps while color precision limits drift from the seed', () => {
+  const values = [10,20,30,40,80,85]
+  const neighbors = Int32Array.of(1,-1,-1, 0,2,-1, 1,3,-1, 2,4,-1, 3,5,-1, 4,-1,-1)
+  const raw = Uint8Array.from(values.flatMap(v => [v,v,v]))
+  const s = makeSelection(values.map(() => 0),neighbors,new Float32Array(6),[{hex:'#555555'}],raw)
+  const faces = (seed,color,edge) => Array.from(s.candidate(seed,color,null,'add',true,edge).faces).sort((a,b) => a-b)
+  assert.deepEqual(faces(0,0,50),[0,1,2,3,4,5])
+  assert.deepEqual(faces(0,0,75),[0,1,2,3])
+  assert.deepEqual(faces(3,0,75),[0,1,2,3])
+  assert.deepEqual(faces(4,0,75),[4,5])
+  assert.deepEqual(faces(0,80,75),[0,1,2])
+  assert.deepEqual(faces(2,80,75),[0,1,2,3])
+  assert.deepEqual(faces(0,0,100),[0])
+  assert.deepEqual(faces(0,0,0),[0,1,2,3,4,5])
+})
+
+test('a face rejected at a sharp edge remains reachable via a gentle split edge', () => {
+  const groups = [{hex:'#888888'},{hex:'#999999'}]
+  const neighbors = Int32Array.of(1,2,-1, 0,3,-1, 0,-1,-1, 1,-1,-1)
+  const raw = Uint8Array.from([100,90,110,121].flatMap(v => [v,v,v]))
+  const s = new LocalSelection([0,0,1,0],neighbors,new Float32Array(4),groups,null,raw,[7,3,10,2])
+  const draft = new RegionDraft(4,Uint8Array.of(1,1,0,1))
+  const faces = (op,same) => Array.from(s.candidate(0,0,draft,op,same,75).faces)
+  assert.deepEqual(faces('toggle',false),[0,1,2,3])
+  assert.deepEqual(faces('toggle',true),[0,1])
+  assert.deepEqual(faces('subtract',false),[0,1])
+  draft.add(2,{faces:Uint32Array.of(2)})
+  assert.deepEqual(faces('subtract',false),[0,1,2,3])
+  s.setLocked(1,true)
+  assert.deepEqual(faces('toggle',false),[0,1])
+  assert.equal(s.candidate(2,0,draft,'toggle',false,75),null)
+})
+
+test('boundary precision detects folds even when adjoining triangles have identical paint', () => {
+  const geometry = {
+    v:Float32Array.of(0,0,0, 1,0,0, 0,1,0, 1,1,0, 1,0,1).buffer,
+    f:Uint32Array.of(0,1,2, 2,1,3, 3,1,4).buffer
+  }
+  const neighbors = Int32Array.of(-1,1,-1, 0,2,-1, 1,-1,-1)
+  const s = new LocalSelection([0,0,0],neighbors,new Float32Array(3),[{hex:'#888888'}],
+    null,new Uint8Array(9).fill(128),[],[],null,geometry)
+  const faces = (seed,edge) => Array.from(s.candidate(seed,0,null,'add',true,edge).faces)
+  assert.deepEqual(faces(0,0),[0,1,2])
+  assert.deepEqual(faces(0,50),[0,1])
+  assert.deepEqual(faces(2,100),[2])
+  assert.deepEqual(faces(0,100),[0,1])
+  assert.deepEqual(faces(0,10),[0,1,2])
+})
+
+test('each toggle inverts the full candidate and undo and redo restore its anchor and original membership', () => {
+  const draft = new RegionDraft(5,Uint8Array.of(1,1,0,0,0))
+  const toggle = (seed,faces) => draft.add(seed,{faces:Uint32Array.from(faces)},'toggle')
+  const check = (faces,anchor,changed) => {
+    assert.deepEqual(Array.from(draft.faces()),faces)
+    assert.equal(draft.anchor,anchor)
+    assert.equal(draft.size,faces.length)
+    assert.equal(draft.changedFaces,changed)
+  }
+  toggle(2,[1,2,3])
+  check([0,2,3],2,3)
+  toggle(2,[0,2,3,4])
+  check([4],4,3)
+  toggle(4,[4])
+  check([],-1,2)
+  draft.undo()
+  check([4],4,3)
+  draft.undo()
+  check([0,2,3],2,3)
+  draft.undo()
+  check([0,1],-1,0)
+  draft.redo()
+  draft.redo()
+  draft.redo()
+  check([],-1,2)
+  toggle(4,[4])
+  check([4],4,3)
+})
+
 test('reset restores the entry mask and is one undoable selection change', () => {
   for (const initial of [null, Uint8Array.of(1,0,0,1)]) {
     const draft = new RegionDraft(4,initial)
     const original = initial ? [0,3] : []
-    draft.add(1,{faces:Uint32Array.of(1,2)},'replace')
+    draft.add(1,{faces:Uint32Array.of(1,2)})
     draft.reset()
     assert.deepEqual(Array.from(draft.faces()),original)
     assert.equal(draft.changedFaces,0)
     assert.equal(draft.anchor,-1)
     draft.undo()
-    assert.deepEqual(Array.from(draft.faces()),[1,2])
+    assert.deepEqual(Array.from(draft.faces()),initial ? [0,1,2,3] : [1,2])
     assert.equal(draft.anchor,1)
     draft.redo()
     assert.deepEqual(Array.from(draft.faces()),original)
@@ -317,4 +395,44 @@ test('reset restores the entry mask and is one undoable selection change', () =>
     assert.equal(draft.changedFaces,0)
     assert.deepEqual(Array.from(draft.faces()),original)
   }
+})
+
+test('sample an omitted original color, redefine it, and retain distinct target rows', () => {
+  const raw = Uint8Array.of(255,10,80, 210,90,10, 210,90,10)
+  const groups = [{hex:'#D25A0A',faces:3,ratio:1}]
+  const selection = makeSelection([0,0,0],new Int32Array(9).fill(-1),[.2,.4,.4],groups,raw)
+  const draft = new RegionDraft(3)
+  draft.add(0,{faces:Uint32Array.of(0)})
+  const {id} = selection.saveDraft(draft,null,true)
+  assert.equal(groups[id].hex,'#FF0A50')
+  selection.redefineColor(id,'#0088FF')
+  selection.redefineColor(0,'#FFCC33')
+  selection.refreshTarget()
+  const visible = () => Array.from(selection.target.ids,i => selection.target.colors[i].hex)
+  assert.deepEqual(visible(),['#0088FF','#FFCC33','#FFCC33'])
+  assert.equal(selection.payload()[0].sampleFace,0)
+  assert.equal(selection.payload()[1].colorRow,id)
+  assert.equal(selection.faceHex(0),'#FF0A50')
+  selection.remove(id,0)
+  selection.refreshTarget()
+  assert.deepEqual(visible(),['#FFCC33','#FFCC33','#FFCC33'])
+})
+
+test('the original model column measures raw RGB independently of target colors and region edits', () => {
+  const s = makeSelection([0,0,0,0],new Int32Array(12).fill(-1),[.25,.25,.25,.25],
+    [{hex:'#FFBB00',faces:4,ratio:1}],Uint8Array.of(255,80,0, 255,80,0, 255,84,0, 255,84,0))
+  const original = () => s.originalColorSummaries()
+  assert.equal(original()[0].colors[0],'#FF5200')
+  assert.equal(original()[0].approximate,true)
+  const local = s.commit(0,{faces:Uint32Array.of(0,1)},true)
+  assert.deepEqual([...original()[local].colors],['#FF5000'])
+  s.redefineColor(0,'#000000')
+  s.redefineColor(local,'#0000FF')
+  assert.equal(original()[0].colors[0],'#FF5200')
+  assert.deepEqual([...original()[local].colors],['#FF5000'])
+  const edit = new RegionDraft(4,Uint8Array.of(1,1,0,0),local)
+  edit.add(2,{faces:Uint32Array.of(2)})
+  s.saveDraft(edit)
+  assert.deepEqual([...original()[local].colors],['#FF5000','#FF5400'])
+  assert.equal(original()[local].count,2)
 })

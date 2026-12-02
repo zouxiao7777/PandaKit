@@ -68,7 +68,7 @@ final class LocalContent: NSObject, WKURLSchemeHandler {
     if parts.count == 1,
       [
         "import.html", "import.js", "import.css", "mesh.js", "preview-scroll.js", "preview-modes.js", "preview-modes.css",
-        "filament-picker.js", "filament-picker.css", "local-selection.js", "color-names.js", "mix.js",
+        "filament-picker.js", "filament-picker.css", "local-selection.js", "color-names.js", "mix.js", "physical-filaments.js",
       ]
       .contains(parts[0])
     {
@@ -116,7 +116,6 @@ enum Entry {
 final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegate {
   private var canvasLookup: Task<Void, Never>?
   private var modeShortcut: PreviewModeShortcut?
-  var languageChanged: (() -> Void)?
   var root = files.temporaryDirectory.appendingPathComponent(
     "bambu-object-color-" + UUID().uuidString)
   let queue = DispatchQueue(label: "local.bambu.object.colors", qos: .userInitiated)
@@ -168,7 +167,6 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     landing.isHidden = true
     landing.select = { [weak self] url in self?.route(.source(url, self?.landingPID, self?.landingIdentity)) }
     landing.resume = { [weak self] in self?.hideLanding() }
-    landing.changeLanguage = { [weak self] english in self?.setLanguage(english) }
     modeShortcut = PreviewModeShortcut(window:window, web:web)
     window.delegate = self
     window.title = t("对象配色", "Object Color Match")
@@ -210,10 +208,6 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     web.isHidden = false
     landingPID = nil
     window.title = "PandaKit · " + (importing ? t("导入并配色", "Import and Match Colors") : t("对象配色", "Object Color Match"))
-  }
-  private func setLanguage(_ english: Bool) {
-    UserDefaults.standard.set(english ? "en" : "zh", forKey: InterfaceLanguage.preference)
-    languageChanged?()
   }
   func refreshLanguage() {
     guard window != nil else { return }
@@ -385,7 +379,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     lastWritten = nil
     dirty = false
     objects = []
-    send("objectProject", ["name": u.deletingPathExtension().lastPathComponent])
+    send("objectProject", ["name": u.lastPathComponent, "path": u.standardizedFileURL.path])
     queue.async {
       do {
         let out = try self.folder()
@@ -454,6 +448,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     case "current": route(.edit(nil))
     case "choosingProjectObjects": canvasLookup?.cancel()
     case "select":
+      guard !importing, let project, msg["projectPath"] as? String == project.standardizedFileURL.path else { return }
       let ids = msg["ids"] as? [String] ?? (msg["id"] as? String).map { [$0] } ?? []
       if !ids.isEmpty, canLeave() {
         selectObjects(ids)
@@ -464,8 +459,6 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     case "dirty": dirty = msg["value"] as? Bool ?? false
     case "reopen", "openResult":
       if let url = lastWritten { openInNewStudio(url) }
-    case "language":
-      setLanguage(msg["en"] as? Bool == true)
     default: colors.handle(action, msg)
     }
   }

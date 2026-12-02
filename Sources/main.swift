@@ -8,56 +8,6 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
     return mark
 }
 
-enum Tool: String, CaseIterable {
-    case autosave, check, importModel = "import", edit
-
-    enum Group: CaseIterable {
-        case colors, utilities
-        var tools: [Tool] { self == .utilities ? [.autosave, .check] : [.importModel, .edit] }
-        func title(english: Bool) -> String {
-            self == .utilities ? (english ? "Utilities" : "实用工具") : (english ? "Color Management" : "配色管理")
-        }
-    }
-    func toolbarTitle(english: Bool, autoSaveMinutes: Double?) -> String {
-        switch self {
-        case .importModel: return english ? "Import and Match Colors" : "导入并配色"
-        case .edit: return english ? "Recolor Object" : "调整对象配色"
-        case .autosave:
-            guard let minutes = autoSaveMinutes else { return english ? "AutoSave (off)" : "自动保存（已关闭）" }
-            let interval = minutes.formatted(.number.precision(.fractionLength(0...6)))
-            return english ? "AutoSave (every \(interval) min)" : "自动保存（每\(interval)分）"
-        case .check: return english ? "Print Check" : "打印核对"
-        }
-    }
-
-    func toolbarHelp(english: Bool) -> String {
-        switch self {
-        case .importModel: return english ? "Import a model and match its colors" : "导入模型并进行配色"
-        case .edit: return english ? "Adjust the selected model object’s colors" : "调整当前选择模型对象的配色"
-        case .autosave: return english ? "Set the AutoSave interval" : "设置自动保存间隔"
-        case .check: return english ? "Compare project and AMS colors" : "核对工程与 AMS 配色"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .autosave: return "clock.arrow.circlepath"
-        case .check: return "magnifyingglass"
-        case .importModel: return "square.and.arrow.down"
-        case .edit: return "paintpalette"
-        }
-    }
-
-    func title(english: Bool) -> String {
-        switch self {
-        case .autosave: return english ? "AutoSave…" : "自动保存…"
-        case .importModel: return english ? "Import and Match Colors…" : "导入并配色…"
-        case .edit: return english ? "Recolor Selected Object…" : "调整所选对象配色…"
-        case .check: return english ? "Print Color Check" : "打印配色核对"
-        }
-    }
-}
-
 @MainActor final class Launcher: NSObject, NSApplicationDelegate {
     private var exports = [UUID: PrintCheckWindow]()
     private var printCheck: PrintCheckWindow?
@@ -75,10 +25,7 @@ enum Tool: String, CaseIterable {
     private lazy var floating = FloatingTools { [unowned self] tool, window in
         self.open(tool, studio: window.pid, object: nil)
     }
-    private var english: Bool {
-        let language = UserDefaults.standard.string(forKey: "menuLanguage")
-        return language.map { $0 == "en" } ?? !(Locale.preferredLanguages.first?.hasPrefix("zh") ?? true)
-    }
+    private var english: Bool { InterfaceLanguage.current == .english }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let args = Array(CommandLine.arguments.dropFirst())
@@ -103,7 +50,6 @@ enum Tool: String, CaseIterable {
         home.selectLanguage = { [weak self] in self?.setInterfaceLanguage($0) }
         home.showAbout = { [weak self] in self?.showAbout() }
         home.invoke = { [weak self] tool, project in self?.open(tool, studio: project?.pid, object: nil, identity: project?.identity) }
-        editor.languageChanged = { [weak self] in self?.refreshLanguage() }
         SessionPresets.observe { [weak self] in
             guard let editor=self?.editor,editor.ready,editor.importing,!editor.saving else { return }
             editor.colors.retryMissingPalette()
@@ -129,6 +75,32 @@ enum Tool: String, CaseIterable {
         }
     }
 
+    @objc(openStudioServiceGroup:userData:error:)
+    func openStudioServiceGroup(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
+        guard let userData, let group = StudioServiceGroup(rawValue: userData) else { return }
+        let studio = currentStudio()
+        guard studio != nil || group == .general else {
+            error?.pointee = (english ? "Open a project in Bambu Studio first." : "请先在 Bambu Studio 中打开工程。") as NSString
+            return
+        }
+        let point = NSEvent.mouseLocation
+        routedAtLaunch = true
+        // Studio is blocked until its service call returns. Track the menu afterwards
+        // and dispatch against the Studio process that originally invoked it.
+        DispatchQueue.main.async {
+            let picker = StudioServiceMenu(group: group, english: self.english)
+            guard let command = picker.popUp(at: point) else { return }
+            switch command {
+            case .home:
+                self.openHome(from: studio)
+            case .tool(let tool):
+                guard let studio, isStudio(NSRunningApplication(processIdentifier: studio)) else { return }
+                self.open(tool, studio: studio, object: nil)
+            }
+        }
+    }
+
+    // Already-running clients may still have individual commands in their Services cache.
     @objc(openStudioTool:userData:error:)
     func openStudioTool(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
         guard let userData, let tool = Tool(rawValue: userData), let studio = currentStudio() else {
@@ -266,6 +238,10 @@ enum Tool: String, CaseIterable {
         refreshMenu()
     }
     @objc private func showHome() { home.show(english:english,preferred:currentStudio()) }
+    private func openHome(from studio: pid_t?) {
+        if let studio { home.bind(studio: studio, identity: nil) }
+        home.show(english: english, preferred: studio)
+    }
     @objc private func openStudioFile() { showHome(); home.openFile() }
     @objc private func openColorFile() { editor.show(.projectPanel,studio:nil) }
 
@@ -375,8 +351,7 @@ enum Tool: String, CaseIterable {
         }
         guard let command=url.host else { return }
         let legacyCheck=url.scheme=="pandakit-check" && command=="project"
-        guard legacyCheck || url.scheme=="pandakit" || url.scheme=="pandakit-color",
-              let tool=legacyCheck ? Tool.check : Tool(rawValue:command) else { return }
+        guard legacyCheck || url.scheme=="pandakit" || url.scheme=="pandakit-color" else { return }
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let rawPID = query.first { $0.name == "pid" }?.value
         let pid: pid_t?
@@ -384,6 +359,11 @@ enum Tool: String, CaseIterable {
             guard let id = Int32(rawPID), isStudio(NSRunningApplication(processIdentifier: id)) else { return }
             pid = id
         } else { pid = currentStudio() }
+        if url.scheme == "pandakit", command == "home" {
+            openHome(from: pid)
+            return
+        }
+        guard let tool = legacyCheck ? Tool.check : Tool(rawValue: command) else { return }
         var target:EditTarget?
         if tool == .edit, let payload=query.first(where:{$0.name=="selection"})?.value {
             guard let data=Data(base64Encoded:payload),let value=try? JSONDecoder().decode(EditTarget.self,from:data),value.pid==pid else { return }

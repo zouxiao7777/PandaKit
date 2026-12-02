@@ -70,12 +70,54 @@ class MixedFilaments(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_target(mixed,destination,mapping)
 
+    def test_add_catalog_filament_before_an_existing_mixed_slot(self):
+        source, recipe = self.perform(self.initial, op="create", slots=[1, 2], ratios=[35, 65])
+        _, catalog = self.perform(source, op="catalog")
+        preset = next(p for p in catalog["presets"] if p["id"] == "GFA00" and not p["user"])
+        orange = next(c for c in catalog["colors"][preset["id"]] if c["code"] == "10300")
+        goals = [dict(hex="#F75C02"), dict(hex=recipe["hex"], keep=recipe["slot"])]
+        physical = dict(index=0, preset=preset["name"], hex=orange["colors"][0][:7], code=orange["code"])
+        dest, result = self.perform(source, op="batch", enabled=True, targets=goals, physical=physical)
+        new, kept = result["mapping"]
+        cfg = json.loads((dest / "project.config").read_text())
+        self.assertEqual((new, kept), (recipe["slot"], recipe["slot"] + 1))
+        self.assertEqual(result["pinned"], [True, False])
+        self.assertEqual(cfg["filament_ids"][new - 1], preset["id"])
+        self.assertEqual(cfg["filament_colour_type"][new - 1], "2")
+        self.assertEqual(cfg["filament_mixed_components"][kept - 1], "1,2")
+        self.assertEqual(cfg["filament_mixed_sublayer_ratios"][kept - 1], "0.3500,0.6500")
+
     def test_nozzle_slots_keep_holes_and_extruder_boundaries(self):
         cfg=dict(printer_model="test",extruder_max_nozzle_count=["2","2"])
         restore_nozzle_rack(cfg,{"test":"0.4 Standard|,|0.6 High Flow"})
         self.assertEqual(cfg["extruder_nozzle_count"],["1","1"])
         self.assertEqual(cfg["extruder_nozzle_slot"],["0","3"])
         self.assertEqual(cfg["extruder_nozzle_diameter"],["0.4","0.6"])
+
+    def test_color_difference_and_automatic_base_count(self):
+        # Sharma, Wu & Dalal's reference pair, also exercised in reverse.
+        for first, second in [([50, 2.6772, -79.7751], [50, 0, -82.7485]),
+                              ([50, 0, -82.7485], [50, 2.6772, -79.7751])]:
+            self.assertAlmostEqual(mixing.delta_e(first, second), 2.0425, places=4)
+        # The tiger project includes the entire Palette kit plus other PLA.
+        colors = ["#ECC3B2", "#FFFFFF", "#792B36", "#F55A74", "#FCE300", "#FF6A13",
+                  "#000000", "#FFFFFF", "#FF6A13", "#0090DA", "#E24585"]
+        kit = {5, 7, 8, 10, 11}
+        rows = [dict(id=i, hex=h, mixFamily="" if i == 2 else "PLA",
+                     mixCatalogMaterial="PLA Palette" if i in kit else "PLA Basic" if i in (4,6,9) else "")
+                for i, h in enumerate(colors, 1)]
+        table = mixing.catalog(mixing.DEFAULT_STUDIO)
+        pink = mixing.recommendation("#F85CC2", rows, table, "all")
+        self.assertEqual(pink["slots"], [3, 8, 11])
+        self.assertEqual(pink["ratios"], [10, 32, 58])
+        self.assertEqual(pink["hex"], "#E46CA1")
+        self.assertLess(pink["byCount"][3], pink["byCount"][2])
+        pair = mixing.recommendation("#D15981", rows, table, "all")
+        self.assertEqual((pair["slots"], pair["ratios"]), ([8, 11], [40, 60]))
+        self.assertAlmostEqual(pair["deltaE"], 0)
+        limited = mixing.recommendation("#F85CC2", rows, table, "palette")
+        self.assertEqual(len(limited["slots"]), 2)
+        self.assertEqual(limited["method"], "measured")
 
     def test_bulk_switch_kit_manual_and_restoration(self):
         all_filaments, _ = self.perform(self.initial, op="kit")
@@ -95,12 +137,12 @@ class MixedFilaments(unittest.TestCase):
         a, b, c = result["mapping"]
         self.assertEqual(a, 1)
         self.assertEqual(b, c)
-        self.assertEqual(result["scope"], "palette")
+        self.assertEqual(result["scope"], "all")
         mix = result["items"][b-1]
         self.assertTrue(mix["automaticMix"])
-        self.assertEqual(mix["hex"], "#A76448")
+        self.assertEqual(mix["hex"], "#794F47")
         recipe = dict(zip(map(int, mix["components"].split(",")), map(float, mix["ratios"].split(","))))
-        self.assertEqual(recipe, {ids["#E24585"]:.4, ids["#FCE300"]:.4, ids["#000000"]:.2})
+        self.assertEqual(recipe, {ids["#E24585"]:.33, ids["#FCE300"]:.15, ids["#000000"]:.52})
         _, repeat = self.perform(active, op="batch", enabled=True, targets=targets)
         self.assertFalse(repeat["changed"])
         targets[0]["pinned"] = 2

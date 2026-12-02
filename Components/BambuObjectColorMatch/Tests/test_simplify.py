@@ -1,5 +1,6 @@
 """Run with Blender's Python after building the app."""
 from pathlib import Path
+import base64
 import json
 import os
 import sys
@@ -12,7 +13,7 @@ engine = Path(os.environ.get("PANDAKIT_ENGINE_DIR",
                              Path(__file__).resolve().parents[3] / "build/PandaKit.app/Contents/Resources/Engine"))
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(engine))
-from match import group
+from match import group, retain_selections
 from surface import smooth_labels
 
 
@@ -43,6 +44,25 @@ class Simplification(unittest.TestCase):
         self.assertEqual(len(labels), len(self.faces))
         self.assertAlmostEqual(sum(r["ratio"] for r in rows), 1.)
         return len(rows), labels
+
+    def test_regroup_retains_edited_color_and_sampled_triangle(self):
+        original = self.mesh / "original"
+        revised = self.mesh / "revised"
+        original.mkdir()
+        revised.mkdir()
+        group(self.mesh, original, 1, 0)
+        group(self.mesh, revised, 2, 0)
+        face = np.asarray([140], dtype="<u4")
+        edits = [{"parent": 0, "faces": base64.b64encode(face.tobytes()).decode(), "sampleFace": 140},
+                 {"colorRow": 0, "hex": "#FFC122"}]
+        retain_selections(self.mesh, original, revised, edits)
+        rows = json.loads((revised / "groups.json").read_bytes())
+        labels = np.fromfile(revised / "labels.bin", "u1")
+        self.assertEqual(rows[labels[140]]["hex"], "#FF465A")
+        self.assertEqual(rows[labels[140]]["faces"], 1)
+        self.assertEqual(rows[labels[0]]["hex"], "#FFC122")
+        self.assertEqual(rows[labels[140]]["parent"], labels[0])
+        self.assertAlmostEqual(sum(row["ratio"] for row in rows), 1.)
 
     def test_fragment_threshold_is_surface_percent(self):
         self.assertEqual(self.reduce(2,gap=.1)[0],2)

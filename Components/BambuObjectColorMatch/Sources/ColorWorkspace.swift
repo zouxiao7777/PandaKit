@@ -70,21 +70,28 @@ final class ColorWorkspace {
   private var paletteDate: Date?
 
   func title(_ project: StudioProject) -> String {
+    title(project, saved: project.savedToDisk)
+  }
+  private func title(_ project: StudioProject, saved: Bool) -> String {
     if project.origin == nil { return app.t("未命名", "Untitled") + "* · \(project.pid)" }
-    return project.title + (project.origin?.pathExtension.lowercased() != "3mf" || project.hasUnsavedChanges ? "*" : "")
+    return project.title + (saved ? "" : "*")
   }
 
   func list() {
     projects = StudioProject.running(lastActive: app.lastStudioPID, all: true, forImport: true)
-    if let pid = callerPID {
-      let candidates = projects.filter { $0.pid == pid && (boundID == nil || $0.identity == boundID) }
-      target = candidates.count == 1 ? candidates[0] : nil
-    } else {
-      target = StudioProject.running(lastActive: app.lastStudioPID, forImport: true).first
+    target = StudioProject.destination(in: projects, pid: callerPID, identity: boundID, previous: target)
+    if let target {
+      callerPID = target.pid
+      boundID = target.identity
     }
-    if callerPID != nil, boundID == nil { boundID = target?.identity }
     send("projects", ["targetID": target?.identity ?? "", "targetName": target.map(title) ?? "",
-                      "items": projects.map { ["id": $0.identity, "name": title($0)] }])
+                      "items": projects.map { project -> [String: Any] in
+                        let saved = project.savedToDisk
+                        return ["id": project.identity, "name": title(project, saved: saved), "pid": project.pid,
+                                "fileName": project.origin?.lastPathComponent ?? "",
+                                "path": project.origin?.path ?? "",
+                                "saved": saved]
+                      }])
   }
 
   private func useTargetPalette() {
@@ -135,7 +142,7 @@ final class ColorWorkspace {
     mesh = nil
     groups = nil
     result = nil
-    send("reading", ["name": url.lastPathComponent])
+    send("reading", ["name": url.lastPathComponent, "path": url.standardizedFileURL.path])
     app.queue.async {
       do {
         if url.pathExtension.lowercased() == "3mf",
@@ -243,22 +250,30 @@ final class ColorWorkspace {
       try json(p.appendingPathComponent("palette.json")), message
     )
   }
-  func simplify(_ count: Int, smooth: Int, gap: Double) {
+  func simplify(_ count: Int, smooth: Int, gap: Double, edits: [[String: Any]] = []) {
     guard let dir = mesh, (0...32).contains(count), (0...10).contains(smooth), (0...5).contains(gap)
     else { return }
     let key = UUID()
     groupKey = key
-    groups = nil
+    let previous = groups
     result = nil
     send("grouping", ["count": count])
     app.queue.async {
       do {
         let out = try self.app.folder()
-        try Engine().match([
+        var arguments = [
           "group", dir.path, out.path, String(count), String(smooth), String(gap),
-        ])
+        ]
+        if let previous {
+          let journal = out.appendingPathComponent("edits.json")
+          try JSONSerialization.data(withJSONObject: edits).write(to: journal)
+          arguments += [previous.path, journal.path]
+        }
+        try Engine().match(arguments)
         let items = try json(out.appendingPathComponent("groups.json"))
         let stats = try json(out.appendingPathComponent("stats.json"))
+        let retainedFile = out.appendingPathComponent("retained.json")
+        let retained = FileManager.default.fileExists(atPath: retainedFile.path) ? try json(retainedFile) : []
         DispatchQueue.main.async {
           guard self.groupKey == key, self.app.colors === self else { return }
           self.groups = out
@@ -266,7 +281,7 @@ final class ColorWorkspace {
             "groups",
             [
               "mesh": dir.lastPathComponent, "id": out.lastPathComponent, "items": items,
-              "stats": stats,
+              "stats": stats, "retained": retained, "hasBase": FileManager.default.fileExists(atPath: out.appendingPathComponent("base.bin").path),
             ])
         }
       } catch {
@@ -284,6 +299,29 @@ final class ColorWorkspace {
     paletteDate = modified(source)
     readPalette(source: source, title: title, menuID: studio?.identity ?? menuID) { out in
       try Engine().match(["palette", source.path, out.path] + (try studio?.presetReader() ?? []))
+    }
+  }
+
+  // The matching palette may be an AMS, a sample or a derived mix. Read the
+  // project's colors independently so opening a target menu never changes it.
+  private func sendTargetProjectColors(request: Int) {
+    let studio = app.importing ? target : nil
+    let file = [model, paletteSource].compactMap { $0 }.first { $0.pathExtension.lowercased() == "3mf" }
+    let source = app.importing ? (studio == nil ? file : studio?.config) : app.project
+    guard let source, let out = try? app.folder() else {
+      send("targetProjectColors", ["request": request, "items": []])
+      return
+    }
+    app.queue.async { [weak self] in
+      defer { try? FileManager.default.removeItem(at: out) }
+      let items: Any
+      do {
+        try Engine().match(["palette", source.path, out.path] + (try studio?.presetReader() ?? []))
+        items = try json(out.appendingPathComponent("palette.json"))
+      } catch { items = [] }
+      DispatchQueue.main.async {
+        self?.send("targetProjectColors", ["request": request, "items": items])
+      }
     }
   }
 
@@ -375,7 +413,7 @@ final class ColorWorkspace {
           if reply["changed"] as? Bool == true {
             self.palette = out
             self.result = nil
-            if reply["kitAdded"] as? Bool == true {
+            if reply["kitAdded"] as? Bool == true || reply["filamentAdded"] as? Bool == true {
               self.followsBeforeAutoMix = nil
               self.followsTarget = false
             } else if reply["derived"] as? Bool == true {
@@ -411,7 +449,8 @@ final class ColorWorkspace {
       "mapping": mapping, "regions": regions, "limit": msg["limit"] as? Int ?? mapping.count,
     ]
     if !app.importing {
-      guard let source = app.project, source == model else { return }
+      guard let source = app.project, source == model,
+            msg["projectPath"] as? String == source.standardizedFileURL.path else { return }
       saveObject(source, mesh: m, groups: g, palette: p, settings: settings, copy: !adding)
       return
     }
@@ -580,6 +619,8 @@ final class ColorWorkspace {
 
   func handle(_ action: String, _ msg: [String: Any]) {
     switch action {
+    case "targetProjectColors":
+      if let request = msg["request"] as? Int { sendTargetProjectColors(request: request) }
     case "rememberPalette":
       if let id = msg["id"] as? String, id == palette?.lastPathComponent { rememberPalette() }
     case "restoreObjectPalette":
@@ -590,7 +631,16 @@ final class ColorWorkspace {
       followsBeforeAutoMix = snapshot.followsBeforeMix
       result = nil
 
-    case "model": app.route(.importHome(callerPID ?? target?.pid))
+    case "model": app.route(.importHome(callerPID ?? target?.pid, boundID))
+    case "destination":
+      guard app.importing, !app.saving, !app.drafting, let id = msg["id"] as? String else { return }
+      list()
+      guard let project = projects.first(where: { $0.identity == id }), target?.identity != id else { return }
+      if followsTarget && !app.canLeave() { return }
+      callerPID = project.pid
+      boundID = project.identity
+      list()
+      if followsTarget { useTargetPalette() }
     case "devices": discoverPrinters()
     case "device":
       if let id = msg["id"] as? String, let d = devices.first(where: { $0["key"] as? String == id }), app.canLeave() {
@@ -612,11 +662,7 @@ final class ColorWorkspace {
         if self.app.canLeave() { self.followsTarget = false; self.loadPalette(url, title: url.lastPathComponent) }
       }
     case "live":
-      if let id = msg["id"] as? String, let p = projects.first(where: { $0.identity == id }), app.canLeave() {
-        if app.importing && callerPID == nil {
-          callerPID = p.pid
-          boundID = id
-        }
+      if let id = msg["id"] as? String, projects.contains(where: { $0.identity == id }), app.canLeave() {
         list()
         if app.importing && target?.identity == id {
           useTargetPalette()
@@ -640,9 +686,9 @@ final class ColorWorkspace {
       } else if followsTarget, callerPID != nil { useTargetPalette() }
     case "regroup":
       if let n = msg["count"] as? Int, let s = msg["smooth"] as? Int, let g = msg["gap"] as? Double,
-        app.canLeave()
+        !app.saving, !app.drafting, (msg["group"] as? String ?? "") == (groups?.lastPathComponent ?? "")
       {
-        simplify(n, smooth: s, gap: g)
+        simplify(n, smooth: s, gap: g, edits: msg["regions"] as? [[String: Any]] ?? [])
       }
     case "mix": mix(msg)
     case "cancelMix": mixRequest = -1
@@ -656,6 +702,10 @@ final class ColorWorkspace {
 }
 
 private extension StudioProject {
+  var savedToDisk: Bool {
+    guard let origin, origin.pathExtension.lowercased() == "3mf", files.fileExists(atPath: origin.path) else { return false }
+    return !hasUnsavedChanges
+  }
   func presetReader() throws -> [String] {
     guard config?.pathExtension == "studio-presets" else { return [] }
     guard let app = NSRunningApplication(processIdentifier: pid), isStudio(app), let url = app.bundleURL else {

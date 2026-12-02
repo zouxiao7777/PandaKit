@@ -41,6 +41,16 @@ struct StudioProject {
   var identity: String {
     session.lastPathComponent + "|" + (origin?.standardizedFileURL.path ?? "")
   }
+  static func destination(in projects: [StudioProject], pid: pid_t?, identity: String?, previous: StudioProject?) -> StudioProject? {
+    guard let pid else { return projects.first }
+    let matches = projects.filter { project in
+      guard project.pid == pid else { return false }
+      if identity == nil || identity == project.identity { return true }
+      // First save changes the identity of an untitled project in the same Studio session.
+      return previous?.identity == identity && previous?.origin == nil && previous?.session == project.session
+    }
+    return matches.count == 1 ? matches[0] : nil
+  }
   static func running(lastActive: pid_t?, all: Bool = false, forImport: Bool = false) -> [StudioProject] {
     if forImport { SessionPresets.capture() }
     let ids = Set(studioProcesses())

@@ -2,6 +2,9 @@
 class MeshPreview {
   constructor(canvas, onPick, picker = null) {
     this.picker = picker
+    this.selectionVisible = true
+    this.browseFilter = -1
+    this.browseOwnerOnly = false
     this.canvas = canvas
     const gl = (this.gl = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true }))
     if (!gl) throw Error('WebGL 2 is unavailable')
@@ -48,7 +51,7 @@ class MeshPreview {
       uniform bool facePicking;
       uniform sampler2D atlas;
       uniform int atlasWidth,selectedRegion,selectedSlot;
-      uniform bool picking,after,rawBefore,selectByColor,preselecting; flat in vec3 rawColor;
+      uniform bool picking,after,rawBefore,selectByColor,ownerOnly,preselecting,selectionVisible; flat in vec3 rawColor;
       out vec4 frag;
       bool selectedAt(ivec2 p) {
         if (p.x < int(paneOrigin) || p.x >= paneEnd || p.y < 0 || p.y >= textureSize(visibleFaces,0).y) return false;
@@ -61,24 +64,26 @@ class MeshPreview {
         int id=(facePicking ? triangle : regionID)+1;
         if(picking){frag=vec4(float(id&255),float((id>>8)&255),float((id>>16)&255),float((id>>24)&255))/255.;return;}
         uint state=0u;
-        int owner=regionID, sourceOwner=regionID;
+        int owner=regionID, sourceOwner=regionID, targetID=regionID;
         if(facePicking) {
           state=texelFetch(faceState, ivec2(triangle%faceWidth, triangle/faceWidth),0).r;
           owner=int(state >> 5u);
-          sourceOwner=int(texelFetch(sourceOwners,ivec2(triangle%faceWidth,triangle/faceWidth),0).r);
+          uvec2 ids=texelFetch(sourceOwners,ivec2(triangle%faceWidth,triangle/faceWidth),0).rg;
+          sourceOwner=int(ids.r); targetID=int(ids.g);
         }
-        int pos=regionID*2;ivec2 cell=ivec2(pos%atlasWidth,pos/atlasWidth);
+        int pos=targetID*2;ivec2 cell=ivec2(pos%atlasWidth,pos/atlasWidth);
         int materialCell=owner*2+1;
         vec4 before=texelFetch(atlas,cell,0);
         vec3 color=after?texelFetch(atlas,ivec2(materialCell%atlasWidth,materialCell/atlasWidth),0).rgb:(rawBefore?rawColor:before.rgb);
-        bool matches=owner==selectedRegion || sourceOwner==selectedRegion;
+        vec3 normal=normalize(cross(dFdx(point),dFdy(point)));
+        float shade=.78+.22*max(0.,dot(normal,light));
+        bool matches=owner==selectedRegion || (!ownerOnly && sourceOwner==selectedRegion);
         if(selectByColor) matches=regionID==selectedRegion;
         bool muted=(selectedRegion>=0 && !matches) ||
           (selectedSlot>0 && int(round(before.a*255.))!=selectedSlot);
-        vec3 normal=normalize(cross(dFdx(point),dFdy(point)));
-        float shade=.78+.22*max(0.,dot(normal,light));
         vec3 base=muted?vec3(.79,.80,.79):max(color,vec3(.10));
         vec3 painted=base*shade;
+        if (!selectionVisible) { frag=vec4(painted,1.); return; }
         bool marked = (state & 16u)!=0u;
         if(preselecting && matches) painted=mix(painted,vec3(.47,.88,1.),.19);
         if (marked) {
@@ -129,7 +134,7 @@ class MeshPreview {
       'light',
       'atlasWidth',
       'selectedRegion', 'selectByColor', 'preselecting', 'flowPhase', 'paneOrigin', 'pixelRatio', 'visibleFaces', 'paneEnd',
-      'selectedSlot',
+      'selectedSlot', 'selectionVisible', 'ownerOnly',
       'after',
       'picking',
       'rawBefore', 'faceState', 'sourceOwners', 'facePicking', 'faceWidth',
@@ -174,6 +179,7 @@ class MeshPreview {
         y: e.clientY,
         x0: e.clientX,
         y0: e.clientY,
+        button: e.button,
         moved: false,
         pan: e.shiftKey || e.button !== 0,
       }
@@ -198,7 +204,14 @@ class MeshPreview {
       this.draw()
     }
     canvas.onpointerup = (e) => {
-      if (drag && !drag.moved && !drag.pan && this.ranges.length && (!picker || picker.enabled())) onPick(this.pick(e))
+      if (drag && drag.button === e.button && !drag.moved &&
+          Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) <= 4 && this.ranges.length) {
+        if (picker && !picker.enabled()) {
+          if (e.button === 0) picker.browsePick?.(this.pick(e), e)
+        } else if (picker ? e.button === 0 || e.button === 2 : !drag.pan) {
+          onPick(this.pick(e), e)
+        }
+      }
       if (drag?.moved) this.queueHover()
       drag = null
     }
@@ -209,6 +222,7 @@ class MeshPreview {
     bindPreviewScroll(canvas, (event, pan, dx, dy) => {
       if (pinchScale !== null) return
       this.pointer = {clientX: event.clientX, clientY: event.clientY}
+      if (picker?.adjustWheel?.(event, dx, dy)) return
       if (!pan) {
         this.changeZoom(Math.exp(-Math.max(-100, Math.min(100, dy)) * 0.008), event)
         return
@@ -232,6 +246,17 @@ class MeshPreview {
       pinchScale = null
     }, {passive:false})
   }
+  setSelectionVisible(visible) {
+    if (this.selectionVisible === visible) return
+    this.selectionVisible = visible
+    this.draw()
+  }
+  setBrowseFilter(row = -1, ownerOnly = false) {
+    if (row === this.browseFilter && ownerOnly === this.browseOwnerOnly) return
+    this.browseFilter = row
+    this.browseOwnerOnly = ownerOnly
+    this.draw()
+  }
   panByPixels(dx, dy) {
     const size = Math.min(this.canvas.clientWidth / this.panes.length, this.canvas.clientHeight)
     if (size <= 0) return
@@ -252,7 +277,7 @@ class MeshPreview {
     if (this.hoverFrame) cancelAnimationFrame(this.hoverFrame)
     this.hoverFrame = 0
   }
-  setFaceOwners(labels, base = labels, groups = []) {
+  setFaceOwners(labels, base = labels, groups = [], targets = labels) {
     const gl = this.gl
     this.faceWidth = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 2048, labels.length)
     this.faceHeight = Math.ceil(labels.length / this.faceWidth)
@@ -266,15 +291,16 @@ class MeshPreview {
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
     // Global picking can reach the base row underneath a whole-object assignment.
-    const sources = new Uint32Array(this.facePixels.length)
+    const sources = new Uint32Array(this.facePixels.length * 2)
     for (let i = 0; i < labels.length; i++) {
       const owner = labels[i]
       const source = groups[owner]?.modelObject ? base[i] : owner
-      sources[i] = source
+      sources[i * 2] = source
+      sources[i * 2 + 1] = targets[i]
     }
     gl.activeTexture(gl.TEXTURE3)
     gl.bindTexture(gl.TEXTURE_2D,this.sourceTexture)
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.R32UI,this.faceWidth,this.faceHeight,0,gl.RED_INTEGER,gl.UNSIGNED_INT,sources)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RG32UI,this.faceWidth,this.faceHeight,0,gl.RG_INTEGER,gl.UNSIGNED_INT,sources)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
     gl.activeTexture(gl.TEXTURE0)
@@ -340,6 +366,8 @@ class MeshPreview {
     this.ranges = []
     this.markedIndexCount = 0
     this.selected = -1
+    this.browseFilter = -1
+    this.browseOwnerOnly = false
     this.draw()
   }
   geometry(vertices, faces, labels, bounds, raw = null, keepCamera = false, base = labels, groups = [], targets = labels) {
@@ -369,7 +397,7 @@ class MeshPreview {
     const gl = this.gl
     gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo)
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
-    if (this.picker) this.setFaceOwners(ids,base,groups)
+    if (this.picker) this.setFaceOwners(ids,base,groups,targets)
     this.ranges = [f.length]
     this.center = [0, 1, 2].map((i) => (bounds[i] + bounds[i + 3]) * 0.5)
     this.radius = Math.max(
@@ -430,7 +458,7 @@ class MeshPreview {
       this.frame = 0
       const full = this.needsFullFrame
       this.needsFullFrame = false
-      const animate = this.markedIndexCount > 0 && !this.reducedMotion.matches && !document.hidden
+      const animate = this.selectionVisible && this.markedIndexCount > 0 && !this.reducedMotion.matches && !document.hidden
       this.render(false, animate ? (now % 1900)/1900 : 0, !full)
       if (animate) this.flowTimer = setTimeout(() => this.draw(true), 40)
     })
@@ -447,9 +475,10 @@ class MeshPreview {
       marksOnly = false
     }
 
-    if (!picking && this.markedIndexCount) this.updatePickBuffer()
+    const showMarks = !picking && this.selectionVisible && this.markedIndexCount > 0
+    if (showMarks) this.updatePickBuffer()
     g.activeTexture(g.TEXTURE2)
-    g.bindTexture(g.TEXTURE_2D,picking || !this.markedIndexCount ? null : this.pickColor)
+    g.bindTexture(g.TEXTURE_2D,showMarks ? this.pickColor : null)
     g.activeTexture(g.TEXTURE0)
     g.useProgram(this.program)
     g.bindTexture(g.TEXTURE_2D, null)
@@ -489,6 +518,11 @@ class MeshPreview {
       g.uniform3fv(this.u[k], v)
     g.uniform1i(this.u.faceWidth, this.faceWidth)
     g.uniform1i(this.u.facePicking, !!this.picker)
+    g.uniform1i(this.u.selectionVisible, this.selectionVisible)
+    g.uniform1i(this.u.ownerOnly, !this.selectionVisible && this.browseOwnerOnly)
+    g.uniform1i(this.u.selectByColor, this.selectionVisible && !!this.selectByColor)
+    g.uniform1i(this.u.selectedRegion, this.selectionVisible ? (this.hovered ?? this.selected) : this.browseFilter)
+    g.uniform1i(this.u.selectedSlot, this.selectionVisible ? this.slot : 0)
     g.uniform1i(this.u.picking, picking)
     g.uniform1f(this.u.flowPhase, flowPhase)
     g.uniform1f(this.u.pixelRatio, ratio)
@@ -506,9 +540,6 @@ class MeshPreview {
       g.uniform1i(this.u.atlasWidth, this.aw)
       g.uniform1i(this.u.after, this.panes[pane] === 'after')
       g.uniform1i(this.u.preselecting, this.hovered != null)
-      g.uniform1i(this.u.selectByColor, !!this.selectByColor)
-      g.uniform1i(this.u.selectedRegion, this.hovered ?? this.selected)
-      g.uniform1i(this.u.selectedSlot, this.slot)
       if (marksOnly) g.drawElements(g.TRIANGLES,this.markedIndexCount,g.UNSIGNED_INT,0)
       else g.drawArrays(g.TRIANGLES, 0, this.ranges[0])
     }

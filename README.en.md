@@ -1,8 +1,8 @@
 # PandaKit
 
-[简体中文](README.md) · [Installation and updates](#install) · [Bambu Studio Services menu](#studio-services) · [Download the macOS release](https://github.com/zouxiao7777/PandaKit/releases/latest) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues) · [Windows x64 installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.51/PandaKit-0.8.51-Windows-x64-Setup.exe)
+[简体中文](README.md) · [Installation and updates](#install) · [Bambu Studio Services menu](#studio-services) · [macOS 0.8.55 installer](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.55/PandaKit-0.8.55-macOS-arm64.dmg) · [Windows 0.8.55 x64 installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.55/PandaKit-0.8.55-Windows-x64-Setup.exe) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
 
-The Windows edition uses the 0.8.51 color workspace and supports model coloring, 3MF object editing, print color checks and Studio project AutoSave. [Windows installation and usage](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.51/Windows/README.md)
+On Windows 10 version 1809 or later, or Windows 11 x64, run the Windows installer and open PandaKit from Start. The Windows edition supports model coloring, 3MF object editing, print color checks and Studio project AutoSave. To change a print job’s slot assignment after checking it, use the Studio send dialog. The walkthrough below uses the macOS interface. [Windows installation and usage](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.55/Windows/README.md) · [Windows release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.55)
 
 > 🐼 “Ever since I was little, I’ve wanted to have my photo taken in color.”
 
@@ -17,18 +17,15 @@ Follow the watermelon flesh from left to right. It’s bright red in the origina
 <a id="studio-services"></a>
 ## Open PandaKit from Bambu Studio’s Services menu
 
-After [installing PandaKit 0.8.48 or later](#install), click the project window you want to work on in the official macOS version of Bambu Studio. In the **menu bar at the top of the screen**, open **Bambu Studio → Services** and click one of the four commands below. **PandaKit Color Management** and **PandaKit Utilities** are prefixes in the command names.
+After installing PandaKit 0.8.55 for macOS, click the project window you want in the official Bambu Studio app. Open **Bambu Studio → Services** in the menu bar, then click a group. PandaKit opens a menu at the pointer where you can choose a command.
 
-| Full name in the Services menu | What it does |
+| Group in Services | Commands in the pop-up menu |
 | --- | --- |
-| PandaKit Color Management · Import and Match Colors | [Import a model and simplify its colors](#import), then [match them to your filaments](#match) |
-| PandaKit Color Management · Recolor Selected Object | [Change the colors of a selected object in a saved project](#edit) |
-| PandaKit Utilities · Print Color Check | [See which AMS slot will print each part of a sliced plate](#check) |
-| PandaKit Utilities · AutoSave | [Save the project now or set a save interval](#autosave) |
+| **PandaKit-General** | [Home](#install) |
+| **PandaKit-Color Management** | [Import and Match Colors](#import), [Recolor Selected Object](#edit) |
+| **PandaKit-Utilities** | [Print Check](#check), [AutoSave](#autosave) |
 
-![The Services menu in official Bambu Studio 2.9.1.70, shown in Simplified Chinese. Each of the four PandaKit commands occupies its own row.](Docs/screenshots/services-menu-zh.png)
-
-All four commands were tested individually in the official Bambu Studio 2.9.1.70 release. Choosing a command launches PandaKit if it’s closed. To switch projects, click the other project window before choosing the command again. To assign a shortcut, look for the full command name in **System Settings → Keyboard → Keyboard Shortcuts → Services**.
+Choosing a group launches PandaKit if it’s closed. To switch projects, click the other Studio window before choosing a group. To assign a group a shortcut, find its name in **System Settings → Keyboard → Keyboard Shortcuts → Services**. [Services menu in version 0.8.48](Docs/screenshots/services-menu-zh.png)
 
 In the color editor, you can also [change just the flesh, rind, or a whole object](#select), or [mix a color from your spools and export a 3MF](#mix).
 
@@ -36,7 +33,7 @@ In the color editor, you can also [change just the flesh, rind, or a whole objec
 <a id="install"></a>
 ## Install, update, and choose a project
 
-1. On an **Apple silicon Mac running macOS 14 or later**, download and open the DMG. Launch **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [Download PandaKit-0.8.48-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.48/PandaKit-0.8.48-macOS-arm64.dmg) · [v0.8.48 release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.48)
+1. On an **Apple silicon Mac running macOS 14 or later**, download and open the DMG. Launch **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [Download PandaKit-0.8.55-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.55/PandaKit-0.8.55-macOS-arm64.dmg) · [v0.8.55 release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.55)
 2. This release uses ad-hoc signing and has no Apple notarization. macOS may display a developer verification warning on first launch. Accessibility lets PandaKit invoke Studio’s save command and change slot selections. Screen Recording lets it read filament cards and identify selections on the Studio canvas. Open **App permissions** in the workspace to see the two statuses separately. A red **Needs access** marks a permission to enable in macOS System Settings. Once both are enabled, the workspace button reads **Permissions granted**. macOS may ask again after an update.
 3. **Version 0.8.44 and later** can **Check for Updates** from the lower-left corner of the workspace. Automatic download and installation are available under **Software Updates** in the app menu. **Starting with 0.8.45**, the adjacent **Source** control tries GitHub first in automatic mode, then `gh-proxy.com` and `ghproxy.net` on connection failures. You can also select a source manually. Sparkle verifies the signatures on the feed and update archive. [Stable feed](Updates/stable.xml)
 4. In **PandaKit Workspace**, pick a running Studio project, one of the ten recent projects, or a 3MF on disk. You can also start a blank project. The circular arrow refreshes the list. The Studio icon opens the file or brings its window forward. Use the globe to switch between Simplified Chinese and English. Process IDs distinguish running projects with the same name. Opening a tool from Studio or the workspace reuses the same PandaKit instance.
@@ -51,8 +48,9 @@ The floating toolbar also opens the color tools and AutoSave. Drag the panda han
 ## Import a textured OBJ
 
 1. Install the macOS desktop build of Blender with its bundled Python. Open **Import and Match Colors**, then drop an OBJ into the window or choose a file. For this example, the OBJ (`吃西瓜的熊猫-原模型.obj`), its referenced `.mtl`, and the base-color image (`熊猫3d模型_basecolor.jpg`) are in the same folder. For other models, preserve the relative texture paths used in the MTL.
-2. PandaKit read **1,972,557 triangles and 52,998 face colors** from this OBJ. Under **Simplify colors**, enter **8** and click **Apply simplification**. Check whether the eye patches, seeds, and rind stripes are still distinct. Use **Auto count** or choose 1–32 target colors. **Advanced** lets you adjust boundary smoothing and the area threshold for merging small patches.
-3. Drag to orbit and use the mouse wheel to zoom. On a trackpad, slide two fingers to pan or pinch to zoom. The panes share a camera. Switch between two and three views, choose a stacked or side-by-side layout, or drag the divider. Tap ⌘ over the preview to switch between navigation and picking.
+2. After import, the editor shows the source filename and path at the top left. Click **Change model** to replace it. Use **Destination** to choose another running Studio project. Each entry is marked **Saved** or **Unsaved**. Change the interface language on the workspace home screen.
+3. PandaKit read **1,972,557 triangles and 52,998 face colors** from this OBJ. Under **Simplify colors**, set **Target colors** to **8** and click **Apply simplification**. Check the eye patches, seeds, and rind stripes. Set a count from 1 to 32 with the slider or number field, or choose **Auto count**. Boundary smoothing and the area threshold for merging small patches appear directly below.
+4. Drag to orbit and use the mouse wheel to zoom. On a trackpad, slide two fingers to pan or pinch to zoom. The panes share a camera. Switch between two and three views, choose a stacked or side-by-side layout, or drag the divider. With the pointer over the preview, tap ⌘ to switch between **3D navigation** and **Pick color**.
 
 ![Original texture alongside the eight-color target, with dark eye patches, seeds, red flesh, and two greens still visible](Docs/screenshots/panda/simplify-en.webp)
 
@@ -72,17 +70,28 @@ Other sources include a running project, a connected printer, and the built-in P
 <a id="select"></a>
 ## Select just the surface you want
 
-Click **Pick color** at the lower left of the matching preview. All three selections below use the same OBJ.
+In **3D navigation**, the preview uses the standard arrow pointer. Clicking the model filters it just like clicking a color row in the list. A saved local color object takes priority when you click its surface. Click **All colors** inside the preview to show the full model again.
+
+Choose **Pick color** at the lower left to select a global color, a connected surface, or a whole object. The face counts below come from the panda example shown in the screenshots.
 
 | Mode | How to use it | Result on the panda |
 | --- | --- | --- |
 | **Global selection** | Click the red flesh in the target preview to locate its row. | All **119,102 triangles** assigned to that red light up. [Global selection screenshot](Docs/screenshots/panda/global-en.webp) |
-| **Local selection** | Leave **Same color only** on, click one connected patch of flesh, adjust precision with the slider or + / −, and choose **Save color object**. | This pick captured **100,770 faces**. It became a ninth row with its own assignment, while the eight target colors remained available for comparison. [Saved region screenshot](Docs/screenshots/panda/region-en.webp) |
+| **Local selection** | Leave **Same color only** on. Hover over the flesh to preview the boundary, click to add the patch, then choose **Save color object**. | The example captured **100,770 faces**. It became a ninth row with its own filament assignment. [Saved region screenshot](Docs/screenshots/panda/region-en.webp) |
 | **Object selection** | Click the object or use **Choose by name**, then save the selection. Files with several named objects support multi-select. | This OBJ contains one named mesh, so the panda and watermelon are selected together. Each selected object gets its own row. Hover over its cube icon for a snapshot. [Object selection screenshot](Docs/screenshots/panda/objects-en.webp) |
 
-![A local patch of watermelon flesh selected, with controls for same-color boundaries, precision, multi-region selection and saving](Docs/screenshots/panda/local-en.webp)
+The two local-selection sliders work independently. When you adjust one with the wheel over the model, its value briefly appears beside the pointer.
 
-Multi-region selection supports add, subtract, undo, redo, and reset. When regions overlap, you can keep the old assignment or overwrite the shared area. Rows can be locked, deleted, or merged, and object operations can be undone. PandaKit asks for confirmation before a whole-object assignment replaces existing surface paint.
+| What you want to select | Control |
+| --- | --- |
+| Surfaces close to the original color you clicked | Move **Color tolerance** toward **Fine**. **Coarse** allows a larger color difference. You can also hold **Shift** and scroll. |
+| A broad stretch of surface, or a patch bounded by a subtle edge | Move **Boundary sensitivity** toward **Smooth** to cross larger color changes and folds between adjoining faces. **Sharp** stops at subtler boundaries. Hold **Option** on macOS or **Alt** on Windows and scroll to adjust it. |
+
+Left-click to add a patch, hold **⌘** on macOS or **Ctrl** on Windows and click to toggle it, or right-click to subtract. Toggling a patch removes its selected faces and adds its unselected faces. Switching to **3D navigation** hides the selection while you inspect the model. Switch back to **Pick color** to resume. You can undo, redo, or reset a draft. When regions overlap, you can keep the old assignment or overwrite the shared area.
+
+![Outline of the local selection in the original panda example](Docs/screenshots/panda/local-en.webp)
+
+The list has a **Color matching** heading at the same level as **Simplify colors**. Choose **Select color objects** in the heading row to merge several rows, or **All colors** to clear a filter. Rows can also be locked or deleted. PandaKit asks before assigning a filament to a whole object with existing surface paint. **Undo object change** and **Redo object change** in the footer share one history across simplification and matching.
 
 <a id="mix"></a>
 ## Mix a color and export an editable 3MF
@@ -96,7 +105,7 @@ OBJ coordinates have no inherent length unit. Check **Model height** at the bott
 <a id="edit"></a>
 ## Edit a painted Studio project
 
-1. Save an editable 3MF in Studio, select an object, and choose **Recolor Selected Object**. PandaKit can open a single editable object directly. With several objects it uses the Studio selection, or offers a list if it cannot identify the selection. Choosing by name works without Screen Recording access.
+1. Save an editable 3MF in Studio, select an object, and open **Recolor Selected Object**. The editor header first shows **Current project** with its filename, path, and **Change project** button, followed by **Selected objects**. Click the object name or count to change the selection. A single editable object opens directly. With several objects, PandaKit uses the Studio selection or offers a list if it cannot identify the selection. Choosing by name works without Screen Recording access.
 2. Open the panda’s demo 3MF. The editor starts at filament matching with the saved assembly (`组合体`) and its existing surface paint. You can also return to simplification. In this example we changed the surfaces assigned to **filament 4, pink**, to **filament 6, red PLA Sparkle**. The preview isolates the small pink area by the panda’s mouth. [See the edited area](Docs/screenshots/panda/edited-en.webp)
 3. Choose **Save project copy** to keep both versions. To update the source, save any pending Studio edits first, then choose **Save to project**. PandaKit keeps a backup alongside the source on write-back. Reopen the updated file in Studio and slice again. Reopening the copy in this example confirmed that the edited row now uses filament 6.
 

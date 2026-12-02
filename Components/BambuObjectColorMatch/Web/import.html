@@ -9,14 +9,15 @@
     <link rel="stylesheet" href="preview-modes.css">
   </head>
   <body>
-    <header>
-      <div class="file">
-        <strong id="modelName">模型配色匹配</strong>
-        <div id="projectName"></div>
+    <header id="editorHeader">
+      <div class="modelDetails">
+        <div class="modelLine"><span id="objectProjectLabel" data-t="currentProject" hidden></span><strong id="modelName"></strong><button id="open" type="button"></button></div>
+        <div id="modelPath" hidden></div>
+        <div id="projectName" hidden></div>
       </div>
-      <div id="objectPicker" hidden><span data-t="projectObject"></span><button id="objectList" type="button" aria-haspopup="dialog"></button></div>
-      <button id="open" data-t="open"></button><button id="current" data-t="edit"></button
-      ><div id="sourcePicker">
+      <label id="destinationField"><span data-t="target"></span><select id="destination"></select></label>
+      <div id="objectPicker" hidden><span id="objectPickerLabel" data-t="selectedObjects"></span><button id="objectList" type="button" aria-haspopup="dialog" aria-labelledby="objectPickerLabel objectList"></button></div>
+      <div id="sourcePicker">
         <button id="projects" aria-expanded="false" aria-controls="sourcePanel" data-t="library"></button>
         <div id="sourcePanel" popover="manual" hidden>
           <section><div class="sourceHeading"><strong data-t="running"></strong><button id="refreshProjects" data-t="refresh"></button></div>
@@ -27,10 +28,7 @@
           <section><button class="sourceAction" id="sourceFile" data-t="other"></button></section>
           <section><button class="sourceAction" id="sourceSample" data-t="sample"></button></section>
         </div>
-      </div><select id="lang" aria-label="Language">
-        <option value="zh">中文</option>
-        <option value="en">English</option>
-      </select>
+      </div>
     </header>
     <main>
       <nav class="steps">
@@ -56,9 +54,14 @@
             <div id="paneLabels"></div>
             <div id="peerPointers" aria-hidden="true" hidden></div>
             <div id="empty"></div>
+            <div id="selectionGestures" hidden></div>
+            <output id="wheelValue" hidden></output>
             <div class="viewportActions">
               <div id="previewModes" role="group" aria-describedby="pickShortcut" hidden></div>
-              <button id="reset" type="button" data-t="reset" hidden></button>
+              <div class="viewButtons">
+                <button id="allPreview" class="allColors" data-t="all" hidden></button>
+                <button id="reset" type="button" data-t="reset" hidden></button>
+              </div>
             </div>
           </section>
           <div class="previewToolbar">
@@ -73,14 +76,15 @@
                 <button id="saveModels" class="primary" data-t="commitDraft"></button>
                 <button id="clearModels" data-t="clearSelection"></button>
               </div>
-              <div id="precisionControl" hidden><span class="precisionScale"><span data-t="rough"></span><button type="button" id="precisionDown">−</button><input id="precision" type="range" min="0" max="100" step="1" value="70"><button type="button" id="precisionUp">+</button><span data-t="fine"></span><output id="precisionValue"></output></span><small data-t="precisionTip"></small></div>
-              <div id="operationGroup" class="toolGroup" hidden>
-                <span id="selectionMode" role="status"></span>
-                <button id="multiRegion" data-t="multiRegion" hidden></button>
-                <div class="operations" id="areaOperations" hidden>
-                  <button id="addArea" data-t="addArea" aria-pressed="true"></button>
-                  <button id="subtractArea" data-t="subtractArea" aria-pressed="false"></button>
-                </div>
+              <div id="precisionControl" hidden>
+                <label class="pickScale" title="" id="precisionLabel">
+                  <strong data-t="precision"></strong><span data-t="rough"></span>
+                  <input id="precision" type="range" min="0" max="100" value="70"><span data-t="fine"></span><output for="precision" id="precisionValue"></output>
+                </label>
+                <label class="pickScale" title="" id="boundaryLabel">
+                  <strong data-t="boundary"></strong><span data-t="smoothEdge"></span>
+                  <input id="boundary" type="range" min="0" max="100" value="50"><span data-t="clearEdge"></span><output for="boundary" id="boundaryValue"></output>
+                </label>
               </div>
               <div id="draftControls" hidden>
                 <div class="toolGroup historyTools">
@@ -88,29 +92,41 @@
                 </div>
                 <div class="toolGroup"><button id="commitDraft" class="primary"></button><button id="cancelDraft" data-t="cancel"></button></div>
               </div>
-              <button id="allPreview" class="allColors" data-t="all" hidden></button>
             </div>
           </div>
         </div>
         <div id="previewDivider" role="separator" aria-orientation="vertical" aria-controls="previewColumn colorPanel" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>
         <section class="match" id="colorPanel">
-          <div class="bar">
+          <section id="simplifyControls" aria-labelledby="simplifyTitle">
+            <h2 id="simplifyTitle" data-t="stepSimplify"></h2>
+            <div class="params">
+              <label for="countRange" data-t="limit"></label>
+              <input type="range" id="countRange" min="1" max="32" step="1" value="4">
+              <input type="number" id="count" min="1" max="32" value="4" step="1" required>
+              <label><input type="checkbox" id="auto"> <span data-t="auto"></span></label>
+            </div>
+            <div class="params">
+              <label><span data-t="smooth"></span> <input id="smooth" type="range" min="0" max="10" value="5"> <output id="smoothValue">5</output></label>
+              <label><span data-t="gap"></span> <input id="gap" type="number" min="0" max="5" step=".01" value="0"> %</label>
+              <button id="regroup" data-t="regroup"></button>
+            </div>
+          </section>
+          <div class="bar" aria-labelledby="colorMatchTitle">
             <div>
-              <h1 data-t="mapping"></h1>
+              <h2 id="colorMatchTitle" data-t="colorMatch"></h2>
               <p id="hint"></p>
             </div>
             <span class="grow"></span>
             <div id="mixControls" hidden>
+              <button id="addPhysical" data-t="addPhysical"></button>
               <label class="mixSwitch">
                 <span data-t="allowMix"></span>
                 <input type="checkbox" role="switch" id="allowMix">
                 <span class="switchTrack" aria-hidden="true"></span>
               </label>
               <button id="loadKit" data-t="officialKit"></button>
+              <button id="regenerateMix" data-t="regenerateAll" hidden></button>
               <button id="openMix" data-t="editMix" hidden></button>
-            </div>
-            <div id="objectHistory" hidden>
-              <button id="undoObject" data-t="undoObject"></button><button id="redoObject" data-t="redoObject"></button>
             </div>
             <button id="multiRows" data-t="multiRows" hidden></button>
             <button id="all" class="allColors" data-t="all" hidden></button>
@@ -121,26 +137,13 @@
             <button id="commitMerge" class="primary" data-t="commitMerge"></button>
             <button id="cancelMerge" data-t="cancel"></button>
           </div>
-          <div id="simplifyControls">
-            <div class="params">
-              <label><span data-t="limit"></span> <input type="number" id="count" min="1" max="32" value="4" step="1"></label>
-              <label><input type="checkbox" id="auto"> <span data-t="auto"></span></label>
-              <button id="advanced" data-t="advanced" aria-expanded="false"></button>
-              <button id="regroup" data-t="regroup"></button>
-            </div>
-            <div id="advancedPanel" class="params" hidden>
-              <label><span data-t="smooth"></span> <input id="smooth" type="range" min="0" max="10" value="5"> <output id="smoothValue">5</output></label>
-              <label><span data-t="gap"></span> <input id="gap" type="number" min="0" max="5" step=".01" value="0"> %</label>
-            </div>
-            <div id="chips"></div>
-          </div>
           <div class="scroll" id="tableArea">
             <table>
               <thead>
                 <tr>
-                  <th data-t="source"></th>
+                  <th data-t="raw"></th><th data-t="source"></th>
                   <th data-t="area"></th>
-                  <th data-t="filament"></th><th data-t="objectActions"></th>
+                  <th class="material" data-t="filament"></th><th data-t="objectActions"></th>
                 </tr>
               </thead>
               <tbody id="rows"></tbody>
@@ -156,13 +159,30 @@
         ><span data-t="height"></span>
         <input id="height" type="number" step="any" min="0.001" max="10000" /> mm</label
       ><button id="refine" data-t="refine" hidden></button><button id="openResult" data-t="studio" hidden></button
-      ><button id="back" data-t="back" hidden></button><button id="next" class="primary" data-t="next"></button><button id="save" data-t="save" disabled></button><button id="add" class="primary" data-t="add" disabled></button>
+      >
+            <div id="objectHistory" hidden>
+              <button id="undoObject" data-t="undoObject"></button><button id="redoObject" data-t="redoObject"></button>
+            </div>
+      <button id="back" data-t="back" hidden></button><button id="next" class="primary" data-t="next"></button><button id="save" data-t="save" disabled></button><button id="add" class="primary" data-t="add" disabled></button>
     </footer>
     <dialog id="chooseObjectsDialog" class="objectDialog" aria-labelledby="chooseObjectsTitle">
       <form method="dialog"><h2 id="chooseObjectsTitle"></h2><div id="chooseObjectsList"></div>
         <div class="dialogActions"><button value="cancel" data-t="cancel" type="submit" formnovalidate></button><button id="acceptObjects" value="apply" class="primary" data-t="confirm"></button></div>
       </form>
     </dialog>
+    <div id="targetColorMenu" popover="manual" role="dialog" aria-label="目标颜色" hidden>
+      <section><h2 data-t="existingTargets"></h2><div class="colorOptions" id="existingTargets"></div></section>
+      <section><h2 data-t="projectColors"></h2><div class="colorOptions" id="projectColors"></div></section>
+      <section><h2 id="customColorTitle" data-t="customColor"></h2>
+        <form id="customColorForm">
+          <input id="targetSwatch" type="color" aria-labelledby="customColorTitle">
+          <div class="customValue"><output id="targetName" for="targetSwatch targetHex"></output>
+            <label>HEX <input id="targetHex" type="text" required pattern="#?[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <button class="primary" type="submit" data-t="useColor"></button>
+        </form>
+      </section>
+    </div>
     <dialog id="regionOverlapDialog" class="objectDialog" aria-labelledby="regionOverlapTitle" aria-describedby="regionOverlapMessage">
       <form method="dialog">
         <h2 id="regionOverlapTitle" data-t="regionOverlapTitle"></h2>
@@ -178,6 +198,21 @@
     <dialog id="deleteDialog" aria-labelledby="deleteTitle">
       <h2 id="deleteTitle" data-t="deleteTitle"></h2><p id="deleteMessage"></p>
       <div class="dialogActions"><button id="keepObject" data-t="cancel" autofocus></button><button id="deleteObject" data-t="delete"></button></div>
+    </dialog>
+    <dialog id="physicalDialog" class="objectDialog" aria-labelledby="physicalTitle">
+      <h2 id="physicalTitle" data-t="addPhysical"></h2>
+      <label><span data-t="mixTarget"></span><select id="physicalTarget"></select></label>
+      <small id="catalogPrinter"></small>
+      <div class="presetFilters">
+        <select id="presetKind" aria-labelledby="physicalTitle"><option value="system" data-t="presetSystem"></option><option value="user" data-t="presetUser"></option></select>
+        <label><span data-t="vendor"></span><select id="presetVendor"></select></label>
+        <label><span data-t="presetSearch"></span><input type="search" id="presetQuery"></label>
+      </div>
+      <label><span data-t="preset"></span><select id="physicalPreset" size="5"></select></label>
+      <section><strong data-t="swatches"></strong><div id="physicalSwatches"></div></section>
+      <label class="chosenFilament"><input type="color" id="physicalHex" aria-labelledby="physicalColor"><span id="physicalColor"></span></label>
+      <p id="catalogStatus" role="status"></p>
+      <div class="dialogActions"><button id="cancelPhysical" data-t="cancel"></button><button id="confirmPhysical" class="primary" data-t="addAndAssign"></button></div>
     </dialog>
     <dialog id="mixDialog" aria-labelledby="mixTitle">
       <header><h2 id="mixTitle" data-t="openMix"></h2><button id="closeMix" data-t="closeMix"></button></header>
@@ -209,6 +244,7 @@
     <script src="color-names.js"></script>
     <script src="local-selection.js"></script>
     <script src="mix.js"></script>
+    <script src="physical-filaments.js"></script>
     <script src="import.js"></script>
   </body>
 </html>

@@ -5,13 +5,14 @@ private final class PreviewScrollInput: NSEvent {
   var precise = false
   var scrollPhase = NSEvent.Phase()
   var momentum = NSEvent.Phase()
+  var flags = NSEvent.ModifierFlags()
   override var scrollingDeltaX: CGFloat { 0 }
   override var scrollingDeltaY: CGFloat { 2 }
   override var locationInWindow: NSPoint { NSPoint(x: 200, y: 200) }
   override var hasPreciseScrollingDeltas: Bool { precise }
   override var phase: NSEvent.Phase { scrollPhase }
   override var momentumPhase: NSEvent.Phase { momentum }
-  override var modifierFlags: NSEvent.ModifierFlags { [] }
+  override var modifierFlags: NSEvent.ModifierFlags { flags }
 }
 
 @main enum PreviewScrollTests {
@@ -57,7 +58,21 @@ private final class PreviewScrollInput: NSEvent {
         }.joined(separator: "\n")
         web.loadHTMLString(
           "<canvas data-preview-scroll style='width:790px;height:490px'></canvas><script>" + scripts
-            + ";const subject=new MeshPreview(document.querySelector('canvas'),()=>{});</script>",
+            + """
+              ;const picks = [], adjustments = []
+              const picker = {
+                enabled: () => true, hover: () => {},
+                adjustWheel(event, dx, dy) {
+                  if (!event.shiftKey && !event.altKey) return false
+                  adjustments.push([event.shiftKey, event.altKey, dx, dy])
+                  return true
+                }
+              }
+              const subject = new MeshPreview(document.querySelector('canvas'), (face, event) => {
+                picks.push([face, event.button, event.shiftKey, event.altKey])
+              }, picker)
+              </script>
+              """,
           baseURL: nil)
       } else {
         web.loadFileURL(
@@ -101,16 +116,117 @@ private final class PreviewScrollInput: NSEvent {
       window.onPreviewScroll!(e)
       let smooth = try await state()
       precondition(smooth[0] > coast[0], "phase-less high-resolution wheel must zoom")
+      if isMesh {
+        for flags: NSEvent.ModifierFlags in [.shift, .option, [.shift, .option]] {
+          e.flags = flags
+          window.onPreviewScroll!(e)
+          let modified = try await state()
+          precondition(modified == smooth, "picker-consumed wheel must keep the camera still")
+        }
+        let forwarded = try await web.evaluateJavaScript("JSON.stringify(adjustments)") as! String
+        precondition(forwarded == "[[true,false,0,-2],[false,true,0,-2],[true,true,0,-2]]",
+                     "native Shift and Option flags must reach the picker with wheel deltas")
+      }
       let target = isMesh ? "document.querySelector('canvas')" : "stage"
       _ = try await web.evaluateJavaScript(
         "for(const [type,scale] of [['gesturestart',1],['gesturechange',1.2],['gestureend',1.2]]){const ev=new Event(type,{bubbles:true,cancelable:true});Object.assign(ev,{scale,clientX:200,clientY:200});"
           + target + ".dispatchEvent(ev)};void 0")
       let pinch = try await state()
       precondition(abs(pinch[0] / smooth[0] - 1.2) < 0.00001, "pinch must zoom once")
+      if isMesh { try await verifySelection(web) }
       print(
         "PASS", isMesh ? "Color editor" : "Print Color Check",
         "mouse wheel, precise wheel, trackpad pan, momentum and pinch")
       window.orderOut(nil)
     }
+  }
+
+  @MainActor static func verifySelection(_ web: WKWebView) async throws {
+    _ = try await web.evaluateJavaScript("""
+      (() => {
+        const canvas = subject.canvas
+        canvas.style.cssText = 'width:160px;height:160px'
+        subject.panes = ['after']
+        subject.geometry([-1,0,-1, 1,0,-1, 1,0,1, -1,0,1], [0,1,2, 0,2,3],
+          new Uint8Array([0,1]), [-1,0,-1,1,0,1])
+        const colors = [{hex:'#D13258'}, {hex:'#6379ED'}]
+        subject.colors(colors, [1,2], colors)
+        function frame() {
+          subject.render(false)
+          return canvas.toDataURL()
+        }
+        const plain = frame()
+        function verifyLayer(label, select, reset) {
+          select()
+          const visible = frame()
+          if (visible === plain) throw Error(label + ' selection did not appear')
+          subject.setSelectionVisible(false)
+          if (frame() !== plain) throw Error(label + ' selection still visible in browse mode')
+          subject.setSelectionVisible(true)
+          if (frame() !== visible) throw Error(label + ' selection was lost')
+          reset()
+        }
+        verifyLayer('color row', () => subject.selected = 1, () => subject.selected = -1)
+        verifyLayer('slot filter', () => subject.slot = 2, () => subject.slot = 0)
+        verifyLayer('hover', () => subject.hovered = 0, () => subject.hovered = null)
+        verifyLayer('local candidate', () => subject.previewRegion({faces:[1],edges:[7]}),
+          () => subject.previewRegion(null))
+        verifyLayer('draft/object mask', () => subject.markFaces([1,0],1), () => subject.markFaces(null))
+
+        // An object assignment overlays the same source color as the first triangle.
+        subject.setFaceOwners([0,1], [0,0], [{},{modelObject:'part'}], [0,1])
+        subject.slot = 1
+        const firstFace = frame()
+        subject.slot = 0
+        subject.selected = 1
+        subject.markFaces([1,0],1)
+        const editing = frame()
+        subject.setSelectionVisible(false)
+        subject.setBrowseFilter(0,true)
+        if (frame() !== firstFace) throw Error('local browse filter included a source-only match')
+        subject.setBrowseFilter(0)
+        if (frame() !== plain) throw Error('global browse filter lost an underlying source color')
+        subject.setBrowseFilter(1)
+        if (frame() === plain) throw Error('global browse filter failed to isolate the object')
+        subject.setBrowseFilter()
+        if (frame() !== plain) throw Error('clearing browse filter left the view muted')
+        subject.setSelectionVisible(true)
+        if (frame() !== editing) throw Error('browse filtering modified the draft or editing row')
+
+        // Synthetic pointers have no device capture token. Dispatch through the canvas listeners.
+        canvas.setPointerCapture = () => {}
+        const rect = canvas.getBoundingClientRect()
+        function gesture(button, modifiers = {}, distance = 0) {
+          const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2
+          const fire = (type, clientX) => canvas.dispatchEvent(new PointerEvent(type,
+            {button, clientX, clientY:y, pointerId:1, pointerType:'mouse', ...modifiers}))
+          fire('pointerdown', x)
+          if (distance) fire('pointermove', x + distance)
+          fire('pointerup', x + distance)
+        }
+        gesture(0, {shiftKey:true})
+        gesture(2, {altKey:true})
+        gesture(1)
+        const az = subject.az, panX = subject.pan[0]
+        gesture(0, {}, 16)
+        gesture(2, {}, 16)
+        const browsePicks = []
+        picker.browsePick = (face, event) => browsePicks.push([face, event.button, event.altKey])
+        picker.enabled = () => false
+        gesture(0, {altKey:true})
+        gesture(2)
+        gesture(1)
+        gesture(0, {}, 16)
+        gesture(2, {}, 16)
+        if (browsePicks.length !== 1 || browsePicks[0][0] < 0 ||
+            browsePicks[0][1] !== 0 || !browsePicks[0][2])
+          throw Error('unexpected browse picks ' + JSON.stringify(browsePicks))
+        if (picks.some(([face]) => face < 0) ||
+            JSON.stringify(picks.map(pick => pick.slice(1))) !== '[[0,true,false],[2,false,true]]')
+          throw Error('unexpected click picks ' + JSON.stringify(picks))
+        if (az === subject.az || panX === subject.pan[0]) throw Error('drag did not orbit and pan')
+      })()
+      """)
+    print("PASS Color editor modifier input, drag navigation, browse filtering and selection restoration")
   }
 }
