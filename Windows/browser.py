@@ -1,9 +1,8 @@
 """Private resources and message bridge for the embedded PandaKit editor."""
 import json
-from pathlib import Path
 import re
 
-from PySide6.QtCore import QFile, QIODevice, QObject, Signal, Slot, QUrl, QBuffer, QByteArray
+from PySide6.QtCore import QFile, QIODevice, QObject, Signal, Slot
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import (QWebEnginePage, QWebEngineProfile, QWebEngineScript,
     QWebEngineSettings, QWebEngineUrlRequestJob, QWebEngineUrlScheme, QWebEngineUrlSchemeHandler)
@@ -75,7 +74,7 @@ def configure(view, root, receive, english):
     profile = QWebEngineProfile(view)
     handler = Files(root, profile)
     profile.installUrlSchemeHandler(b"panda", handler)
-    page = Page(profile, view)
+    page = Page(profile, profile)
     view.setPage(page)
     page.settings().setAttribute(QWebEngineSettings.WebAttribute.JavascriptCanOpenWindows, False)
     page.settings().setAttribute(QWebEngineSettings.WebAttribute.NavigateOnDropEnabled, False)

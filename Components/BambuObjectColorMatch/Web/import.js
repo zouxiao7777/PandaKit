@@ -403,10 +403,11 @@ function sourceLabel(g, colors = selection?.colorsForRegion(g) || []) {
   const name = groupName(g,colors)
   return g.modelObject || colors.length > 1 ? name : name + ' · ' + (colors[0] || g.hex)
 }
+let previewError = ''
 try {
   stage = new MeshPreview($('model'), commitFace, {enabled:pickEnabled, hover})
 } catch (e) {
-  msg = e.message
+  previewError = msg = e.message
   err = true
 }
 function t(key) {
@@ -1441,6 +1442,7 @@ async function receive(m) {
         const {v, f, rgb} = geometryData
         const ids = groups.length > 256 ? new Uint32Array(labels) : new Uint8Array(labels)
         selection = new LocalSelection(ids,new Int32Array(adjacent),new Float32Array(area),groups,base ? new Uint32Array(base) : null,rgb, new Uint32Array(splitNeighbors),info.modelObjects || [],target ? new Uint8Array(target) : null)
+        if (!stage) throw Error(previewError)
         stage.geometry(v,f,ids,info.bounds,rgb,hasGeometry,selection.base,groups,selection.target.ids)
         hasGeometry = true
         stats = m.stats
