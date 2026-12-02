@@ -1,12 +1,11 @@
 // A stroke records only the faces it changed. Undoing a subtraction restores
 // the exact overlap, including faces selected before an edit started.
 class RegionDraft {
-  constructor(count, initial, target = -1, multiple = true) {
+  constructor(count, initial, target = -1) {
     this.initial = initial
     this.covered = initial ? initial.slice() : new Uint8Array(count)
     this.changedFaces = 0
     this.target = target
-    this.multiple = multiple
     this.parts = []
     this.redoParts = []
     this.size = this.covered.reduce((sum, value) => sum + value, 0)
@@ -17,16 +16,10 @@ class RegionDraft {
     if (!candidate?.faces.length) return
     const picked = candidate.faces
     const added = mode === 'subtract' ? new Uint32Array() : picked.filter(face => !this.covered[face])
-    let removed = new Uint32Array()
-    if (mode === 'subtract') removed = picked.filter(face => this.covered[face])
-    if (mode === 'replace') {
-      const keep = new Set(picked)
-      const old = this.faces()
-      removed = old.filter(face => !keep.has(face))
-    }
+    const removed = mode === 'subtract' || mode === 'toggle' ? picked.filter(face => this.covered[face]) : new Uint32Array()
     if (!added.length && !removed.length) return
     const part = {added, removed, before:this.anchor, after:this.anchor}
-    if (mode === 'replace' || this.anchor < 0) part.after = seed
+    if (this.anchor < 0) part.after = seed
     this.apply(part, true)
     if (this.anchor >= 0 && !this.covered[this.anchor]) {
       this.anchor = this.covered.indexOf(1)
@@ -104,9 +97,31 @@ function targetColors(base, groups, savedRGB) {
   }
   return {ids, colors}
 }
+function faceNormals(geometry) {
+  if (geometry.faceNormals) return geometry.faceNormals
+  const vertices = ArrayBuffer.isView(geometry.v) ? geometry.v : new Float32Array(geometry.v)
+  const faces = ArrayBuffer.isView(geometry.f) ? geometry.f : new Uint32Array(geometry.f)
+  const normals = new Float32Array(faces.length)
+  for (let i = 0; i < faces.length; i += 3) {
+    const a = faces[i] * 3, b = faces[i+1] * 3, c = faces[i+2] * 3
+    const ux = vertices[b] - vertices[a], uy = vertices[b+1] - vertices[a+1], uz = vertices[b+2] - vertices[a+2]
+    const vx = vertices[c] - vertices[a], vy = vertices[c+1] - vertices[a+1], vz = vertices[c+2] - vertices[a+2]
+    const x = uy*vz - uz*vy, y = uz*vx - ux*vz, z = ux*vy - uy*vx
+    const length = Math.sqrt(x*x + y*y + z*z)
+    // A zero-area face has no measurable angle. NaN leaves the RGB test in effect.
+    normals[i] = x / length
+    normals[i+1] = y / length
+    normals[i+2] = z / length
+  }
+  geometry.faceNormals = normals
+  return normals
+}
+function colorDistanceSquared(rgb, a, b) {
+  return .30 * (rgb[a]-rgb[b])**2 + .59 * (rgb[a+1]-rgb[b+1])**2 + .11 * (rgb[a+2]-rgb[b+2])**2
+}
 // Keep face order identical to Blender and the 3MF triangle stream.
 class LocalSelection {
-  constructor(labels, neighbors, areas, groups, base, rgb, splitNeighbors = [], modelObjects = [], savedTarget = null) {
+  constructor(labels, neighbors, areas, groups, base, rgb, splitNeighbors = [], modelObjects = [], savedTarget = null, geometry = null) {
     this.owner = Uint32Array.from(labels)
     // Older projects retained only the parent of each local object.
     this.base = base || Uint32Array.from(labels, id => groups[id].parent ?? id)
@@ -126,6 +141,7 @@ class LocalSelection {
     this.groups = groups
     this.refreshTarget()
     this.rgb = rgb
+    this.geometry = geometry
     this.modelObjects = modelObjects
     this.modelsById = new Map(modelObjects.map(obj => [obj.id, obj]))
     // A local color can cover a model assignment. Its removal must uncover
@@ -285,7 +301,7 @@ class LocalSelection {
       }
     }
   }
-  candidate(seed, precision, draft = null, operation = 'add', sameColor = true) {
+  candidate(seed, precision, draft = null, operation = 'add', sameColor = true, boundaryPrecision = 0) {
     const owner = this.owner[seed]
     if (owner === undefined || this.groups[owner].locked) return null
     const subtract = operation === 'subtract'
@@ -294,26 +310,33 @@ class LocalSelection {
     const red = rgb[k], green = rgb[k+1], blue = rgb[k+2]
     const boundary = sameColor ? this.groups[this.base[seed]].hex : '*'
     const seedKey = precision === 100 ? seed : precision === 0 ? '*' : (red << 16) | (green << 8) | blue
-    const key = [boundary,seedKey,precision,operation].join(':')
+    boundaryPrecision = Math.max(0, Math.min(100, boundaryPrecision))
+    const key = [boundary,seedKey,precision,operation,boundaryPrecision].join(':')
     const mask = subtract ? draft : null
     if (this.last?.key === key && this.last.mask === mask && this.last.revision === mask?.revision && this.visited[seed] === this.generation)
       return this.last
     // Match the original face texture against the seed, so a gradual series
     // of small changes cannot carry the selection beyond the color tolerance.
     const threshold = ((1 - precision / 100) * 140) ** 2
+    // The edge limit applies to each step, so smooth gradients remain connected.
+    // The smooth endpoint accepts the full RGB and dihedral ranges.
+    const smoothness = (1 - boundaryPrecision / 100) ** 2
+    const edgeThreshold = (255 * smoothness) ** 2
+    const minNormalDot = Math.cos((3 + 177 * smoothness) * Math.PI / 180)
+    const normals = boundaryPrecision && precision < 100 && this.geometry ? faceNormals(this.geometry) : null
     const mark = ++this.generation
     this.queue[0] = seed
     this.visited[seed] = mark
     let count = 1
-    const visit = n => {
+    const visit = (n, from) => {
       if (n < 0 || this.visited[n] === mark || this.groups[this.owner[n]].locked) return
       if (subtract && !draft.covered[n]) return
       if (sameColor && this.groups[this.base[n]].hex !== boundary) return
-      if (precision > 0) {
-        const j = n * 3
-        const difference = .30 * (rgb[j]-red)**2 + .59 * (rgb[j+1]-green)**2 + .11 * (rgb[j+2]-blue)**2
-        if (difference > threshold) return
-      }
+      const j = n * 3
+      if (precision > 0 && colorDistanceSquared(rgb,j,k) > threshold) return
+      if (boundaryPrecision && colorDistanceSquared(rgb,j,from) > edgeThreshold) return
+      if (normals && normals[j]*normals[from] + normals[j+1]*normals[from+1] + normals[j+2]*normals[from+2] < minNormalDot) return
+      // A rejected edge can still lead to this face through a gentler neighbor.
       this.visited[n] = mark
       this.queue[count++] = n
     }
@@ -321,8 +344,11 @@ class LocalSelection {
       const start = this.queue[read] * 3
       for (let edge = start; edge < start + 3; edge++) {
         const n = this.neighbors[edge]
-        if (n >= 0) visit(n)
-        else this.splitNeighbors.get(edge)?.forEach(visit)
+        if (n >= 0) visit(n,start)
+        else {
+          const peers = this.splitNeighbors.get(edge)
+          if (peers) for (const peer of peers) visit(peer,start)
+        }
       }
     }
     const faces = this.queue.slice(0, count)

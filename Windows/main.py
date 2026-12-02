@@ -15,7 +15,7 @@ if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
 from PySide6.QtCore import QSettings, Qt, QTimer, QLocale
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
-    QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
+    QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox, QPushButton,
     QSpinBox, QVBoxLayout, QWidget)
 
 from browser import register
@@ -23,7 +23,7 @@ from editor import Editor
 import studio
 import workspace as ws
 
-VERSION = "0.8.51"
+VERSION = "0.8.55"
 
 
 class Home(QMainWindow):
@@ -145,10 +145,25 @@ class Home(QMainWindow):
         self.panel = QDialog(self,Qt.Tool | Qt.WindowStaysOnTopHint)
         self.panel.setWindowTitle("PandaKit")
         row = QHBoxLayout(self.panel)
-        for zh,en,fn in [("导入","Import",lambda:self.choose("import")),("对象","Objects",lambda:self.choose("object")),
-                         ("核对","Check",lambda:self.choose("plate")),("自动保存","AutoSave",self.autosave)]:
-            row.addWidget(self.button(zh,en,fn))
+        groups = [
+            ("通用", "General", [("首页", "Home", self.show_home)]),
+            ("颜色管理", "Color Management", [("导入并配色", "Import and Match Colors", lambda:self.choose("import")),
+                ("调整选择对象配色", "Recolor Selected Object", lambda:self.choose("object"))]),
+            ("实用工具", "Utilities", [("打印核对", "Print Check", lambda:self.choose("plate")),
+                ("自动保存", "AutoSave", self.autosave)])]
+        for zh, en, tools in groups:
+            group = QPushButton("PandaKit-" + self.t(zh, en))
+            menu = QMenu(group)
+            for name, english, action in tools:
+                menu.addAction(self.t(name, english), action)
+            group.setMenu(menu)
+            row.addWidget(group)
         self.panel.show()
+
+    def show_home(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
 
     def choose(self,kind):
         if kind=="object" and self.target and self.target.origin:
@@ -164,14 +179,14 @@ class Home(QMainWindow):
         if path:
             self.open_file(Path(path),kind)
 
-    def open_file(self,path,mode=None):
+    def open_file(self,path,mode=None,*,destination=None):
         try:
             path = path.resolve(strict=True)
             if mode in ("plate","object"):
                 kind = mode
             else:
                 kind = "plate" if path.suffix.lower()==".gcode" else ws.model_kind(path)
-            editor = Editor(self,path,kind,self.target.config if self.target else None)
+            editor = Editor(self,path,kind,destination or self.target)
             self.editors.add(editor)
             editor.show()
             self.recent = [str(path),*[f for f in self.recent if f!=str(path)]][:10]

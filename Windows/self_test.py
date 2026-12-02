@@ -37,7 +37,9 @@ def exercise(home, report):
             editor.page.runJavaScript("document.body.innerText.slice(-1400)", lambda msg:finish(f"Timeout: {msg}"))
             return
         if len(checks) == 0:
-            editor.page.runJavaScript("typeof hasGeometry!=='undefined' && hasGeometry && !!paletteID && groups.length>0", imported)
+            editor.page.runJavaScript("typeof hasGeometry!=='undefined' && hasGeometry && !!paletteID && groups.length>0 && "
+                "sourceFileName===" + json.dumps(source.name) + " && sourceFilePath===" + json.dumps(str(source)),
+                imported)
         elif len(checks) == 1:
             if editor.result == out:
                 try:

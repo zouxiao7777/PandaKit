@@ -4,6 +4,7 @@ from pathlib import Path
 import json
 import os
 import tempfile
+import time
 
 
 @dataclass(frozen=True)
@@ -18,7 +19,29 @@ class Target:
 
     @property
     def identity(self):
-        return f"{self.pid}:{self.born}:{self.hwnd}:{self.origin or self.title}"
+        return f"{self.pid}:{self.born}:{self.hwnd}:{self.session or ''}:{self.origin or self.project_name}"
+
+    @property
+    def project_name(self):
+        return self.title.rsplit(" - ", 1)[0].strip().lstrip("* ")
+
+    def item(self):
+        return dict(id=self.identity, name=self.title, pid=self.pid,
+                    fileName=self.origin.name if self.origin else "", path=str(self.origin or ""),
+                    saved=bool(self.origin and self.origin.is_file() and not self.title.lstrip().startswith("*")))
+
+
+def destination(projects, previous):
+    if previous is None:
+        return next(iter(projects), None)
+    for current in projects:
+        if current.identity == previous.identity:
+            return current
+        if (previous.origin is None and previous.session and current.origin
+                and (current.pid, current.born, current.hwnd, current.session) ==
+                    (previous.pid, previous.born, previous.hwnd, previous.session)):
+            return current
+    return None
 
 
 def targets():
@@ -65,6 +88,8 @@ def targets():
         project_name = title.rsplit(" - ",1)[0].strip().lstrip("* ").casefold()
         candidates = sessions.get(pid, [])
         matched = [s for s in candidates if s[1] and project_name in (s[1].stem.casefold(),s[1].name.casefold())]
+        if not matched and len(candidates) == 1 and candidates[0][1] is None:
+            matched = candidates
         session, origin, config = matched[0] if len(matched) == 1 else (None, None, None)
         result.append(Target(hwnd, pid, processes[pid], title, origin, config, session))
 
@@ -73,13 +98,17 @@ def targets():
 
 
 def save(target, activate=False):
+    return bool(target.origin) and project_command(target, "S", activate)
+
+
+def project_command(target, key, activate):
     import ctypes
     from ctypes import wintypes as wt
     import win32gui as gui
     import win32con as wc
     # Recheck the current process, file and menu. A modal dialog disables its owner.
     current = next((s for s in targets() if s.identity == target.identity), None)
-    if not current or not current.origin or not gui.IsWindowEnabled(current.hwnd):
+    if not current or not gui.IsWindowEnabled(current.hwnd):
         return False
     api = ctypes.windll.user32
     signature = [wt.HMENU, wt.UINT, wt.LPWSTR, ctypes.c_int, wt.UINT]
@@ -96,8 +125,8 @@ def save(target, activate=False):
             label = ctypes.create_unicode_buffer(512)
             api.GetMenuStringW(menu, pos, label, len(label), wc.MF_BYPOSITION)
             title, _, shortcut = label.value.replace("&", "").partition("\t")
-            if shortcut.replace(" ", "").lower() != "ctrl+s" and title.strip().lower() not in (
-                    "save project", "保存工程", "保存项目"):
+            save_label = key == "S" and title.strip().lower() in ("save project", "保存工程", "保存项目")
+            if shortcut.replace(" ", "").upper() != "CTRL+" + key and not save_label:
                 continue
             if gui.GetMenuState(menu, pos, wc.MF_BYPOSITION) & (wc.MF_DISABLED | wc.MF_GRAYED):
                 return None
@@ -112,7 +141,7 @@ def save(target, activate=False):
         gui.PostMessage(current.hwnd, wc.WM_COMMAND, item, 0)
         return True
 
-    # Official Windows Studio draws a custom File menu. Use its Ctrl+S shortcut
+    # Official Windows Studio draws a custom File menu. Use its native shortcut
     # only when the exact bound project has focus and no text/control is active.
     if activate and gui.GetForegroundWindow() != current.hwnd:
         gui.SetForegroundWindow(current.hwnd)
@@ -137,11 +166,55 @@ def save(target, activate=False):
     class Input(ctypes.Structure):
         _fields_ = [("kind",wt.DWORD),("data",InputData)]
     events = (Input*4)()
-    for event,(vk,flags) in zip(events,((0x11,0),(ord("S"),0),(ord("S"),2),(0x11,2))):
+    for event,(vk,flags) in zip(events,((0x11,0),(ord(key),0),(ord(key),2),(0x11,2))):
         event.kind = 1
         event.data.key.vk = vk
         event.data.key.flags = flags
     return gui.GetForegroundWindow()==current.hwnd and api.SendInput(4,events,ctypes.sizeof(Input))==4
+
+
+def import_model(target, file):
+    import win32gui as gui
+    import win32con as wc
+    import win32process
+
+    def file_name_edit(dialog):
+        # Both the classic filename combo (cmb13) and the modern common file
+        # dialog expose the filename control with ID 1148 or 1152 (edt1).
+        fields = []
+        def child(hwnd, _):
+            if gui.GetClassName(hwnd) != "Edit" or not gui.IsWindowVisible(hwnd):
+                return
+            parent = hwnd
+            while parent and parent != dialog:
+                if gui.GetDlgCtrlID(parent) in (1148, 1152):
+                    fields.append(hwnd)
+                    return
+                parent = gui.GetParent(parent)
+        gui.EnumChildWindows(dialog, child, None)
+        return fields[0] if len(fields) == 1 else None
+
+    if not project_command(target, "I", True):
+        raise ValueError("目标工程无法导入，请检查 Studio 窗口。 / The destination is not ready to import.")
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        dialog = gui.GetForegroundWindow()
+        if (dialog and gui.GetClassName(dialog) == "#32770" and gui.GetWindow(dialog, wc.GW_OWNER) == target.hwnd
+                and win32process.GetWindowThreadProcessId(dialog)[1] == target.pid):
+            field = file_name_edit(dialog)
+            if field and gui.IsWindowEnabled(field) and gui.GetDlgItem(dialog, 1):
+                if not any(project.identity == target.identity for project in targets()):
+                    break
+                _, accepted = gui.SendMessageTimeout(field, wc.WM_SETTEXT, 0, str(file), wc.SMTO_ABORTIFHUNG, 1000)
+                if accepted and gui.GetForegroundWindow() == dialog:
+                    gui.PostMessage(dialog, wc.WM_COMMAND, 1, gui.GetDlgItem(dialog, 1))
+                    for _ in range(30):
+                        if not gui.IsWindow(dialog) or not gui.IsWindowVisible(dialog):
+                            return True
+                        time.sleep(.08)
+                    return False
+        time.sleep(.08)
+    raise ValueError("未找到该工程的模型导入对话框。 / The destination's model import dialog was unavailable.")
 
 
 def print_dialogs():

@@ -1,6 +1,6 @@
 # PandaKit for Windows
 
-[Windows x64 安装包 / Download the installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.51/PandaKit-0.8.51-Windows-x64-Setup.exe) · [发布说明与 SHA-256 / Release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.51)
+[Windows x64 安装包 / Download the installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.55/PandaKit-0.8.55-Windows-x64-Setup.exe) · [发布说明与 SHA-256 / Release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.55)
 
 ## 安装和使用
 
@@ -16,7 +16,7 @@
 
 Run the x64 installer on Windows 10 version 1809 or later, or Windows 11. Launch **PandaKit** from Start. It installs for the current user and can be removed in Windows Settings. The installer is unsigned. SmartScreen may display an unknown-publisher warning. The 3D views use WebGL 2. If a virtual machine or Remote Desktop session cannot start WebGL, enable software 3D rendering in Settings and restart PandaKit.
 
-- **Import and match colors** opens the shared 0.8.51 editor with linked 3D views, color simplification, surface and object selection, filament matching and mixing. Export a 3MF or open the export in Studio. Blender is required for OBJ, STL, GLB/glTF, PLY, SVG and FBX. For STEP/STP, also select a Python interpreter with `cadquery-ocp` in Settings. The 3MF, AMF and sliced-plate workflows run with the included engine.
+- **Import and match colors** opens the shared 0.8.55 editor with linked 3D views, color simplification, surface and object selection, filament matching and mixing. Export a 3MF or open the export in Studio. Blender is required for OBJ, STL, GLB/glTF, PLY, SVG and FBX. For STEP/STP, also select a Python interpreter with `cadquery-ocp` in Settings. The 3MF, AMF and sliced-plate workflows run with the included engine.
 - **Recolor objects** opens a saved Studio 3MF. Select objects by name, then save a copy or apply the colors with a backup and a concurrent-change check.
 - **Connect to a LAN printer** in the filament menu uses the IP address, serial number, model and LAN access code displayed by the printer. Studio supplies the printer CA certificates and installed filament profiles. The access code stays in memory for the request. Use a saved Studio project to supply filaments for a cloud-only printer.
 - **Print color check** opens exported G-code or a sliced 3MF. Choose a plate and capture the corresponding Studio send dialog or open a screenshot. Confirm the slot labels and spool colors, compare the exterior toolpaths and export a PNG. Make print-job slot changes in Studio.

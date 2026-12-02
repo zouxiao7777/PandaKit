@@ -3,6 +3,9 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -15,9 +18,17 @@ import studio
 
 def exercise():
     events = []
+    imported = []
     def dispatch(hwnd,msg,wparam,lparam):
         if msg==win32con.WM_COMMAND:
             events.append((hwnd,wparam))
+            if wparam == 102:
+                try:
+                    file, _, _ = gui.GetOpenFileNameW(hwndOwner=hwnd,Filter="3MF\0*.3mf\0",
+                        Flags=win32con.OFN_EXPLORER | win32con.OFN_FILEMUSTEXIST)
+                    imported.append(Path(file))
+                except gui.error:
+                    pass
             return 0
         return gui.DefWindowProc(hwnd,msg,wparam,lparam)
 
@@ -28,6 +39,7 @@ def exercise():
     menu = gui.CreateMenu()
     file_menu = gui.CreatePopupMenu()
     gui.AppendMenu(file_menu,win32con.MF_STRING,101,"Save Project\tCtrl+S")
+    gui.AppendMenu(file_menu,win32con.MF_STRING,102,"Import model\tCtrl+I")
     gui.AppendMenu(menu,win32con.MF_POPUP,file_menu,"File")
     hwnd = gui.CreateWindow(cls.lpszClassName,"样件 - BambuStudio",win32con.WS_OVERLAPPEDWINDOW,
                             20,20,300,180,0,menu,instance,None)
@@ -45,16 +57,51 @@ def exercise():
             with patch("psutil.process_iter",return_value=[proc]), patch("studio.tempfile.gettempdir",return_value=temp):
                 target, = studio.targets()
                 assert target.hwnd==hwnd and target.origin==source and target.config==source
+                assert target.item()["saved"] and target.item()["fileName"] == source.name
+                gui.SetWindowText(hwnd,"* 样件 - BambuStudio")
+                dirty, = studio.targets()
+                assert not dirty.item()["saved"] and dirty.identity == target.identity
+                (directory/"origin.txt").unlink()
+                gui.SetWindowText(hwnd,"Untitled - BambuStudio")
+                unsaved, = studio.targets()
+                assert unsaved.session == directory and not unsaved.item()["saved"]
+                (directory/"origin.txt").write_text(str(source),encoding="utf-8")
+                gui.SetWindowText(hwnd,"样件 - BambuStudio")
+                assert studio.destination(studio.targets(),unsaved) == target
                 assert studio.save(target)
                 gui.PumpWaitingMessages()
                 assert events==[(hwnd,101)], events
                 gui.EnableWindow(hwnd,False)
                 assert not studio.save(target)
                 gui.EnableWindow(hwnd,True)
+                # Use the OS file picker used by wxWidgets. Hosted runners may
+                # not grant the test process interactive foreground permission.
+                def dialog():
+                    found = []
+                    def collect(window, _):
+                        if gui.GetClassName(window) == "#32770" and gui.GetWindow(window,win32con.GW_OWNER) == hwnd:
+                            found.append(window)
+                    gui.EnumWindows(collect,None)
+                    return next(iter(found),0)
+                def dismiss():
+                    window = dialog()
+                    if window:
+                        gui.PostMessage(window,win32con.WM_CLOSE,0,0)
+                guard = threading.Timer(10,dismiss)
+                guard.start()
+                try:
+                    with patch.object(gui,"GetForegroundWindow",side_effect=dialog), ThreadPoolExecutor(1) as pool:
+                        future = pool.submit(studio.import_model,target,source)
+                        while not future.done():
+                            gui.PumpWaitingMessages()
+                            time.sleep(.01)
+                        assert future.result() and imported == [source], imported
+                finally:
+                    guard.cancel()
                 gui.SetWindowText(hwnd,"Other - BambuStudio")
                 assert not studio.save(target)
                 gui.PumpWaitingMessages()
-                assert len(events)==1
+                assert events == [(hwnd,101),(hwnd,102)]
     finally:
         gui.DestroyWindow(hwnd)
         gui.UnregisterClass(cls.lpszClassName,instance)

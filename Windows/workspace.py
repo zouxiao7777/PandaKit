@@ -168,6 +168,23 @@ class ColorSession:
         else:
             match.export(self.mesh, self.groups, self.palette, req, dest)
 
+    def model_for_project(self, msg, config):
+        if not config or msg["palette"] != self.palette.name or msg["group"] != self.groups.name:
+            raise ValueError("目标工程或耗材已变化，请刷新。 / Refresh the destination project and filaments.")
+        out = folder(self.root)
+        request = out / "request.json"
+        project.dump(request, msg)
+        palette = self.palette
+        if (palette / "printer.studio-presets").exists():
+            from device_palette import remap_to_project
+            palette = folder(self.root)
+            match.palette(config, palette, self.studio)
+            remap_to_project(self.palette, palette, request)
+        match.check_target(palette, config, request, self.studio)
+        file = out / (self.source.stem[:90] + ".3mf")
+        match.export(self.mesh, self.groups, palette, request, file, model_only=True)
+        return file, palette, request
+
 
 def plates(source):
     if source.suffix.lower() == ".gcode":

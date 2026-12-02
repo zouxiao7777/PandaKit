@@ -121,17 +121,26 @@ const filamentPicker = (() => {
     const isEnglish = document.documentElement.lang === 'en'
     const panel = document.createElement('div')
     panel.className = 'fp-panel'
-    panel.setAttribute('role', 'listbox')
+    const actions = select.filamentActions
+    panel.setAttribute('role', actions ? 'dialog' : 'listbox')
     panel.id = 'filament-list-' + ++sequence
     panel.setAttribute('aria-label', select.colorObjects ? select.getAttribute('aria-label') : (isEnglish ? 'Project filaments' : '项目耗材'))
     const options = []
+    function command(label, action) {
+      const control = document.createElement('button')
+      control.type = 'button'
+      control.textContent = label
+      control.onclick = () => { close(true); action() }
+      options.push(control)
+      return control
+    }
     function add(f, id, title, detail, object = null) {
       const el = document.createElement('button')
       el.type = 'button'
       el.className = 'fp-option'
       el.tabIndex = -1
-      el.setAttribute('role', 'option')
-      el.setAttribute('aria-selected', String(String(id) === select.value))
+      if (!actions) el.setAttribute('role', 'option')
+      el.setAttribute(actions ? 'aria-pressed' : 'aria-selected', String(String(id) === select.value))
       el.dataset.id = id
       const text = document.createElement('span')
       text.className = 'fp-text'
@@ -153,7 +162,12 @@ const filamentPicker = (() => {
         if (button.isConnected) button.focus({ preventScroll: true })
       }
       options.push(el)
-      panel.append(el)
+      if (actions && f?.mixed && String(id) === select.value) {
+        const pair = document.createElement('div')
+        pair.className = 'fp-mix-option'
+        pair.append(el,command(actions.regenerateLabel,actions.mix))
+        panel.append(pair)
+      } else panel.append(el)
     }
     if (select.colorObjects) {
       for (const item of select.colorObjects) add(null,item.value,item.title,item.detail,item)
@@ -170,6 +184,12 @@ const filamentPicker = (() => {
       add(f, f.id, f.mixed ? mixedLabel(f) : seriesName(f), [colorLabel(f), mark].filter(Boolean).join(' · '))
     }
     if (select.dataset.clearable === 'true') add(null, 0, isEnglish ? 'Unassigned' : '暂不匹配', '')
+    if (actions) {
+      const footer = document.createElement('div')
+      footer.className = 'fp-actions'
+      footer.append(command(actions.addLabel,actions.add),command(actions.mixLabel,actions.mix))
+      panel.append(footer)
+    }
     if (!options.length) return
     document.body.append(panel)
     const bounds = button.getBoundingClientRect(),
@@ -186,7 +206,7 @@ const filamentPicker = (() => {
     button.setAttribute('aria-controls', panel.id)
     button.setAttribute('aria-expanded', 'true')
     open = { panel, button }
-    const active = options.find((el) => el.getAttribute('aria-selected') === 'true') || options[0]
+    const active = options.find(el => el.matches('[aria-selected=true],[aria-pressed=true]')) || options[0]
     active.focus({ preventScroll: true })
     active.scrollIntoView({ block: 'nearest' })
     panel.onkeydown = (e) => {
@@ -199,6 +219,8 @@ const filamentPicker = (() => {
         e.preventDefault()
         close(true)
         return
+      } else if (actions && e.key === 'Tab' && options[i + (e.shiftKey ? -1 : 1)]) {
+        i += e.shiftKey ? -1 : 1
       } else if (e.key === 'Tab') {
         close(true)
         return
@@ -215,7 +237,7 @@ const filamentPicker = (() => {
       button = document.createElement('button')
       button.type = 'button'
       button.className = 'fp-trigger'
-      button.setAttribute('aria-haspopup', 'listbox')
+      button.setAttribute('aria-haspopup', select.filamentActions ? 'dialog' : 'listbox')
       button.setAttribute('aria-expanded', 'false')
       select.hidden = true
       select.after(button)

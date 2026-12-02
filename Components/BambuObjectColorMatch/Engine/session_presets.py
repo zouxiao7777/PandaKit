@@ -46,19 +46,13 @@ def component(value):
     return value
 
 
-def export_session(source, studio):
-    snapshot = json.loads(source.read_bytes())
-    presets = snapshot["presets"]
-    names = presets["filaments"]
-    colors = presets["filament_colors"].split(",")
-    if not isinstance(names, list) or not 1 <= len(names) == len(colors) <= 128 or any(
-        not re.fullmatch(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?", color) for color in colors
-    ):
-        raise ValueError("Studio 耗材列表尚未就绪 / Incomplete Studio filament list")
+def profile_roots(studio, folder):
     support = support_dir()
-    user = support / "user" / component(snapshot.get("folder") or "default")
-    catalogs = [user, *sorted((support / "system").glob("*/")),
-                *sorted((resources(studio) / "profiles").glob("*/"))]
+    return [support / "user" / component(folder), *sorted((support / "system").glob("*/")),
+            *sorted((resources(studio) / "profiles").glob("*/"))]
+
+
+def profile_reader(catalogs):
     resolved = {}
 
     def profile(kind, name, chain=()):
@@ -81,6 +75,21 @@ def export_session(source, studio):
             settings.pop(field, None)
         resolved[key] = settings
         return settings
+
+    return profile
+
+
+def export_session(source, studio):
+    snapshot = json.loads(source.read_bytes())
+    presets = snapshot["presets"]
+    names = presets["filaments"]
+    colors = presets["filament_colors"].split(",")
+    if not isinstance(names, list) or not 1 <= len(names) == len(colors) <= 128 or any(
+        not re.fullmatch(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?", color) for color in colors
+    ):
+        raise ValueError("Studio 耗材列表尚未就绪 / Incomplete Studio filament list")
+    support = support_dir()
+    profile = profile_reader(profile_roots(studio, snapshot.get("folder") or "default"))
 
     # Let Studio assemble the printer, process and multi-extruder filament vectors
     # exactly as for its CLI export. Keep CLI side files inside this private folder.

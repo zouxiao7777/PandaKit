@@ -5,7 +5,7 @@ import numpy as np
 
 from match import palette, read_json, write_json
 from mix_config import expand, slot_value
-from mixing import RecipeSearch, add_kit, catalog, check, lab, predictions, set_recipe
+from mixing import RecipeSearch, add_kit, catalog, check, delta_e, lab, predictions, set_recipe
 
 
 def palette_items(config, out, studio, old_rows, remap):
@@ -19,15 +19,6 @@ def palette_items(config, out, studio, old_rows, remap):
             if key in old:
                 new[key] = old[key]
     return items
-
-
-def kit_scope(rows, table):
-    required = {h for material, parts in table if material == "PLA Palette" for h, _ in parts}
-    families = {}
-    for row in rows:
-        if row["mixFamily"] and row["mixCatalogMaterial"] == "PLA Palette":
-            families.setdefault(row["mixFamily"], set()).add(row["hex"])
-    return "palette" if len(required) == 5 and any(required <= colors for colors in families.values()) else "all"
 
 
 def recipe_identity(slots, ratios):
@@ -45,10 +36,15 @@ def match_objects(source, out, studio, current, current_rows, req):
     kit_added = False
     if req.get("kit"):
         base, remap, kit_added = add_kit(base, baseline_rows, studio, out)
-    rows = palette_items(base, out, studio, baseline_rows, remap) if kit_added else baseline_rows
+    physical = req.get("physical")
+    if physical:
+        from filament_catalog import add_physical
+        base, remap, new_slot = add_physical(base, baseline_rows, studio, out, physical)
+    expanded = kit_added or bool(physical)
+    rows = palette_items(base, out, studio, baseline_rows, remap) if expanded else baseline_rows
     allowed = req["enabled"]
     table = catalog(studio) if allowed else {}
-    scope = kit_scope(rows, table) if allowed else "all"
+    scope = "palette" if req.get("kit") or req.get("scope") == "palette" else "all"
     search = RecipeSearch(rows, table, scope) if allowed else None
     targets = req["targets"]
     goals = lab([target["hex"] for target in targets])
@@ -80,6 +76,9 @@ def match_objects(source, out, studio, current, current_rows, req):
     mapping = [0] * len(targets)
     locked = [False] * len(targets)
     manual = req.get("manual")
+    if physical:
+        mapping[physical["index"]] = new_slot
+        locked[physical["index"]] = True
     if manual and allowed:
         i = manual["index"]
         parts = [remap[s] for s in manual["slots"]]
@@ -91,9 +90,9 @@ def match_objects(source, out, studio, current, current_rows, req):
             raise ValueError("工程已达混色数量上限。 / Mixed filament limit reached.")
         locked[i] = True
     for i, target in enumerate(targets):
-        if locked[i] or "pinned" not in target:
+        if locked[i] or ("pinned" not in target and "keep" not in target):
             continue
-        old = target["pinned"]
+        old = target.get("pinned", target.get("keep"))
         if old == 0:  # Explicitly cleared row.
             locked[i] = True
         elif 1 <= old <= len(current_rows) and (allowed or target.get("protect") or not current_rows[old-1]["mixed"]):
@@ -110,7 +109,7 @@ def match_objects(source, out, studio, current, current_rows, req):
     for i in sorted(range(len(targets)), key=lambda n: -targets[n].get("area", 0)):
         if locked[i] or not slots:
             continue
-        distances = ((slot_labs - goals[i])**2).sum(axis=1)
+        distances = delta_e(goals[i], slot_labs)
         best = int(np.argmin(distances))
         mapping[i] = slots[best]
         if search is None or distances[best] < 1e-10 or targets[i].get("area", 1) == 0:
@@ -127,7 +126,7 @@ def match_objects(source, out, studio, current, current_rows, req):
         pool = np.vstack([slot_labs, lab([v[2] for v in virtual])])
         available = slots + list(range(len(rows)+1, len(rows)+len(virtual)+1))
         for i in deferred:
-            mapping[i] = available[int(np.argmin(((pool - goals[i])**2).sum(axis=1)))]
+            mapping[i] = available[int(np.argmin(delta_e(goals[i], pool)))]
 
     config = base
     if virtual:
@@ -139,8 +138,9 @@ def match_objects(source, out, studio, current, current_rows, req):
     elif any(s and rows[s-1]["mixed"] for s in mapping):
         config = dict(base, enable_mixed_color_sublayer="1")
     derived = config != base
-    reply = dict(mapping=mapping, pinned=locked, scope=scope, derived=derived, kitAdded=kit_added,
-                 changed=config != current or kit_added or (derived != saved_base.exists()))
+    pinned = [hold and "keep" not in target for hold, target in zip(locked, targets)]
+    reply = dict(mapping=mapping, pinned=pinned, scope=scope, derived=derived, kitAdded=kit_added,
+                 filamentAdded=bool(physical), changed=config != current or expanded or (derived != saved_base.exists()))
     if reply["changed"]:
         updated = palette_items(config, out, studio, rows, {r["id"]: r["id"] for r in rows})
         for r in updated[len(rows):]:

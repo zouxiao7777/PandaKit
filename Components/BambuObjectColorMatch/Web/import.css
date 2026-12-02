@@ -116,11 +116,8 @@ main {
   inset: 0;
   width: 100%;
   height: 100%;
-  cursor: grab;
+  cursor: default;
   touch-action: none;
-}
-#model:active {
-  cursor: grabbing;
 }
 .split {
   position: absolute;
@@ -170,7 +167,7 @@ main {
 .bar {
   padding: 9px 16px;
 }
-.bar h1 {
+.bar h2, #simplifyTitle {
   font-size: 16px;
   margin: 0;
 }
@@ -299,7 +296,7 @@ button.primary:hover {
 .steps button { border:0; background:transparent; font-weight:600; }
 .steps .active { color:var(--accent); background:#dbece1; }
 #stats { font-variant-numeric:tabular-nums; color:#425c49; }
-#simplifyControls { padding:0 16px 12px; overflow:auto; }
+#simplifyControls { padding:10px 16px 4px; border-bottom:1px solid var(--edge); flex:none; }
 .params { margin:4px 0 10px; }
 .params label { display:inline-flex; align-items:center; gap:6px; }
 .params input[type=checkbox] { width:16px; min-height:16px; accent-color:var(--accent); }
@@ -370,21 +367,24 @@ footer { flex-wrap:wrap; }
   margin-inline-start:auto; min-height:30px; padding:4px 9px; border-radius:7px;
   font-size:12px; background:#fbfcf9f5; box-shadow:0 2px 8px #1d332315;
 }
-.previewToolbar:has(#pickTools[hidden]),
-.previewToolbar:has(#pickScope[hidden]):has(#allPreview[hidden]) {display:none;}
-#precisionControl { display:grid; justify-items:center; gap:4px; }
-#precisionControl { padding-inline:10px; border-inline:1px solid var(--edge); }
-.previewToolbar small {font-size:10px; line-height:1.2; color:#596b63; text-align:center;}
-.precisionScale {display:flex; align-items:center; justify-content:center; gap:5px; height:var(--tool-height); font-size:12px;}
-#precision {width:76px; height:var(--tool-height); min-height:0; padding:0; margin:0; accent-color:var(--accent);}
-#precisionValue {min-width:2.8ch; text-align:end; font-variant-numeric:tabular-nums;}
-#precisionControl button { width:22px; height:22px; padding:0; line-height:1; }
+.previewToolbar:has(#pickTools[hidden]) {display:none;}
+#precisionControl { display:grid; gap:4px 6px; padding-inline:10px; border-inline:1px solid var(--edge); }
+.pickScale { display:grid; grid-template-columns:auto auto minmax(48px,82px) auto 3ch; align-items:center; gap:5px; font-size:11px; }
+.pickScale strong { font-weight:600; }
+.pickScale input { width:100%; min-height:16px; margin:0; padding:0; accent-color:var(--accent); }
+.pickScale output { text-align:end; font-variant-numeric:tabular-nums; }
+.viewButtons { display:flex; margin-inline-start:auto; gap:6px; align-items:center; }
+#selectionGestures, #wheelValue {
+  position:absolute; z-index:3; pointer-events:none; background:#fcfdfaef; color:#284336;
+  padding:4px 8px; border:1px solid #c8d4cd; border-radius:6px; font-size:11px;
+}
+#selectionGestures { bottom:72px; left:10px; max-width:calc(100% - 20px); }
+#wheelValue { font-weight:600; white-space:nowrap; }
 #sameColorTip {
   position:fixed; z-index:20; max-width:min(260px,calc(100vw - 12px)); padding:7px 10px;
   border:1px solid #b7c7bf; border-radius:7px; background:white; box-shadow:0 3px 12px #1d302d22;
   color:#284336; font-size:12px; line-height:1.5; pointer-events:none;
 }
-#model.picking, #model.picking:active {cursor:default;}
 .originalEntry { display:flex; align-items:center; gap:7px; cursor:pointer; }
 .originalEntry .named { overflow-wrap:anywhere; }
 .originalEntry .named,.rowbtn .named {display:flex; flex-direction:column; gap:2px;}
@@ -397,7 +397,6 @@ button.allColors:hover {background:#084d99;}
 #mergeTools {background:#f0f5f2; padding:6px 16px; border-bottom:1px solid var(--edge);}
 .mergePicker { min-width:0; max-width:100%; }
 .mergePicker .fp-trigger { width:100%; max-width:min(360px, 100%); }
-#selectionMode { color:#56685e; font-size:11px; font-weight:600; white-space:nowrap; }
 #mergeCount {font-variant-numeric:tabular-nums;}
 td:has(>input[type=checkbox]) > input {float:left; margin:6px 6px 0 0; width:16px; height:16px; min-height:0; accent-color:var(--accent);}
 td:has(>input[type=checkbox]) > .rowbtn {width:calc(100% - 22px);}
@@ -483,17 +482,12 @@ td:has(>input[type=checkbox]) > .rowbtn {width:calc(100% - 22px);}
 #previewDivider:hover::before, #previewDivider:focus-visible::before { background:var(--accent); }
 body.resizing { user-select:none; cursor:var(--split-cursor,row-resize); }
 .match { border-top:0; overflow:auto; }
-.operations,.historyTools { display:inline-flex; gap:0; }
-.operations button,.historyTools button { border-radius:0; }
-.operations button + button,.historyTools button + button { margin-inline-start:-1px; }
-.operations button:first-child,.historyTools button:first-child { border-radius:6px 0 0 6px; }
-.operations button:last-child,.historyTools button:last-child { border-radius:0 6px 6px 0; }
-.operations button { font-weight:550; }
-#addArea { color:#245b97; background:#f1f6fd; border-color:#b2cbe6; }
-#subtractArea { color:#884823; background:#fff7ef; border-color:#e6c8ae; }
-#addArea[aria-pressed=true] { color:white; background:#316aa8; border-color:#245686; z-index:1; }
-#subtractArea[aria-pressed=true] { color:white; background:#995729; border-color:#824921; z-index:1; }
-.operations button:focus-visible,.historyTools button:focus-visible { position:relative; z-index:2; }
+.historyTools { display:inline-flex; gap:0; }
+.historyTools button { border-radius:0; }
+.historyTools button + button { margin-inline-start:-1px; }
+.historyTools button:first-child { border-radius:6px 0 0 6px; }
+.historyTools button:last-child { border-radius:0 6px 6px 0; }
+.historyTools button:focus-visible { position:relative; z-index:2; }
 .objectGroup th { position:static; padding:5px 16px; background:#f4f7f4; font-weight:600; }
 .rowActions { white-space:nowrap; width:1%; }
 .rowActions button { font-size:12px; padding:3px 8px; min-height:25px; }
@@ -672,3 +666,43 @@ body > header,body > footer,.steps { flex:none; }
 #customColorForm button { margin-inline-start:auto; }
 #targetSwatch { width:38px; height:32px; padding:2px; cursor:pointer; }
 #targetHex { width:9ch; font-family:ui-monospace,monospace; }
+
+.fp-mix-option,.fp-actions { display:flex; align-items:center; gap:5px; }
+.fp-mix-option .fp-option { flex:1; min-width:0; }
+.fp-mix-option > button:last-child { flex:none; font-size:11px; padding:3px 6px; }
+.fp-actions { grid-column:1/-1; border-top:1px solid var(--edge); padding:6px 2px 0; }
+#physicalDialog { width:min(490px,94vw); max-height:90vh; overflow:auto; }
+#physicalDialog label { display:flex; align-items:center; gap:7px; }
+#physicalDialog select,#physicalDialog input[type=search] { min-width:0; }
+#physicalTarget { flex:1; }
+#catalogPrinter { display:block; margin-top:8px; color:#53665a; }
+.presetFilters { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:9px 0; }
+.presetFilters input { width:14ch; }
+#physicalDialog label:has(#physicalPreset) { align-items:stretch; flex-direction:column; }
+#physicalDialog section { margin:10px 0; }
+#physicalSwatches { display:flex; gap:5px; flex-wrap:wrap; max-height:120px; overflow:auto; padding:4px 2px; }
+#physicalSwatches button { width:24px; min-height:24px; padding:0; border:1px solid #64756b77; }
+#physicalSwatches button[aria-pressed=true] { outline:2px solid var(--accent); outline-offset:1px; }
+#physicalHex { width:38px; padding:2px; }
+#catalogStatus:empty { display:none; }
+
+#editorHeader { flex-wrap:wrap; column-gap:18px; row-gap:6px; }
+#editorHeader .modelDetails { flex:1 1 275px; min-width:0; }
+#editorHeader .modelLine { display:flex; align-items:center; gap:9px; min-width:0; }
+#editorHeader #modelName { min-width:0; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#editorHeader #open { flex:none; }
+#editorHeader :is(#modelPath,#projectName) { font-size:11px; color:#586b60; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#editorHeader #modelPath { user-select:text; }
+#editorHeader #destinationField { display:flex; align-items:center; gap:6px; min-width:0; max-width:100%; }
+#editorHeader #destinationField span { white-space:nowrap; }
+#editorHeader #destination { max-width:min(360px,46vw); min-width:0; text-overflow:ellipsis; }
+@media (max-width:700px) {
+  #editorHeader .modelDetails { flex-basis:100%; }
+  #editorHeader #destination { max-width:min(360px,62vw); }
+}
+#editorHeader #objectProjectLabel { flex:none; color:#54675c; font-size:12px; }
+#editorHeader #objectList { position:relative; max-width:min(38vw,320px); padding-inline-end:24px; }
+#editorHeader #objectList::after {
+  position:absolute; right:10px; top:calc(50% - 4px); content:''; width:6px; height:6px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}

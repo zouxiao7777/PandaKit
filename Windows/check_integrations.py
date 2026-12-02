@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 
 from PIL import Image
 import workspace as ws
@@ -32,6 +33,10 @@ with TemporaryDirectory() as temp:
     request = dict(group=session.groups.name,palette=session.palette.name,
                    mapping=[i+1 for i in range(len(groups["items"]))],regions=[],height=100,limit=4)
     session.save(destination,request,False)
+    incoming, palette, settings = session.model_for_project(request,destination)
+    ws.match.check_target(palette,destination,settings,session.studio)
+    with ZipFile(incoming) as archive:
+        assert "3D/3dmodel.model" in archive.namelist() and "Metadata/project_settings.config" not in archive.namelist()
     edited = ws.ColorSession(imported,destination)
     ids = [edited.catalog()[0]["id"]]
     rows = dict(edited.load("object",ids,None,None))["groups"]

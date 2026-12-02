@@ -3,7 +3,9 @@ const native = (action, attrs = {}) =>
   window.webkit.messageHandlers.host.postMessage({ action, ...attrs })
 const copy = {
   ...mixCopy,
-  objectTitle: ['对象配色', 'Object Color Match'], projectObject: ['工程对象', 'Project object'],
+  objectTitle: ['对象配色', 'Object Color Match'], selectedObjects: ['当前所选对象', 'Selected objects'],
+  currentProject: ['当前项目', 'Current project'], noCurrentProject: ['尚未选择项目', 'No project selected'],
+  changeProject: ['更换项目…', 'Change project…'],
   openProject: ['打开工程…', 'Open project…'], projectPalette: ['使用此工程的耗材', 'Use this project’s filaments'],
   chooseObject: ['请点「选择工程对象…」，勾选要配色的对象。', 'Use Choose project objects to select the objects to recolor.'],
   sharedInstances: ['个实例共用配色', 'instances share this paint'],
@@ -17,15 +19,19 @@ const copy = {
   modelGroup:['模型对象','Model objects'], modelPrefix:['模型对象：','Model object: '],
   chooseModelsTitle:['选择模型对象','Select model objects'], chooseProjectObjects:['选择工程对象…','Choose project objects…'],
   objectsCount:['已选 {n} 个对象','{n} objects selected'], clearSelection:['清空选区','Clear selection'], confirm:['确定','Confirm'],
-  objectPickHint:['点击模型对象可加入或移出选区。保存时每个对象各占一行。','Click objects to toggle selection. Each saved object gets its own row.'],
+  objectPickHint:['可连续选取模型对象。保存时每个对象各占一行。','Select model objects, then save. Each object gets its own row.'],
   replaceTitle:['替换对象表面的配色？','Replace surface assignments?'], applyWhole:['应用到整对象','Apply to whole object'],
   replaceMessage:['「{name}」已有全局或局部配色。要用本次耗材覆盖该对象所有未锁定的表面吗？','“{name}” has global or local surface assignments. Apply this filament to all its unlocked surfaces?'],
   deleteModelText:['删除「{name}」后，其表面将恢复底层配色。','Deleting “{name}” restores its underlying surface assignments.'],
-  precision: ['选色精度','Precision'], region: ['区域','Region'],
-  scope: ['选取范围','Selection scope'], precisionTip: ['越精细选择范围越窄 · 按键盘 + / − 键可微调','Finer selects less · Use the + / − keys to fine-tune'],
+  precision: ['色差判定','Color tolerance'], region: ['区域','Region'],
+  scope: ['选取范围','Selection scope'], precisionTip: ['越精细，允许的原色差异越小。按住 Shift 滚动调节。','Finer allows less variation from the picked color. Hold Shift and scroll to adjust.'],
   browseMode: ['3D 浏览','3D navigation'], previewModes: ['预览操作模式','Preview interaction mode'],
   modeShortcut: ['轻按 {key} 切换','Tap {key} to switch'],
   rough: ['粗略','Coarse'], fine: ['精细','Fine'],
+  boundary: ['分界判定','Boundary sensitivity'], smoothEdge:['平滑','Smooth'], clearEdge:['清晰','Sharp'],
+  boundaryTip: ['分界越平滑覆盖范围越大。按住 {key} 滚动调节。','Smoother boundaries cover more surface. Hold {key} and scroll to adjust.'],
+  gestures: ['左键增加 · {key} + 左键反选 · 右键减少','Left click to add · {key} + click to toggle · Right click to subtract'],
+  stepSimplify: ['简化颜色','Simplify colors'], colorMatch: ['颜色匹配','Color matching'],
   objectSnapshot:['查看对象快照','Preview model object'],
   multiRegionName:['多个颜色@区域{n}','Multiple colors @ Region {n}'],
   approxColor:['{name}（{hex}）近似组','{name} ({hex}) group'],
@@ -42,16 +48,12 @@ const copy = {
   keepExisting:['保留已有','Keep existing'], overwriteExisting:['覆盖已有','Overwrite existing'],
   keptRegions:['已保留已有区域，本次没有需要保存的更改。','Existing regions kept. No changes to save.'],
   unassigned: ['暂未匹配耗材','No filament assigned'],
-  singleMode: ['当前单选','Single selection'], multiMode: ['当前多选','Multiple selection'],
-  singleHint: ['点击新区域将替换当前选区。','Click a region to replace the current selection.'],
-  multiRegion: ['切换到多选','Switch to multi-select'], undo: ['撤销','Undo'], redo: ['重做','Redo'],
+  undo: ['撤销','Undo'], redo: ['重做','Redo'],
   commitDraft: ['保存颜色对象','Save color object'], cancel: ['取消','Cancel'],
-  draftHint: ['可连续选取不同区域，保存后统一匹配耗材。','Select regions to assign them the same filament.'],
+  draftHint: ['继续点击可扩大选区，保存后合为一个颜色对象。','Click to add more areas, then save them as one color object.'],
   resetPick:['重置','Reset'], resetPickTip:['恢复到本次选取或编辑开始时的选区','Restore the selection at the start of this edit'],
-  sameColorTip:['开启时只选取相连的同色区域。关闭后，选区可以跨越颜色边界。','When on, selection stays within connected areas of the same color. Turn off to select across color boundaries.'],
+  sameColorTip:['开启后，每次点击只在相同的简化颜色内扩展。关闭后可跨越简化颜色边界。','Each pick stays within one simplified color when enabled. Turn off to allow it to cross simplified color boundaries.'],
   sameColor:['仅选择同色','Same color only'],
-  addArea:['增加选区','Add to selection'], subtractArea:['减少选区','Subtract selection'],
-  replaceHint:['点击替换当前选区，多选可累加或减少范围。','Click to replace the selection. Use multiple regions to add or subtract.'],
   editHint:['在当前对象上增加或减少选区，完成后保存。','Add or subtract areas, then save the object.'],
   undoObject:['撤销对象操作','Undo object change'], redoObject:['重做对象操作','Redo object change'],
   delete:['删除','Delete'], deleteTitle:['删除颜色对象？','Delete color object?'],
@@ -68,14 +70,15 @@ const copy = {
   chooseColor: ['请选择','Choose a color'], commitMerge: ['合并所选','Merge selected'],
   selectedCount: ['已选','Selected'], mergeHint: ['勾选要合并的对象，再选择要保留的颜色和对应耗材。','Select objects, then choose which color and filament assignment to keep.'],
   globalHint: ['点击模型颜色可定位对应的颜色条目。','Click a model color to find its entry in the list.'],
-  localHint: ['悬停预览边界，点击将高亮部分单独匹配耗材。','Hover to preview the boundary. Click to give the highlighted area its own filament.'],
+  localHint: ['悬停预览边界，连续点击可将多个区域加入同一选区。','Hover to preview a boundary. Click successive areas to add them to the same selection.'],
   title: ['导入并配色', 'Import and Match Colors'],
   refine: ['按独立区域细调','Refine individual regions'],
-  edit: ['调整所选对象','Recolor Selected Object'],
+  changeModel: ['更换模型…','Change model…'],
+  projectSaved: ['已保存','Saved'], projectUnsaved: ['未保存','Unsaved'], untitledProject: ['未命名工程','Untitled project'],
   step1: ['1　简化颜色','1　Simplify colors'], step2: ['2　耗材匹配','2　Match filaments'],
   raw: ['原模型颜色','Original model colors'], reduced: ['目标打印颜色','Target print colors'],
   next: ['下一步 · 匹配耗材','Next · Match filaments'], auto: ['自动色数','Auto count'],
-  advanced: ['高级选项','Advanced'], smooth: ['边界平滑度','Boundary smoothness'],
+  smooth: ['边界平滑度','Boundary smoothness'],
   gap: ['合并小于此面积占比的色块','Merge patches below this area'],
   sample: ['使用示例耗材（P1S PLA）','Use example filaments (P1S PLA)'],
   colors: ['色','colors'], simplify: ['颜色简化','Color simplification'],
@@ -102,7 +105,6 @@ const copy = {
   limit: ['目标色数','Target colors'],
   regroup: ['应用简化','Apply simplification'],
   source: ['目标颜色', 'Target color'],
-  pickTarget: ['从模型添加颜色','Add color from model'],
   addTarget: ['添加到目标颜色','Add to target colors'],
   area: ['表面积占比', 'Surface area'],
   filament: ['匹配的项目耗材', 'Assigned filament'],
@@ -149,7 +151,7 @@ const copy = {
   regroupHint: ['重新分组会重新计算耗材建议。', 'Regrouping recalculates suggested assignments.'],
 }
 const objectEntry = new URLSearchParams(location.search).get('entry') === 'object'
-let projectFile = '', projectObjects = [], currentObjects = []
+let projectFile = '', projectPath = '', projectObjects = [], currentObjects = [], sourceFileName = '', sourceFilePath = ''
 let en = false,
   modelID = '',
   groupID = '',
@@ -217,19 +219,17 @@ function pickControls() {
   $('sameColorControl').hidden = $('pickScope').value !== 'local'
   $('precisionControl').hidden = $('pickScope').value !== 'local'
   if ($('pickTools').hidden || $('sameColorControl').hidden) hideSameColorTip()
-  $('precisionControl').title = t('precisionTip')
-  $('precision').setAttribute('aria-label',t('precision'))
-  $('precisionValue').value = $('precision').value
-  $('precisionDown').disabled = Number($('precision').value) <= 0
-  $('precisionUp').disabled = Number($('precision').value) >= 100
-  $('precisionDown').setAttribute('aria-label',t('precision') + ' −1')
-  $('precisionUp').setAttribute('aria-label',t('precision') + ' +1')
-  $('operationGroup').hidden = $('precisionControl').hidden
-  $('selectionMode').textContent = t(draft?.multiple ? 'multiMode' : 'singleMode')
-  $('multiRegion').hidden = $('precisionControl').hidden || !!draft?.multiple
-  $('multiRegion').disabled = mixBusy || exporting || !!mergeRows
+  $('precisionLabel').title = t('precisionTip')
+  $('boundaryLabel').title = t('boundaryTip').replace('{key}',mac ? 'Option' : 'Alt')
+  for (const id of ['precision','boundary']) {
+    $(id).setAttribute('aria-label',t(id))
+    $(id + 'Value').value = $(id).value
+  }
+  $('selectionGestures').hidden = !active || (!modelScope() && !localEnabled())
+  $('selectionGestures').textContent = t('gestures').replace('{key}',modeShortcut.keyLabel)
+  if (!localEnabled()) $('wheelValue').hidden = true
+  stage?.setSelectionVisible(picking || !!mergeRows)
   $('draftControls').hidden = !draft
-  $('areaOperations').hidden = !draft?.multiple
   if (draft) {
     $('resetPick').disabled = !draft.changedFaces
     $('resetPick').title = t('resetPickTip')
@@ -237,27 +237,30 @@ function pickControls() {
     $('redoPick').disabled = !draft.redoParts.length
     $('commitDraft').disabled = !draft.changedFaces
     $('commitDraft').textContent = t(step === 1 && draft.target < 0 ? 'addTarget' : 'commitDraft')
-    $('addArea').setAttribute('aria-pressed',String(draft.operation !== 'subtract'))
-    $('subtractArea').setAttribute('aria-pressed',String(draft.operation === 'subtract'))
   }
   $('model').classList.toggle('picking',active)
   let hint = step === 1 ? 'simplifyHint' : 'hint'
   if (mergeRows) hint = 'mergeHint'
   else if (active) {
-    if (draft) hint = draft.multiple ? 'draftHint' : 'singleHint'
+    if (draft) hint = draft.target >= 0 ? 'editHint' : 'draftHint'
     else hint = modelScope() ? 'objectPickHint' : localEnabled() ? 'localHint' : 'globalHint'
   }
   $('hint').textContent = t(hint)
 }
 function setPreviewMode(pick) {
+  if (picking !== pick) {
+    stage?.setBrowseFilter()
+    if (draft || pickedModels.size) select(-1,false)
+  }
   picking = pick
   modeShortcut.reset()
   pickControls()
   if (pickEnabled()) stage?.queueHover()
   else stage?.clearHover(false)
+  updateFilterButtons()
 }
-function localCandidate(face) {
-  return selection.candidate(face, Number($('precision').value), draft, draft?.operation || 'add', $('sameColor').checked)
+function localCandidate(face, operation = 'add') {
+  return selection.candidate(face, Number($('precision').value), draft, operation, $('sameColor').checked, Number($('boundary').value))
 }
 function mirrorPointer(pointer) {
   const layer = $('peerPointers'), count = stage?.panes.length || 0
@@ -328,27 +331,39 @@ function hover(face, pointer) {
     card.style.top = Math.max(3,pointer.clientY-card.offsetHeight-12) + 'px'
   })
 }
-function commitFace(face) {
+function filterRow(id, scroll) {
+  if (!picking) stage?.setBrowseFilter(id, !!groups[id]?.region)
+  select(id,scroll)
+}
+function browsePick(face) {
+  if (picking || !modeAvailable() || paletteBusy) return
+  const owner = selection.owner[face]
+  const row = face < 0 ? -1 : groups[owner]?.region ? owner : selection.base[face]
+  filterRow(row,true)
+}
+function commitFace(face, event) {
   if (!pickEnabled()) return
-  if (face < 0) { if (!draft) select(-1,false); return }
+  const operation = event?.button === 2 ? 'subtract' : (mac ? event?.metaKey : event?.ctrlKey) ? 'toggle' : 'add'
+  if (face < 0) { if (!draft && operation === 'add') select(-1,false); return }
   const owner = selection.owner[face]
   if (modelScope()) {
     const object = selection.objectAt(face)
     if (!object) return
-    if (pickedModels.has(object.id)) pickedModels.delete(object.id)
+    if (operation === 'subtract' || (operation === 'toggle' && pickedModels.has(object.id))) pickedModels.delete(object.id)
     else pickedModels.add(object.id)
     showPickedModels()
     return
   }
   if (!localEnabled()) {
     const row = groups[owner].modelObject ? selection.base[face] : owner
-    select(row,true)
+    if (operation !== 'subtract' || selected === row)
+      select(operation !== 'add' && selected === row ? -1 : row,true)
     return
   }
-  const candidate = localCandidate(face)
+  const candidate = localCandidate(face,operation)
   if (!candidate) return
-  if (!draft) startDraft(-1,false)
-  draft.add(face, candidate, draft.multiple ? draft.operation : 'replace')
+  if (!draft) startDraft(-1)
+  draft.add(face, candidate, operation)
   stage.markFaces(draft.covered,draft.size)
   pickControls()
 }
@@ -403,9 +418,16 @@ function sourceLabel(g, colors = selection?.colorsForRegion(g) || []) {
   const name = groupName(g,colors)
   return g.modelObject || colors.length > 1 ? name : name + ' · ' + (colors[0] || g.hex)
 }
+function matchingTargetHex(g) {
+  const colors = selection?.colorsForRegion(g)
+  return colors?.length === 1 ? colors[0] : g.hex
+}
+function matchingTargetLabel(g) {
+  return groupName(g) + ' · ' + matchingTargetHex(g)
+}
 let previewError = ''
 try {
-  stage = new MeshPreview($('model'), commitFace, {enabled:pickEnabled, hover})
+  stage = new MeshPreview($('model'), commitFace, {enabled:pickEnabled, hover, browsePick, adjustWheel})
 } catch (e) {
   previewError = msg = e.message
   err = true
@@ -418,7 +440,7 @@ function objectState() {
   return {
     groups:groups.map(g => ({...g})), edits:selection.edits.slice(), choices:choices.slice(),
     manual:groups.map(g => manualChoices.has(g)), selected, paletteID, filaments,
-    mixWorkspace, kitWorkspace, mixing:$('allowMix').checked, scope:$('recipeScope').value
+    mixWorkspace, extendedPalette, mixing:$('allowMix').checked, scope:$('recipeScope').value
   }
 }
 function recordObjectChange(before) {
@@ -437,13 +459,13 @@ function undoObject(redo) {
   paletteID = snapshot.paletteID
   filaments = snapshot.filaments
   mixWorkspace = snapshot.mixWorkspace
-  kitWorkspace = snapshot.kitWorkspace
+  extendedPalette = snapshot.extendedPalette
   $('allowMix').checked = snapshot.mixing
   $('recipeScope').value = snapshot.scope
-  mixedFilaments.restoreMode(snapshot.mixing)
   groups.splice(0,groups.length,...snapshot.groups.map(g => ({...g})))
   selection.edits = snapshot.edits.slice()
   selection.restoreFaces(selection.edits)
+  mixedFilaments.restoreMode(snapshot.mixing)
   choices = snapshot.choices.slice()
   manualChoices = new WeakSet(groups.filter((_,i) => snapshot.manual[i]))
   revision++
@@ -542,7 +564,7 @@ function openTargetMenu(i,button) {
     }
   }
   $('existingTargets').replaceChildren(...Array.from(existing,([color,name]) => targetOption(color,name)))
-  if (!mixWorkspace && !kitWorkspace && (objectEntry ? sourceID === 'object' : targetID && sourceID === targetID)) {
+  if (!mixWorkspace && !extendedPalette && (objectEntry ? sourceID === 'object' : targetID && sourceID === targetID)) {
     showProjectColors(filaments)
   } else {
     $('projectColors').textContent = t('loadingPalette')
@@ -832,7 +854,7 @@ function rows() {
         if (!canSelect) return
         b.focus({ preventScroll: true })
         if (mergeRows) toggleMergeRow(i)
-        else select(i, false)
+        else filterRow(i, false)
       }
       b.onclick = edit ? () => { selectRow(); openTargetMenu(i,b) } : selectRow
       if (edit) {
@@ -882,6 +904,10 @@ function rows() {
       target.className = 'target'
 
       const pick = document.createElement('select')
+      pick.filamentActions = {
+        addLabel:t('addPhysical'), add:() => physicalFilaments.open(i),
+        mixLabel:t('openMix'), regenerateLabel:t('regenerate'), mix:() => mixedFilaments.open(i)
+      }
       pick.setAttribute('aria-label',label + ' · ' + t('filament'))
       pick.add(new Option(t('choose'), '0'))
       const options = g.locked ? filaments : available
@@ -901,7 +927,7 @@ function rows() {
       }
       pick.value = String(choices[i] || 0)
       pick.disabled = !!g.locked || mixBusy || !available.length || exporting || !!draft || !!mergeRows || pickedModels.size > 0
-      pick.onfocus = () => select(i, false)
+      pick.onfocus = () => filterRow(i, false)
       pick.onchange = () => {
         const value = Number(pick.value)
         pick.value = String(choices[i] || 0)
@@ -934,7 +960,7 @@ function rows() {
       material.append(target)
       const actions = tr.insertCell()
       actions.className = 'rowActions'
-      if (g.region) actions.append(rowButton('editArea',() => startDraft(i,true),busy || g.locked))
+      if (g.region) actions.append(rowButton('editArea',() => startDraft(i),busy || g.locked))
       const lock = rowButton(g.locked ? 'unlock' : 'lock',() => toggleLock(i),busy || !g.locked && !choices[i])
       lock.className = 'materialLock'
       actions.append(lock)
@@ -999,6 +1025,7 @@ function select(id, scroll) {
     }
   }
   if (stage) {
+    if (stage.browseFilter >= 0 && stage.browseFilter !== selected) stage.setBrowseFilter()
     stage.selected = selected
     stage.panes = preferences[step]
     if (groups.length && selection) {
@@ -1022,22 +1049,31 @@ function state() {
   }
   const editingSelection = hasDraft || mixBusy
   $('mixControls').hidden = step !== 2 || !groups.length
-  $('openMix').hidden = !$('allowMix').checked
+  $('regenerateMix').hidden = $('openMix').hidden = !$('allowMix').checked
   $('allowMix').disabled = $('loadKit').disabled = editingSelection || exporting || paletteBusy || !paletteID
-  $('openMix').disabled = editingSelection || exporting || paletteBusy || !paletteID
-  $('modelName').textContent = info?.name || t(objectEntry ? 'objectTitle' : 'title')
-  $('modelName').title = $('modelName').textContent
+  $('regenerateMix').disabled = $('addPhysical').disabled = $('openMix').disabled =
+    editingSelection || exporting || paletteBusy || !!phase || !paletteID || !groups.some(g => !g.locked)
+  $('objectProjectLabel').hidden = !objectEntry
+  $('modelName').textContent = objectEntry ? projectFile || t('noCurrentProject') : sourceFileName || info?.name || t('title')
+  const headerPath = objectEntry ? projectPath : sourceFilePath
+  $('modelName').title = headerPath
+  $('modelPath').hidden = !headerPath
+  $('modelPath').textContent = $('modelPath').title = headerPath
   const paletteText = library ? t('project') + ' · ' + library : t(paletteUnavailable ? 'unavailable' : 'noPalette')
-  const destinationText = objectEntry ? [t('target'), projectFile].filter(Boolean).join(' · ') : mixWorkspace ? t('mixedDestination') : targetName ? t('target') + ' · ' + targetName : t('noTarget')
-  $('projectName').textContent = objectEntry && !info ? destinationText : step === 2 ? destinationText + '　｜　' + paletteText : paletteText
-  $('projectName').title = $('projectName').textContent
+  const context = []
+  if (!objectEntry && mixWorkspace) context.push(t('mixedDestination'))
+  if (step === 2) context.push(paletteText)
   const object = projectObjects.find(o => currentObjects.length === 1 && o.id === currentObjects[0])
-  if (objectEntry && object?.instances > 1) $('projectName').textContent += '　｜　' + object.instances + ' ' + t('sharedInstances')
+  if (objectEntry && object?.instances > 1) context.push(object.instances + ' ' + t('sharedInstances'))
+  $('projectName').hidden = !context.length
+  $('projectName').textContent = $('projectName').title = context.join('　｜　')
+  $('destinationField').hidden = objectEntry || mixWorkspace
+  $('destination').disabled = exporting || editingSelection || mixBusy || !projects.length
   $('empty').textContent = phase ? t(phase) : info ? '' : t(objectEntry
     ? projectObjects.length ? 'chooseObject' : 'objectEmpty'
     : 'empty')
-  $('objectPicker').hidden = !objectEntry || !projectObjects.length
-  $('objectList').disabled = exporting || editingSelection
+  $('objectPicker').hidden = !objectEntry
+  $('objectList').disabled = exporting || editingSelection || !projectObjects.length
   $('objectSource').hidden = !objectEntry || !projectFile
   pickControls()
   mergeControls()
@@ -1045,7 +1081,6 @@ function state() {
   $('undoObject').disabled = !!phase || !pastObjects.length || editingSelection || exporting || paletteBusy
   $('redoObject').disabled = !!phase || !futureObjects.length || editingSelection || exporting || paletteBusy
   viewControls()
-  document.querySelector('h1').textContent = t(step === 1 ? 'simplify' : 'mapping')
   $('step1').classList.toggle('active',step === 1)
   $('step2').classList.toggle('active',step === 2)
   $('step2').disabled = !groups.length || !!phase || pendingParams || exporting || editingSelection && step !== 2
@@ -1060,12 +1095,10 @@ function state() {
   $('simplifyControls').hidden = step !== 1
   $('reset').hidden = !hasGeometry || !!phase
   const hasLocks = groups.some(g => g.locked)
-  $('pickTarget').disabled = !modeAvailable() || editingSelection
   $('regroup').disabled = !info || !!phase || exporting || editingSelection || hasLocks
   $('regroup').title = hasLocks ? t('lockHelp') : ''
-  for (const id of ['auto','smooth','gap','advanced']) $(id).disabled = hasLocks || editingSelection || exporting || !!phase
-  $('allPreview').hidden = selected < 0 || editingSelection
-  $('all').hidden = selected < 0 || editingSelection
+  for (const id of ['auto','smooth','gap']) $(id).disabled = hasLocks || editingSelection || exporting || !!phase
+  updateFilterButtons()
   $('status').classList.toggle('error', err)
   const entry = groups[selected]
   const entryColors = selection?.colorsForRegion(entry) || []
@@ -1108,17 +1141,16 @@ function state() {
     choices.length !== groups.length ||
     choices.some((i) => !i) ||
     (!objectEntry && !($('height').valueAsNumber > 0 && $('height').valueAsNumber <= 10000))
-  $('open').textContent = t(objectEntry ? 'openProject' : 'open')
+  $('open').textContent = t(objectEntry ? projectFile ? 'changeProject' : 'openProject' : sourceFileName ? 'changeModel' : 'open')
   $('save').textContent = t(objectEntry ? 'saveCopy' : 'save')
   $('add').textContent = t(objectEntry ? 'applyObject' : mixWorkspace ? 'openMixedProject' : 'add')
   $('add').disabled = $('save').disabled || (!objectEntry && !mixWorkspace && (!targetID || insertionKey() === sentKey))
-  if (location.protocol === 'panda:' && !objectEntry) {
-    $('add').textContent = en ? 'Export and open in Studio…' : '导出并用 Studio 打开…'
-    $('add').disabled = $('save').disabled
-  }
-  $('add').title = location.protocol === 'panda:' && !objectEntry ? $('add').textContent : objectEntry ? projectFile : mixWorkspace ? t('mixHandoff') : targetName || t('noTarget')
-  for (const id of ['open', 'current', 'projects', 'count', 'height','refine','openResult']) $(id).disabled = exporting || editingSelection
+  $('add').title = objectEntry ? projectFile : mixWorkspace ? t('mixHandoff') : targetName || t('noTarget')
+  for (const id of ['open', 'projects', 'count', 'height','refine','openResult']) $(id).disabled = exporting || editingSelection
   $('count').disabled = exporting || editingSelection || !!phase || hasLocks || $('auto').checked
+  $('countRange').disabled = $('count').disabled
+  if ($('count').validity.valid && $('count').value !== '') $('countRange').value = $('count').value
+  $('count').setAttribute('aria-label', t('limit'))
   $('count').title = t('regroupHint')
   $('projects').setAttribute('aria-label', t('library'))
   $('model').setAttribute('aria-label', t('mapping'))
@@ -1209,6 +1241,27 @@ function sourceCommand(action, data) {
   $('projects').focus()
   native(action, data)
 }
+function destinationMenu() {
+  const picker = $('destination')
+  const options = []
+  if (!targetID) options.push(new Option(t(projects.length ? 'target' : 'noProjects'), ''))
+  for (const p of projects) {
+    const name = p.fileName || t('untitledProject')
+    const duplicate = projects.some(other => other.id !== p.id && other.fileName === p.fileName)
+    const title = [name, t(p.saved ? 'projectSaved' : 'projectUnsaved')]
+    if (duplicate) title.push(String(p.pid))
+    const option = new Option(title.join(' · '), p.id)
+    option.title = p.path || name
+    options.push(option)
+  }
+  const same = options.length === picker.options.length && options.every((option,i) => {
+    const existing = picker.options[i]
+    return existing.value === option.value && existing.text === option.text && existing.title === option.title
+  })
+  if (!same) picker.replaceChildren(...options)
+  picker.value = targetID
+  picker.title = projects.find(p => p.id === targetID)?.path || picker.selectedOptions[0]?.text || ''
+}
 function projectMenu() {
   function list(id, items, action, empty) {
     const root = $(id)
@@ -1284,12 +1337,17 @@ function chooseObjects(items, initial, title, allowEmpty, apply) {
   dialog.showModal()
 }
 function objectMenu() {
-  const one = projectObjects.find(o => currentObjects.length === 1 && currentObjects[0] === o.id)
-  $('objectList').textContent = one?.name || (currentObjects.length ? countObjects(currentObjects.length) : t('chooseProjectObjects'))
+  const names = projectObjects.filter(o => currentObjects.includes(o.id)).map(o => o.name)
+  $('objectList').textContent = names.length ? names.join(en ? ', ' : '、') : t('chooseProjectObjects')
+  $('objectList').title = $('objectList').textContent
 }
-$('objectList').onclick = () => chooseObjects(projectObjects,currentObjects,'chooseProjectObjects',false,ids => {
-  if (ids.length !== currentObjects.length || ids.some(id => !currentObjects.includes(id))) native('select',{ids})
-})
+$('objectList').onclick = () => {
+  const path = projectPath
+  chooseObjects(projectObjects,currentObjects,'chooseProjectObjects',false,ids => {
+    if (path === projectPath && (ids.length !== currentObjects.length || ids.some(id => !currentObjects.includes(id))))
+      native('select',{ids,projectPath:path})
+  })
+}
 $('chooseModels').onclick = () => chooseObjects(info.modelObjects,pickedModels,'chooseModelsTitle',true,ids => {
   pickedModels = new Set(ids)
   setPreviewMode(true)
@@ -1302,7 +1360,7 @@ function language() {
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t)
   $('previewModes').setAttribute('aria-label',t('previewModes'))
   $('pickShortcut').textContent = t('modeShortcut').replace('{key}',modeShortcut.keyLabel)
-  $('lang').value = en ? 'en' : 'zh'
+  destinationMenu()
   $('loadKit').title = t('kitHint')
   projectMenu()
   rows()
@@ -1316,6 +1374,7 @@ async function receive(m) {
   switch (m.type) {
     case 'mixResult':
       if (mixBusy) mixedFilaments.receivePlan(m)
+      else if ($('physicalDialog').open) physicalFilaments.receive(m)
       else mixedFilaments.receive(m)
       return
     case 'language':
@@ -1340,6 +1399,7 @@ async function receive(m) {
       projects = m.items
       targetID = m.targetID ?? ''
       targetName = m.targetName ?? ''
+      destinationMenu()
       projectMenu()
       state()
       return
@@ -1350,7 +1410,9 @@ async function receive(m) {
       }
       return
     case 'objectProject':
-      projectFile = m.name; projectObjects = []; currentObjects = []
+      projectFile = m.name; projectPath = m.path; projectObjects = []; currentObjects = []
+      filaments = []; library = sourceID = paletteID = ''; paletteBusy = paletteUnavailable = false
+      objectMenu()
       return receive({type:'reading'})
     case 'objects':
       projectObjects = m.objects
@@ -1365,6 +1427,8 @@ async function receive(m) {
       objectMenu()
       break
     case 'reading':
+      sourceFileName = m.name || ''
+      sourceFilePath = m.path || ''
       for (const id of ['chooseObjectsDialog','replacePaintDialog','regionOverlapDialog','deleteDialog']) if ($(id).open) $(id).close('cancel')
       exporting = false
       $('allowMix').checked = false
@@ -1407,7 +1471,7 @@ async function receive(m) {
     }
     case 'grouping':
       mixedFilaments.close()
-      mixedFilaments.invalidate()
+      mixedFilaments.invalidate(true)
       stage?.clearHover()
       result = msg = ''
       phase = 'grouping'
@@ -1441,7 +1505,7 @@ async function receive(m) {
         groups = m.items
         const {v, f, rgb} = geometryData
         const ids = groups.length > 256 ? new Uint32Array(labels) : new Uint8Array(labels)
-        selection = new LocalSelection(ids,new Int32Array(adjacent),new Float32Array(area),groups,base ? new Uint32Array(base) : null,rgb, new Uint32Array(splitNeighbors),info.modelObjects || [],target ? new Uint8Array(target) : null)
+        selection = new LocalSelection(ids,new Int32Array(adjacent),new Float32Array(area),groups,base ? new Uint32Array(base) : null,rgb, new Uint32Array(splitNeighbors),info.modelObjects || [],target ? new Uint8Array(target) : null,geometryData)
         if (!stage) throw Error(previewError)
         stage.geometry(v,f,ids,info.bounds,rgb,hasGeometry,selection.base,groups,selection.target.ids)
         hasGeometry = true
@@ -1496,7 +1560,7 @@ async function receive(m) {
       pastObjects = []; futureObjects = []
       mixedFilaments.close()
       mixedFilaments.invalidate()
-      mixWorkspace = kitWorkspace = false
+      mixWorkspace = extendedPalette = false
       paletteUnavailable = true
       sourceID = ''; projectMenu()
       paletteBusy = false
@@ -1508,7 +1572,7 @@ async function receive(m) {
       pastObjects = []; futureObjects = []
       mixedFilaments.close()
       mixedFilaments.invalidate()
-      mixWorkspace = kitWorkspace = false
+      mixWorkspace = extendedPalette = false
       paletteUnavailable = false
       sourceID = m.sourceID || ''; projectMenu()
       paletteBusy = true
@@ -1521,7 +1585,7 @@ async function receive(m) {
     case 'palette':
       mixedFilaments.close()
       mixedFilaments.invalidate()
-      mixWorkspace = kitWorkspace = false
+      mixWorkspace = extendedPalette = false
       paletteUnavailable = false
       sourceID = m.sourceID || ''; projectMenu()
       paletteBusy = false
@@ -1569,9 +1633,13 @@ async function receive(m) {
   }
   state()
 }
-$('lang').onchange = (e) => native('language', { en: e.target.value === 'en' })
+$('destination').onfocus = () => native('listOnly')
+$('destination').onchange = e => {
+  const id = e.target.value
+  e.target.value = targetID
+  if (id && id !== targetID) native('destination', {id})
+}
 $('open').onclick = () => native(objectEntry ? 'open' : 'model')
-$('current').onclick = () => native('editMode')
 function setStep(n) {
   if (draft || mergeRows || pickedModels.size) return
   stage?.clearHover()
@@ -1581,9 +1649,9 @@ function setStep(n) {
 }
 $('back').onclick = $('step1').onclick = () => setStep(1)
 $('step2').onclick = $('next').onclick = () => setStep(2)
-$('advanced').onclick = () => {
-  $('advancedPanel').hidden = !$('advancedPanel').hidden
-  $('advanced').setAttribute('aria-expanded',String(!$('advancedPanel').hidden))
+$('countRange').oninput = () => {
+  $('count').value = $('countRange').value
+  $('count').oninput()
 }
 for (const id of ['count','auto','smooth','gap']) $(id).oninput = () => {
   $('smoothValue').value = $('smooth').value
@@ -1595,14 +1663,14 @@ $('regroup').onclick = () => {
   if (!$('auto').checked && !$('count').reportValidity() || !$('gap').reportValidity()) return
   native('regroup', {group:groupID, regions:selection?.payload() || [], count, smooth: Number($('smooth').value), gap: $('gap').valueAsNumber})
 }
-$('allPreview').onclick = $('all').onclick = () => { stage?.clearHover(); select(-1,false) }
+function updateFilterButtons() {
+  const filtered = picking ? selected >= 0 && !draft && !pickedModels.size : (stage?.browseFilter ?? -1) >= 0
+  $('allPreview').hidden = $('all').hidden = !filtered || !!mergeRows
+}
+$('allPreview').onclick = $('all').onclick = () => { stage?.clearHover(); filterRow(-1,false) }
 $('reset').onclick = () => { stage?.clearHover(); stage?.reset() }
 $('browseMode').onclick = () => setPreviewMode(false)
 $('pickMode').onclick = () => setPreviewMode(true)
-$('pickTarget').onclick = () => {
-  $('pickScope').value = 'local'
-  $('pickScope').onchange()
-}
 $('pickScope').onchange = () => {
   setPreviewMode(true)
   if (modelScope()) select(-1,false)
@@ -1626,28 +1694,18 @@ window.addEventListener('blur',hideSameColorTip)
 window.addEventListener('resize',hideSameColorTip)
 document.addEventListener('scroll',hideSameColorTip,true)
 $('sameColor').onchange = () => { selection.last = null; stage?.queueHover() }
-$('precision').oninput = () => { pickControls(); stage?.queueHover() }
-$('multiRegion').onclick = () => {
-  if (!draft) { startDraft(-1,true); return }
-  draft.multiple = true
-  pickControls()
-}
-function startDraft(target, multiple) {
+for (const id of ['precision','boundary']) $(id).oninput = () => { pickControls(); stage?.queueHover() }
+function startDraft(target) {
   const initial = target >= 0 ? Uint8Array.from(selection.owner,id => Number(id === target)) : null
-  draft = new RegionDraft(selection.owner.length,initial,target,multiple)
-  draft.operation = 'add'
+  draft = new RegionDraft(selection.owner.length,initial,target)
   selected = -1
-  if (target >= 0) $('pickScope').value = 'local'
-  if (multiple || target >= 0) setPreviewMode(true)
+  if (target >= 0) {
+    $('pickScope').value = 'local'
+    setPreviewMode(true)
+  }
   stage.clearHover(false)
   stage.markFaces(draft.covered,draft.size)
   rows()
-}
-for (const [id,operation] of [['addArea','add'],['subtractArea','subtract']]) $(id).onclick = () => {
-  draft.operation = operation
-  selection.last = null
-  pickControls()
-  stage.queueHover()
 }
 for (const [id,action] of [['undoPick','undo'],['redoPick','redo'],['resetPick','reset']]) $(id).onclick = () => {
   draft[action]()
@@ -1683,7 +1741,7 @@ $('commitDraft').onclick = () => {
 }
 function saveRegionDraft(preservedRows) {
   const before = objectState()
-  const sampleOriginal = !objectEntry && (!draft.multiple || $('sameColor').checked)
+  const sampleOriginal = !objectEntry && ($('sameColor').checked || draft.parts.length === 1)
   const saved = selection.saveDraft(draft,preservedRows,sampleOriginal)
   selected = draft.target
   draft = null
@@ -1728,27 +1786,33 @@ $('commitMerge').onclick = () => {
   regionChanged(target)
   mixedFilaments.discardUnused()
 }
-function stepPrecision(delta) {
-  const range = $('precision')
-  range.value = Math.max(Number(range.min),Math.min(Number(range.max),Number(range.value)+delta))
+let wheelTipTimer
+function adjustWheel(event, dx, dy) {
+  if (!localEnabled() || event.ctrlKey || event.metaKey || event.shiftKey === event.altKey) return false
+  const id = event.shiftKey ? 'precision' : 'boundary', range = $(id)
+  // macOS can redirect Shift + vertical wheel onto the horizontal axis.
+  const delta = dy || dx
+  if (!delta) return false
+  const steps = Math.max(1,Math.min(5,Math.round(Math.abs(delta)/32)))
+  range.value = Math.max(0,Math.min(100,Number(range.value) - Math.sign(delta)*steps))
   range.oninput()
+  const tip = $('wheelValue'), box = canvas.getBoundingClientRect()
+  tip.value = t(id) + (en ? ': ' : '：') + range.value
+  tip.hidden = false
+  tip.style.left = Math.max(0,Math.min(box.width-tip.offsetWidth,event.clientX-box.left+14)) + 'px'
+  tip.style.top = Math.max(0,Math.min(box.height-tip.offsetHeight,event.clientY-box.top+6)) + 'px'
+  clearTimeout(wheelTipTimer)
+  wheelTipTimer = setTimeout(() => { tip.hidden = true },1000)
+  return true
 }
-$('precisionDown').onclick = () => stepPrecision(-1)
-$('precisionUp').onclick = () => stepPrecision(1)
 window.addEventListener('keydown',e => {
   if (targetEditor || document.querySelector('dialog[open]')) return
   const textInput = e.target.matches?.('textarea,[contenteditable=true],input:not([type=range]):not([type=checkbox])')
   if ((mac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 'z' && !textInput) {
-    const button = $(e.shiftKey ? 'redoObject' : 'undoObject')
+    const button = $(draft ? (e.shiftKey ? 'redoPick' : 'undoPick') : (e.shiftKey ? 'redoObject' : 'undoObject'))
     if (!button.hidden && !button.disabled) { e.preventDefault(); button.click() }
     return
   }
-  if (!localEnabled() || e.altKey ||
-      (e.target.matches?.('textarea,[contenteditable=true],input:not([type=range]):not([type=checkbox])') &&
-       document.activeElement === e.target)) return
-  const delta = e.key === '+' || e.key === '=' || e.code === 'NumpadAdd' ? 1 :
-    e.key === '-' || e.code === 'NumpadSubtract' ? -1 : 0
-  if (delta) { e.preventDefault(); stepPrecision(delta) }
 },true)
 function releasePreviewShortcut() {
   modeShortcut.reset()
@@ -1858,11 +1922,12 @@ function finish(action) {
     mapping: choices,
     regions: selection?.payload() || [],
     limit: groupLimit,
-    ...(objectEntry ? {} : {height:$('height').valueAsNumber}),
+    ...(objectEntry ? {projectPath} : {height:$('height').valueAsNumber}),
   })
 }
 $('add').onclick = () => finish(objectEntry ? 'applyObject' : mixWorkspace ? 'mixProject' : 'add')
 $('save').onclick = () => finish(objectEntry ? 'copyObject' : 'export')
 mixedFilaments.bind()
+physicalFilaments.bind()
 language()
 native('ready')

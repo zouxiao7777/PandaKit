@@ -127,63 +127,119 @@ def lab(hexes):
     return np.column_stack((116*y - 16, 500*(x-y), 200*(y-z)))
 
 
+def delta_e(goal, samples):
+    """CIEDE2000 with unit weighting. Compare preview sRGB colors on the same D65 basis."""
+    l1, a1, b1 = goal
+    l2, a2, b2 = np.asarray(samples).T
+    mean_c = (np.hypot(a1, b1) + np.hypot(a2, b2)) / 2
+    g = .5 * (1 - np.sqrt(mean_c**7 / (mean_c**7 + 25**7)))
+    ap1, ap2 = (1+g)*a1, (1+g)*a2
+    c1, c2 = np.hypot(ap1, b1), np.hypot(ap2, b2)
+    h1 = np.degrees(np.arctan2(b1, ap1)) % 360
+    h2 = np.degrees(np.arctan2(b2, ap2)) % 360
+    neutral = c1*c2 == 0
+    dh = h2-h1
+    wrapped = np.where(dh > 180, dh-360, np.where(dh < -180, dh+360, dh))
+    delta_h = 2*np.sqrt(c1*c2)*np.sin(np.radians(np.where(neutral, 0, wrapped))/2)
+    mean_l, mean_c = (l1+l2)/2, (c1+c2)/2
+    mean_h = np.where(neutral, h1+h2, np.where(abs(dh) <= 180, (h1+h2)/2,
+                      ((h1+h2)/2 + 180) % 360))
+    h = np.radians(mean_h)
+    t = 1 - .17*np.cos(h-np.radians(30)) + .24*np.cos(2*h) + .32*np.cos(3*h+np.radians(6)) - .20*np.cos(4*h-np.radians(63))
+    dl = (l2-l1) / (1 + .015*(mean_l-50)**2 / np.sqrt(20+(mean_l-50)**2))
+    dc = (c2-c1) / (1 + .045*mean_c)
+    d_h = delta_h / (1 + .015*mean_c*t)
+    rotation = -2*np.sqrt(mean_c**7 / (mean_c**7 + 25**7)) * np.sin(np.radians(60*np.exp(-((mean_h-275)/25)**2)))
+    return np.sqrt(np.maximum(0, dl*dl + dc*dc + d_h*d_h + rotation*dc*d_h))
+
+
+def ratio_grid(count, step):
+    if count == 2:
+        return [(w, 100-w) for w in range(10, 91, step)]
+    return [(x, y, 100-x-y) for x in range(10, 81, step) for y in range(10, 91-x, step)]
+
+
 class RecipeSearch:
     def __init__(self, rows, table, scope):
         self.rows, self.table, self.scope = rows, table, scope
-        self.families = {}
-        calibrated = {}
-        for row in rows:
-            family = row["mixFamily"]
-            if not family:
+        self.coarse = None
+        self.refined = {}
+
+    def candidates(self):
+        families = defaultdict(dict)
+        calibrated = defaultdict(dict)
+        options = defaultdict(set)
+        for row in self.rows:
+            family, material = row["mixFamily"], row["mixCatalogMaterial"]
+            if family:
+                # Identical RGB in different series can have different calibrated recipes.
+                families[family].setdefault((row["hex"], material), row["id"])
+                calibrated[family, material].setdefault(row["hex"], row["id"])
+        for (_, material), slots in calibrated.items():
+            if self.scope == "palette" and material != "PLA Palette":
                 continue
-            self.families.setdefault(family, {}).setdefault(row["hex"], row["id"])
-            material = row["mixCatalogMaterial"]
-            calibrated.setdefault((family, material), {}).setdefault(row["hex"], row["id"])
-        self.swatches = {}
-        for (_, material), colors in calibrated.items():
-            if scope == "palette" and material != "PLA Palette":
-                continue
-            for (series, components), swatch in table.items():
-                if series == material and all(h in colors for h, _ in components):
-                    recipe = tuple(sorted((colors[h], w) for h, w in components))
-                    self.swatches[recipe] = swatch
-        self.labs = lab([r["hex"] for r in rows])
-        self.cache = {}
+            for series, parts in self.table:
+                if series == material and all(h in slots for h, _ in parts):
+                    ids, weights = zip(*sorted((slots[h], w) for h, w in parts))
+                    options[ids].add(weights)
+        if self.scope == "all":
+            for bases in families.values():
+                step = 5 if len(bases) <= 10 else 10
+                for count in (2, 3):
+                    grid = ratio_grid(count, step)
+                    for ids in combinations(sorted(bases.values()), count):
+                        if len({self.rows[i-1]["hex"] for i in ids}) == count:
+                            options[ids].update(grid)
+        return [(ids, weights) for ids in sorted(options) for weights in sorted(options[ids])]
+
+    def samples(self, recipes):
+        output = predictions(recipes, self.rows, self.table)
+        return recipes, output, lab([h for h, _ in output])
+
+    def by_count(self, goal):
+        if self.coarse is None:
+            recipes = self.candidates()
+            if not recipes:
+                return {}
+            self.coarse = self.samples(recipes)
+        recipes, colors, labs = self.coarse
+        errors = delta_e(goal, labs)
+        best, finalists = {}, {2: set(), 3: set()}
+        for i in np.argsort(errors, kind="stable"):
+            ids, weights = recipes[i]
+            count = len(ids)
+            if count not in best:
+                best[count] = (ids, weights, *colors[i], float(errors[i]))
+            if len(finalists[count]) < 4:
+                finalists[count].add(ids)
+            if len(finalists[2]) == len(finalists[3]) == 4:
+                break
+        # Refine the most promising sets of bases of each size at every valid
+        # whole-percent ratio. Cache their colors for other objects in this batch.
+        if self.scope == "all":
+            for count, combos in finalists.items():
+                for ids in sorted(combos):
+                    if best[count][-1] == 0:
+                        break
+                    if ids not in self.refined:
+                        self.refined[ids] = self.samples([(ids, w) for w in ratio_grid(count, 1)])
+                    fine, colors, labs = self.refined[ids]
+                    fine_errors = delta_e(goal, labs)
+                    i = int(fine_errors.argmin())
+                    if fine_errors[i] < best[count][-1]:
+                        best[count] = (*fine[i], *colors[i], float(fine_errors[i]))
+        return best
 
     def closest(self, goal):
-        distances = ((self.labs - goal)**2).sum(axis=1)
-        pools = tuple(tuple(sorted(sorted(colors.values(), key=lambda i: distances[i-1])[:8]))
-                      for colors in self.families.values()) if self.scope == "all" else ()
-        if pools not in self.cache:
-            candidates = set(self.swatches)
-            for pool in pools:
-                for a, b in combinations(pool, 2):
-                    for w in range(20, 81, 5):
-                        candidates.add(((a,w), (b,100-w)))
-                for a, b, c in combinations(pool, 3):
-                    for x in range(20, 61, 5):
-                        for y in range(20, 81-x, 5):
-                            candidates.add(((a,x), (b,y), (c,100-x-y)))
-            keys = sorted(candidates, key=lambda k: (k not in self.swatches, len(k), k))
-            recipes = [(list(s), list(w)) for s,w in (zip(*key) for key in keys)]
-            if not keys:
-                return None
-            colors = predictions(recipes, self.rows, self.table)
-            labs = lab([h for h, _ in colors])
-            for i, key in enumerate(keys):
-                if key in self.swatches:
-                    labs[i] = self.swatches[key][2]
-            self.cache[pools] = recipes, colors, labs
-        recipes, colors, labs = self.cache[pools]
-        errors = ((labs - goal)**2).sum(axis=1)
-        i = int(errors.argmin())
-        return (*recipes[i], *colors[i], float(errors[i]))
+        return min(self.by_count(goal).values(), key=lambda r: (r[-1], len(r[0])), default=None)
 
 
-def recommend(target, rows, table, scope="all"):
-    candidate = RecipeSearch(rows, table, scope).closest(lab([target])[0])
-    if candidate is not None:
-        return candidate[:4]
+def recommendation(target, rows, table, scope):
+    best = RecipeSearch(rows, table, scope).by_count(lab([target])[0])
+    if best:
+        slots, ratios, h, method, error = min(best.values(), key=lambda r: (r[-1], len(r[0])))
+        return dict(slots=list(slots), ratios=list(ratios), hex=h, method=method, deltaE=error,
+                    byCount={n: result[-1] for n, result in best.items()})
     if scope == "palette":
         raise ValueError("当前基料未组成官方 PLA Palette 色卡配方，请先引入五基色。 / Load the PLA Palette kit.")
     raise ValueError("请添加至少两种颜色不同的同类基料，或引入 PLA Palette 五基色。 / Add two compatible base colors or load the PLA Palette kit.")
@@ -261,6 +317,11 @@ def run(source, request, out, studio=DEFAULT_STUDIO):
     rows=json.loads((source/"palette.json").read_bytes())
     annotate(rows,cfg)
     op=req["op"]
+    if op == "catalog":
+        from filament_catalog import studio_catalog
+        options, _, _ = studio_catalog(cfg, studio)
+        (out/"mix.json").write_text(json.dumps(options, ensure_ascii=False))
+        return
     if op == "batch":
         from auto_mix import match_objects
         match_objects(source, out, studio, cfg, rows, req)
@@ -272,12 +333,14 @@ def run(source, request, out, studio=DEFAULT_STUDIO):
     else:
         table=catalog(studio)
         if op=="auto":
-            slots,ratios,h,method=recommend(req["target"],rows,table,req.get("scope","all"))
+            reply = recommendation(req["target"], rows, table, req.get("scope", "all"))
         else:
             slots,ratios=req["slots"],req["ratios"]
             check(slots,ratios,rows)
             (h,method),=predictions([(slots,ratios)],rows,table)
-        reply=dict(slots=slots,ratios=ratios,hex=h,method=method)
+            reply=dict(slots=slots,ratios=ratios,hex=h,method=method)
+            if req.get("target"):
+                reply["deltaE"] = float(delta_e(lab([req["target"]])[0], lab([h]))[0])
         if op=="create":
             comp=",".join(map(str,slots))
             for i,r in enumerate(rows):
