@@ -1,6 +1,8 @@
 # PandaKit
 
-[English](README.en.md) · [安装与更新](#install) · [Bambu Studio 服务菜单](#studio-services) · [下载 macOS 正式版](https://github.com/zouxiao7777/PandaKit/releases/latest) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
+[English](README.en.md) · [安装与更新](#install) · [Bambu Studio 服务菜单](#studio-services) · [下载 macOS 正式版](https://github.com/zouxiao7777/PandaKit/releases/latest) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues) · [Windows x64 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.51/PandaKit-0.8.51-Windows-x64-Setup.exe)
+
+Windows 版基于 0.8.51 配色编辑器，提供模型配色、3MF 对象编辑、打印配色核对和 Studio 工程自动保存。 [Windows 安装与使用](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.51/Windows/README.md)
 
 > 🐼「我从小的梦想就是拍张彩色照片」
 
