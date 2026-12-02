@@ -1,0 +1,27 @@
+Windows/browser.py
+  s_26ad1310cdeb20::t_1909bab5b93fc7 9,74,77-78
+Windows/editor.py
+  s_26ad1310cdeb20::t_90b8f0149e4c16 34-36,45,188-196,230-246
+Windows/main.py
+  s_26ad1310cdeb20::t_ab9e9e37d2748e 1,18,37-40,132-135,239,242,244
+Windows/plate_check.py
+  s_26ad1310cdeb20::t_7c9eec637ea119 3-4,13-18,37-40,43
+Windows/workspace.py
+  s_26ad1310cdeb20::t_8e6b144eb628e3 159
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "dae228d11f7db12e344b62c57aa6ee8f52016d00",
+  "prompts": {},
+  "sessions": {
+    "s_26ad1310cdeb20": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366a-2f28-75d3-a115-c592a8b61324",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
