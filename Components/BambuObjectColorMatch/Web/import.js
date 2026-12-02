@@ -1111,7 +1111,11 @@ function state() {
   $('save').textContent = t(objectEntry ? 'saveCopy' : 'save')
   $('add').textContent = t(objectEntry ? 'applyObject' : mixWorkspace ? 'openMixedProject' : 'add')
   $('add').disabled = $('save').disabled || (!objectEntry && !mixWorkspace && (!targetID || insertionKey() === sentKey))
-  $('add').title = objectEntry ? projectFile : mixWorkspace ? t('mixHandoff') : targetName || t('noTarget')
+  if (location.protocol === 'panda:' && !objectEntry) {
+    $('add').textContent = en ? 'Export and open in Studio…' : '导出并用 Studio 打开…'
+    $('add').disabled = $('save').disabled
+  }
+  $('add').title = location.protocol === 'panda:' && !objectEntry ? $('add').textContent : objectEntry ? projectFile : mixWorkspace ? t('mixHandoff') : targetName || t('noTarget')
   for (const id of ['open', 'current', 'projects', 'count', 'height','refine','openResult']) $(id).disabled = exporting || editingSelection
   $('count').disabled = exporting || editingSelection || !!phase || hasLocks || $('auto').checked
   $('count').title = t('regroupHint')

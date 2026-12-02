@@ -1,4 +1,5 @@
 import base64
+from PIL import ImageGrab
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -6,12 +7,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import Qt, QUrl, Signal, Slot
-from PySide6.QtWidgets import QFileDialog, QMainWindow, QMessageBox
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMainWindow, QMessageBox
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 from browser import configure
 from plate_check import MappingDialog
 import studio
+import printer
+from device_palette import device_palette
 import workspace as ws
 
 
@@ -156,7 +159,20 @@ class Editor(QMainWindow):
         elif a in ("list", "listOnly"):
             self.list_sources()
         elif a == "devices":
-            self.send("devices", dict(items=[],message=self.t("可从已保存的 Studio 工程读取耗材。", "Load the filament list from a saved Studio project.")))
+            self.send("devices", dict(items=[dict(id="lan", name=self.t("连接局域网打印机…","Connect to a LAN printer…"))]))
+        elif a == "device" and m.get("id")=="lan" and not self.busy and self.confirm_leave():
+            connection = printer.get_connection(self,s.studio)
+            if connection:
+                host,serial,model,code,ca = connection
+                self.send("readingPalette",dict(name=model+" · AMS",sourceID="device-lan"))
+                def read():
+                    out=ws.folder(self.root)
+                    ws.project.dump(out/"report.json",printer.read_report(host,serial,code,ca))
+                    ws.project.dump(out/"device.json",dict(model=model,name=model))
+                    device_palette(out/"report.json",out/"device.json",s.studio,out)
+                    s.palette,s.palette_source=out,None
+                    return dict(id=out.name,name=model+" · AMS",sourceID="device-lan",items=ws.project.load(out/"palette.json"))
+                self.job(read,lambda data:self.send("palette",data),lambda err:self.send("error",dict(channel="palette",message=err)))
         elif a == "targetProjectColors":
             src = self.source if self.source.suffix.lower() == ".3mf" else s.palette_source
             data = []
@@ -256,13 +272,30 @@ class Editor(QMainWindow):
         elif a=="closeWithoutSaving":
             self.close()
         elif a=="ams" and m.get("token")==self.token:
-            file,_ = QFileDialog.getOpenFileName(self,self.t("选择此盘发送窗口的完整截图","Select a screenshot of this plate’s send dialog"),"","PNG / JPEG (*.png *.jpg *.jpeg)")
+            file = self.choose_print_image()
             if file:
-                self.page.runJavaScript("used",lambda ids:self.map_image(file,ids))
+                self.page.runJavaScript("JSON.stringify(used)",lambda ids:self.map_image(file,json.loads(ids)))
         elif a=="save" and m.get("token")==self.token:
             path,_ = QFileDialog.getSaveFileName(self,"PNG",str(self.source.with_suffix(".png")),"PNG (*.png)")
             if path:
                 Path(path).write_bytes(base64.b64decode(m["png"],validate=True))
+
+    def choose_print_image(self):
+        windows = studio.print_dialogs()
+        if windows:
+            browse = self.t("打开截图文件…","Open screenshot file…")
+            options = [name for hwnd,name in windows] + [browse]
+            selected,ok = QInputDialog.getItem(self,"PandaKit",self.t("选择此打印盘的发送窗口","Select this plate’s send dialog"),options,0,False)
+            if not ok:
+                return None
+            if selected != browse:
+                hwnd = windows[options.index(selected)][0]
+                if (hwnd,selected) not in studio.print_dialogs():
+                    raise ValueError(self.t("发送窗口已变更，请重试。","The send dialog changed. Try again."))
+                path = self.root / "send-window.png"
+                ImageGrab.grab(window=hwnd).save(path)
+                return str(path)
+        return QFileDialog.getOpenFileName(self,self.t("选择此盘发送窗口的完整截图","Select a screenshot of this plate’s send dialog"),"","PNG / JPEG (*.png *.jpg *.jpeg)")[0]
 
     def map_image(self, file, used):
         try:

@@ -131,7 +131,11 @@ function show(){
   if(!picker)hideFilamentDetails();
   by('swatches').replaceChildren(...[...new Set([...used,...cards.keys()])].sort((a,b)=>a-b).map(cardButton));
   by('close').disabled=working;
-  by('save').disabled=working||!cards.size||stamp.source!=='live';
+  if(location.protocol==='panda:'){
+    by('save').textContent=t('exportPng');by('save').title=t('exportPng');
+    by('save').disabled=working||!completeMapping();
+    by('refresh').title=t('refresh');by('capture').textContent=t('checkCards');
+  }else by('save').disabled=working||!cards.size||stamp.source!=='live';
   by('capture').disabled=busy||working||!pathOK;
   for(const id of ['refresh','sources'])by(id).disabled=working;
   if(pathOK){viewer.selected=selection;viewer.compare(original,cards.size?actualColors():null);}
@@ -222,7 +226,7 @@ function editState(data){
   if(data.token!==token)return;
   working=false;drafts=new Map(data.drafts.map(c=>[c.slot,c]));mapMessage=data.message?.zh?data.message:'';show();
 }
-by('save').onclick=()=>{working=true;mapMessage='saving';show();post('commit');};
+by('save').onclick=()=>{if(location.protocol==='panda:'){saveImage();return;}working=true;mapMessage='saving';show();post('commit');};
 by('close').onclick=()=>post('closeWithoutSaving');
 by('refresh').onclick=()=>post('refresh');
 by('capture').onclick=()=>post('ams');by('screenSettings').onclick=()=>post('screenSettings');

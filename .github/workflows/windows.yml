@@ -42,13 +42,18 @@ jobs:
           $installer = Get-Item dist/windows/*Setup.exe
           $result = Start-Process $installer.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`"" -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "Installer exited $($result.ExitCode)" }
-          $env:QTWEBENGINE_CHROMIUM_FLAGS='--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader'
+          $env:CHROME_LOG_FILE="$env:RUNNER_TEMP/chromium.log"
+          $env:QTWEBENGINE_CHROMIUM_FLAGS="--enable-logging --log-level=0 --log-file=`"$env:CHROME_LOG_FILE`""
+          $env:QT_LOGGING_RULES='qt.webenginecontext.debug=true;qt.webengine.compositor.debug=true'
           $report = "$env:RUNNER_TEMP\desktop-test.json"
           $proc = Start-Process "$dir\PandaKit.exe" -ArgumentList "--self-test `"$report`"" -PassThru
           if (!$proc.WaitForExit(150000)) { if (Test-Path "$report.log") { Get-Content "$report.log" -Tail 60 }; Stop-Process $proc.Id -Force; throw 'Installed app timed out' }
           Write-Output "Installed process exit code: $($proc.ExitCode)"
           if (Test-Path "$report.log") { Get-Content "$report.log" -Tail 60 }
+          if (Test-Path $env:CHROME_LOG_FILE) { Get-Content $env:CHROME_LOG_FILE -Tail 40 }
           if (!(Test-Path $report)) {
+            Get-ChildItem "$dir" -Recurse -Include '*swiftshader*','*d3d*','*angle*','QtWebEngineProcess.exe','icudtl.dat' | Select-Object FullName
+
             Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=(Get-Date).AddMinutes(-4)} -ErrorAction SilentlyContinue | Where-Object Message -like '*PandaKit*' | Select-Object -First 4 -ExpandProperty Message
             throw 'Missing GUI report'
           }

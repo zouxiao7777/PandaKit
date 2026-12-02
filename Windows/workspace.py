@@ -193,7 +193,10 @@ def load_plate(source, member, out):
     with code.open("rb") as f:
         lines = f.read(1024 * 1024).decode("utf-8", "replace").splitlines()
     fields = {}
+    slots = []
     for line in lines:
+        if line.startswith("; filament:"):
+            slots = [int(s)-1 for s in line.partition(":")[2].split(",") if s.strip().isdigit()]
         if line.startswith("; CONFIG_BLOCK_END"):
             break
         if line.startswith("; ") and " = " in line:
@@ -202,4 +205,4 @@ def load_plate(source, member, out):
     run_external([helper("plate-paths"), code, out / "paths.bin"])
     return dict(paths=f"panda://app/data/{out.name}/paths.bin", detail=source.name,
                 colors=[s[:7].upper() for s in fields.get("filament_colour", [])],
-                types=fields.get("filament_type", []))
+                types=fields.get("filament_type", []), slots=slots)

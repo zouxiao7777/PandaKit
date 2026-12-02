@@ -220,7 +220,7 @@ class Home(QMainWindow):
         minutes.setValue(active[1] if active else self.prefs.value("interval",5,type=int))
         form.addRow(check)
         form.addRow(self.t("分钟","Minutes"),minutes)
-        form.addRow(self.button("立即保存","Save now",lambda:self.request_save(item)))
+        form.addRow(self.button("立即保存","Save now",lambda:self.request_save(item,activate=True)))
         buttons = QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel)
         buttons.accepted.connect(d.accept)
         buttons.rejected.connect(d.reject)
@@ -232,9 +232,9 @@ class Home(QMainWindow):
             else:
                 self.timers.pop(key,None)
 
-    def request_save(self,item):
+    def request_save(self,item,activate=False):
         try:
-            sent = studio.save(item)
+            sent = studio.save(item,activate)
         except Exception:
             sent = False
         message = self.t("已请求 Studio 保存","Studio save requested") if sent else self.t("未能执行保存，请查看 Studio 窗口或对话框","Save deferred. Check the Studio window or dialog")

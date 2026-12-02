@@ -4,3 +4,4 @@ Pillow==12.1.1
 pywin32==311; sys_platform == "win32"
 pyinstaller==6.19.0
 psutil==7.2.2; sys_platform == "win32"
+paho-mqtt==2.1.0

@@ -1,4 +1,5 @@
 const messages = {
+  exportPng:['导出核对图…','Export comparison…'], checkCards:['核对耗材卡…','Check filament cards…'],
   allColors:['全部颜色','All colors'],
   changeFilament:['更改耗材 {id} 的匹配','Change match for filament {id}'],
   filterFilament:['筛选预览 · {label}','Filter preview · {label}'],

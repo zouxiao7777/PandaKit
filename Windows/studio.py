@@ -1,6 +1,7 @@
 """Bind Studio commands to the specific open project window selected by the user."""
 from dataclasses import dataclass
 from pathlib import Path
+import json
 import os
 import tempfile
 
@@ -39,8 +40,16 @@ def targets():
             origin = Path(origin_file.read_text(encoding="utf-8-sig").strip()) if origin_file.exists() else None
             if not origin or origin.suffix.lower() != ".3mf" or not origin.is_file():
                 origin = None
-            config = next((p for name in ("Metadata/project_settings.config", "_temp_1.config", "_temp_3.config")
-                           if (p := directory / name).is_file()), origin)
+            config = origin
+            candidates = [directory / n for n in ("Metadata/project_settings.config","_temp_1.config","_temp_3.config")]
+            for file in sorted((p for p in candidates if p.is_file()), key=lambda p:p.stat().st_mtime, reverse=True):
+                try:
+                    cfg = json.loads(file.read_bytes())
+                    if isinstance(cfg.get("filament_colour"),list) and cfg.get("printable_area"):
+                        config = file
+                        break
+                except (OSError, ValueError):
+                    continue
             sessions.setdefault(pid, []).append((directory, origin, config))
         except (ValueError, OSError):
             continue
@@ -48,11 +57,14 @@ def targets():
 
     def collect(hwnd, _):
         pid = win32process.GetWindowThreadProcessId(hwnd)[1]
-        if pid not in processes or not gui.IsWindowVisible(hwnd) or not gui.GetMenu(hwnd):
+        if pid not in processes or not gui.IsWindowVisible(hwnd) or gui.GetWindow(hwnd, 4):
             return
         title = gui.GetWindowText(hwnd)
+        if not title.lower().endswith((" - bambustudio"," - bambu studio")):
+            return
+        project_name = title.rsplit(" - ",1)[0].strip().lstrip("* ").casefold()
         candidates = sessions.get(pid, [])
-        matched = [s for s in candidates if s[1] and s[1].stem.casefold() in title.casefold()]
+        matched = [s for s in candidates if s[1] and project_name in (s[1].stem.casefold(),s[1].name.casefold())]
         session, origin, config = matched[0] if len(matched) == 1 else (None, None, None)
         result.append(Target(hwnd, pid, processes[pid], title, origin, config, session))
 
@@ -60,7 +72,7 @@ def targets():
     return result
 
 
-def save(target):
+def save(target, activate=False):
     import ctypes
     from ctypes import wintypes as wt
     import win32gui as gui
@@ -92,8 +104,61 @@ def save(target):
             return gui.GetMenuItemID(menu, pos)
         return None
 
-    item = command(gui.GetMenu(current.hwnd))
-    if item is None:
+    menu = gui.GetMenu(current.hwnd)
+    if menu:
+        item = command(menu)
+        if item is None:
+            return False
+        gui.PostMessage(current.hwnd, wc.WM_COMMAND, item, 0)
+        return True
+
+    # Official Windows Studio draws a custom File menu. Use its Ctrl+S shortcut
+    # only when the exact bound project has focus and no text/control is active.
+    if activate and gui.GetForegroundWindow() != current.hwnd:
+        gui.SetForegroundWindow(current.hwnd)
+    if gui.GetForegroundWindow() != current.hwnd:
         return False
-    gui.PostMessage(current.hwnd, wc.WM_COMMAND, item, 0)
-    return True
+    class ThreadInfo(ctypes.Structure):
+        _fields_ = [("size",wt.DWORD),("flags",wt.DWORD)] + [(key,wt.HWND) for key in
+                   ("active","focus","capture","menu","move","caret")] + [("rect",wt.RECT)]
+    state = ThreadInfo()
+    state.size = ctypes.sizeof(state)
+    if not api.GetGUIThreadInfo(0,ctypes.byref(state)) or state.flags or state.caret or state.active != current.hwnd:
+        return False
+    if state.focus and any(k in gui.GetClassName(state.focus).lower() for k in ("edit","combo","text")):
+        return False
+    if any(api.GetAsyncKeyState(k) & 0x8000 for k in (0x10,0x11,0x12,0x5b,0x5c,1,2)):
+        return False
+    class Keyboard(ctypes.Structure):
+        _fields_ = [("vk",wt.WORD),("scan",wt.WORD),("flags",wt.DWORD),("time",wt.DWORD),
+                    ("extra",ctypes.c_size_t)]
+    class InputData(ctypes.Union):
+        _fields_ = [("key",Keyboard),("padding",ctypes.c_byte * 32)]
+    class Input(ctypes.Structure):
+        _fields_ = [("kind",wt.DWORD),("data",InputData)]
+    events = (Input*4)()
+    for event,(vk,flags) in zip(events,((0x11,0),(ord("S"),0),(ord("S"),2),(0x11,2))):
+        event.kind = 1
+        event.data.key.vk = vk
+        event.data.key.flags = flags
+    return gui.GetForegroundWindow()==current.hwnd and api.SendInput(4,events,ctypes.sizeof(Input))==4
+
+
+def print_dialogs():
+    if os.name != "nt":
+        return []
+    import psutil
+    import win32gui as gui
+    import win32process
+    pids = {p.pid for p in psutil.process_iter(["name"])
+            if (p.info["name"] or "").lower()=="bambu-studio.exe"}
+    result = []
+    titles = {"发送打印任务","發送列印任務","發送打印任務","send print job","send print task"}
+    def collect(hwnd, _):
+        pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+        if pid in pids and gui.IsWindowVisible(hwnd) and gui.GetWindowText(hwnd).strip().casefold() in titles:
+            owner = gui.GetWindow(hwnd,4)
+            title = gui.GetWindowText(owner) if owner else gui.GetWindowText(hwnd)
+            result.append((hwnd,f"{title} · {pid}"))
+    gui.EnumWindows(collect,None)
+    return result
