@@ -44,8 +44,8 @@ jobs:
           if ($result.ExitCode -ne 0) { throw "Installer exited $($result.ExitCode)" }
           $env:CHROME_LOG_FILE="$env:RUNNER_TEMP/chromium.log"
           # Hosted runners expose Microsoft's WARP adapter without a physical GPU.
-          $env:QSG_RHI_PREFER_SOFTWARE_RENDERER='1'
-          $env:QTWEBENGINE_CHROMIUM_FLAGS="--ignore-gpu-blocklist --enable-webgl --enable-logging --log-level=0 --log-file=`"$env:CHROME_LOG_FILE`""
+          $env:PANDAKIT_SOFTWARE_RENDERING='1'
+          $env:QTWEBENGINE_CHROMIUM_FLAGS="--enable-logging --log-level=0 --log-file=`"$env:CHROME_LOG_FILE`""
           $env:QT_LOGGING_RULES='qt.webenginecontext.debug=true;qt.webengine.compositor.debug=true'
           $report = "$env:RUNNER_TEMP\desktop-test.json"
           $proc = Start-Process "$dir\PandaKit.exe" -ArgumentList "--self-test `"$report`"" -PassThru

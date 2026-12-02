@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -205,6 +206,11 @@ class Home(QMainWindow):
                     btn.setText(Path(file).name)
             b.clicked.connect(browse)
             form.addRow(title,b)
+        software = QCheckBox(self.t("软件三维渲染（虚拟机或远程桌面，重启生效）",
+                                    "Software 3D rendering for virtual machines or Remote Desktop (restart required)"))
+        software.setChecked(self.prefs.value("softwareRendering", False, type=bool))
+        software.toggled.connect(lambda enabled:self.prefs.setValue("softwareRendering", enabled))
+        form.addRow(software)
         close = QDialogButtonBox(QDialogButtonBox.Close)
         close.rejected.connect(d.reject)
         form.addRow(close)
@@ -279,6 +285,11 @@ def main():
         from PySide6.QtCore import qInstallMessageHandler
         qInstallMessageHandler(lambda mode, context, msg: print(f"Qt {mode}: {msg}", flush=True))
         print("Starting installed GUI test", flush=True)
+    prefs = QSettings("PandaKit","PandaKit Windows")
+    if os.environ.get("PANDAKIT_SOFTWARE_RENDERING") == "1" or prefs.value("softwareRendering",False,type=bool):
+        os.environ["QSG_RHI_PREFER_SOFTWARE_RENDERER"] = "1"
+        flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS","")
+        os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = flags + " --ignore-gpu-blocklist --enable-webgl"
     register()
     app = QApplication(sys.argv[:1])
     app.setApplicationName("PandaKit")
