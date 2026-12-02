@@ -128,4 +128,7 @@ jobs:
           version="${TAG#windows-v}"
           installer="PandaKit-${version}-Windows-x64-Setup.exe"
           test -s "$installer"
-          gh release create "$TAG" "$installer" SHA256SUMS.txt --repo "$GH_REPO" --verify-tag --latest=false --notes-from-tag --title "PandaKit $version · Windows x64"
+          annotation=$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)
+          gh api "repos/$GH_REPO/git/tags/$annotation" --jq .message > "$RUNNER_TEMP/windows-release.md"
+          test -s "$RUNNER_TEMP/windows-release.md"
+          gh release create "$TAG" "$installer" SHA256SUMS.txt --repo "$GH_REPO" --verify-tag --latest=false --notes-file "$RUNNER_TEMP/windows-release.md" --title "PandaKit $version · Windows x64"
