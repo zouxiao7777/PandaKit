@@ -30,12 +30,12 @@ const copy = {
   scope: ['选取范围','Selection scope'], precisionTip: ['越精细，允许的原色差异越小。','Finer allows less variation from the picked color.'],
   browseMode: ['3D 浏览','3D navigation'], previewModes: ['预览操作模式','Preview interaction mode'],
   modeShortcut: ['轻按 {key} 切换','Tap {key} to switch'],
-  rough: ['粗略','Coarse'], fine: ['精细','Fine'],
-  boundary: ['分界判定','Boundary sensitivity'], smoothEdge:['平滑','Smooth'], clearEdge:['清晰','Sharp'],
-  boundaryTip: ['分界越平滑覆盖范围越大。','Smoother boundaries cover more surface.'],
-  pickPlane: ['局部选取精度，使用方向键调节','Local selection precision. Use the arrow keys to adjust.'],
-  precisionShortcut: ['{key} + 横向滚动','{key} + horizontal scroll'],
-  boundaryShortcut: ['{key} + 纵向滚动','{key} + vertical scroll'],
+  localPickMode:['局部选取模式','Local selection mode'],
+  colorRange:['颜色范围','Color range'], boundaryRange:['边界范围','Boundary range'],
+  broad: ['宽泛','Broad'], fine: ['精细','Fine'],
+  boundary: ['边界判断','Boundary sensitivity'], smoothEdge:['平滑','Smooth'], clearEdge:['清晰','Sharp'],
+  boundaryTip: ['越清晰，越容易在相邻面的颜色变化或折角处停止扩展。','Sharper settings stop growth at smaller color changes or folds between adjacent faces.'],
+  pickRangeShortcut: ['{key} + 纵向滚动','{key} + vertical scroll'],
   gestures: ['左键增加 · {key} + 左键反选 · 右键减少','Left click to add · {key} + click to toggle · Right click to subtract'],
   stepSimplify: ['简化颜色','Simplify colors'], colorMatch: ['颜色匹配','Color matching'],
   objectSnapshot:['查看对象快照','Preview model object'],
@@ -295,7 +295,9 @@ function setPreviewMode(pick) {
   if (pickEnabled()) stage?.queueHover()
 }
 function localCandidate(face, operation = 'add') {
-  return selection.candidate(face, pickSensitivity.precision, draft, operation, $('sameColor').checked, pickSensitivity.boundary)
+  const colorRange = $('colorRangeMode').checked
+  return selection.candidate(face, colorRange ? $('precision').valueAsNumber : 0, draft, operation,
+    $('sameColor').checked, colorRange ? 0 : $('boundary').valueAsNumber)
 }
 function mirrorPointer(pointer) {
   const layer = $('peerPointers'), count = stage?.panes.length || 0
@@ -1408,11 +1410,9 @@ function language() {
   document.title = t(objectEntry ? 'objectTitle' : 'title')
   objectMenu()
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t)
-  $('pickPlane').setAttribute('aria-label',t('pickPlane'))
-  for (const id of ['precision','boundary']) {
-    $(id).title = t(id + 'Tip')
-    $(id + 'Shortcut').textContent = t(id + 'Shortcut').replace('{key}',mac ? 'Option' : 'Alt')
-  }
+  $('pickRangeModes').setAttribute('aria-label',t('localPickMode'))
+  $('pickRangeShortcut').textContent = t('pickRangeShortcut').replace('{key}',mac ? 'Option' : 'Alt')
+  for (const id of ['precision','boundary']) $(id).title = t(id + 'Tip')
   $('previewModes').setAttribute('aria-label',t('previewModes'))
   $('pickShortcut').textContent = t('modeShortcut').replace('{key}',modeShortcut.keyLabel)
   destinationMenu()
@@ -1769,72 +1769,19 @@ window.addEventListener('blur',hideSameColorTip)
 window.addEventListener('resize',hideSameColorTip)
 document.addEventListener('scroll',hideSameColorTip,true)
 $('sameColor').onchange = () => { selection.last = null; stage?.queueHover() }
-const pickPlane = $('pickPlane')
-const pickSensitivity = {precision:70, boundary:50}
-function setPickSensitivity(precision, boundary) {
-  const clamp = value => Math.max(0,Math.min(100,Math.round(value)))
-  pickSensitivity.precision = clamp(precision)
-  pickSensitivity.boundary = clamp(boundary)
-  pickPlane.style.setProperty('--x',pickSensitivity.precision + '%')
-  pickPlane.style.setProperty('--y',pickSensitivity.boundary + '%')
-  for (const [id,value] of Object.entries(pickSensitivity)) {
-    $(id).setAttribute('aria-valuenow',value)
-    $(id + 'Value').value = value
-  }
+$('pickRangeModes').onchange = () => {
+  const colorRange = $('colorRangeMode').checked
+  $('precisionPanel').hidden = !colorRange
+  $('boundaryPanel').hidden = colorRange
+  $('wheelValue').hidden = true
   stage?.queueHover()
 }
-setPickSensitivity(pickSensitivity.precision,pickSensitivity.boundary)
-
-let sensitivityDrag = null
-function dragSensitivity(event) {
-  const box = pickPlane.getBoundingClientRect()
-  const x = (event.clientX - box.left) * 100 / box.width
-  const y = (event.clientY - box.top) * 100 / box.height
-  setPickSensitivity(sensitivityDrag.axis === 'boundary' ? pickSensitivity.precision : x + sensitivityDrag.offsetX,
-    sensitivityDrag.axis === 'precision' ? pickSensitivity.boundary : y + sensitivityDrag.offsetY)
-}
-pickPlane.addEventListener('pointerdown',event => {
-  if (event.button !== 0 || sensitivityDrag) return
-  event.preventDefault()
-  const axis = event.target.closest('.pickAxis')
-  const box = pickPlane.getBoundingClientRect()
-  const onHandle = event.target.tagName === 'I'
-  sensitivityDrag = {id:event.pointerId, axis:axis?.id,
-    offsetX:onHandle ? pickSensitivity.precision - (event.clientX - box.left) * 100 / box.width : 0,
-    offsetY:onHandle ? pickSensitivity.boundary - (event.clientY - box.top) * 100 / box.height : 0}
-  const focusTarget = axis || pickPlane
-  focusTarget.focus({preventScroll:true})
-  pickPlane.setPointerCapture(event.pointerId)
-  dragSensitivity(event)
-})
-pickPlane.addEventListener('pointermove',event => {
-  if (sensitivityDrag?.id === event.pointerId) dragSensitivity(event)
-})
-for (const type of ['pointerup','pointercancel','lostpointercapture']) {
-  pickPlane.addEventListener(type,event => {
-    if (sensitivityDrag?.id === event.pointerId) sensitivityDrag = null
-  })
-}
-pickPlane.addEventListener('keydown',event => {
-  const axis = event.target.closest('.pickAxis')?.id
-  let {precision,boundary} = pickSensitivity
-  const step = event.shiftKey ? 10 : 1
-  switch (event.key) {
-    case 'ArrowLeft': if (axis === 'boundary') return; precision -= step; break
-    case 'ArrowRight': if (axis === 'boundary') return; precision += step; break
-    case 'ArrowUp': if (axis === 'precision') return; boundary -= step; break
-    case 'ArrowDown': if (axis === 'precision') return; boundary += step; break
-    case 'Home':
-    case 'End':
-      if (!axis) return
-      if (axis === 'precision') precision = event.key === 'Home' ? 0 : 100
-      else boundary = event.key === 'Home' ? 0 : 100
-      break
-    default: return
+for (const id of ['precision','boundary']) {
+  $(id).oninput = () => {
+    $(id + 'Value').value = $(id).value
+    stage?.queueHover()
   }
-  event.preventDefault()
-  setPickSensitivity(precision,boundary)
-})
+}
 function startDraft(target) {
   if (!picking && target >= 0) {
     setPreviewMode(true)
@@ -1936,14 +1883,14 @@ $('commitMerge').onclick = () => {
 let wheelTipTimer
 function adjustWheel(event, dx, dy) {
   if (!localEnabled() || !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || (!dx && !dy)) return false
-  const horizontal = Math.abs(dx) > Math.abs(dy)
-  const id = horizontal ? 'precision' : 'boundary'
-  const delta = horizontal ? dx : dy
-  const steps = Math.sign(delta) * Math.max(1,Math.min(5,Math.round(Math.abs(delta)/32)))
-  setPickSensitivity(pickSensitivity.precision + (horizontal ? steps : 0),
-    pickSensitivity.boundary + (horizontal ? 0 : steps))
+  if (!dy || Math.abs(dx) > Math.abs(dy)) return true
+  const id = $('colorRangeMode').checked ? 'precision' : 'boundary'
+  const slider = $(id)
+  const steps = Math.sign(dy) * Math.max(1,Math.min(5,Math.round(Math.abs(dy)/32)))
+  slider.valueAsNumber += steps
+  slider.dispatchEvent(new Event('input', {bubbles:true}))
   const tip = $('wheelValue'), box = canvas.getBoundingClientRect()
-  tip.value = t(id) + (en ? ': ' : '：') + pickSensitivity[id]
+  tip.value = t(id) + (en ? ': ' : '：') + slider.value
   tip.hidden = false
   tip.style.left = Math.max(0,Math.min(box.width-tip.offsetWidth,event.clientX-box.left+14)) + 'px'
   tip.style.top = Math.max(0,Math.min(box.height-tip.offsetHeight,event.clientY-box.top+6)) + 'px'

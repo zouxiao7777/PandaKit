@@ -63,9 +63,36 @@ def exercise(home, report):
     def later():
         QTimer.singleShot(300,poll)
     def imported(ok):
-        if ok:
-            checks.append("load mesh, palette and WebGL views")
-            editor.page.runJavaScript("document.getElementById('step2').click();document.getElementById('save').click()")
+        if not ok:
+            later()
+            return
+        editor.page.runJavaScript("""(() => {
+            $('pickMode').click()
+            $('pickScope').value = 'local'
+            $('pickScope').dispatchEvent(new Event('change'))
+            const color = $('precision'), edge = $('boundary')
+            const colorStart = color.valueAsNumber, edgeStart = edge.valueAsNumber
+            const wheel = (dx, dy) => $('model').dispatchEvent(new WheelEvent('wheel', {
+                deltaX: dx, deltaY: dy, altKey: true, cancelable: true
+            }))
+            if (!$('colorRangeMode').checked || !$('boundaryPanel').hidden) return false
+            wheel(0, 64)
+            const adjusted = color.valueAsNumber
+            if (adjusted <= colorStart || edge.valueAsNumber !== edgeStart) return false
+            $('boundaryRangeMode').click()
+            wheel(64, 0)
+            if (edge.valueAsNumber !== edgeStart || !$('precisionPanel').hidden) return false
+            wheel(0, 64)
+            if (color.valueAsNumber !== adjusted || edge.valueAsNumber <= edgeStart) return false
+            $('browseMode').click()
+            return true
+        })()""", checked_ranges)
+    def checked_ranges(ok):
+        if not ok:
+            finish("The installed editor failed the local selection mode and Alt-scroll check")
+            return
+        checks.append("load mesh and palette, render WebGL and adjust both local selection modes")
+        editor.page.runJavaScript("document.getElementById('step2').click();document.getElementById('save').click()")
         later()
     def restored(ok):
         if ok:
