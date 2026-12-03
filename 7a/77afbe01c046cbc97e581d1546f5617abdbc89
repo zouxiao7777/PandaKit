@@ -1,0 +1,101 @@
+Components/AutoSave/Localization.m
+  s_7c75be6f3b0967::t_e6038d2d60b3eb 17,25,27,29,39,44,52,59-60,66,93-98
+Components/BambuObjectColorMatch/Engine/auto_mix.py
+  s_7c75be6f3b0967::t_2eef938e5952a3 90
+Components/BambuObjectColorMatch/Engine/container_model.py
+  s_7c75be6f3b0967::t_7046ddf35e8072 58
+Components/BambuObjectColorMatch/Engine/device_palette.py
+  s_7c75be6f3b0967::t_58d23389686ec3 138
+Components/BambuObjectColorMatch/Engine/filament_catalog.py
+  s_7c75be6f3b0967::t_9a76821cd4ebaf 80
+Components/BambuObjectColorMatch/Engine/match.py
+  s_7c75be6f3b0967::t_d852c2770a4579 676
+Components/BambuObjectColorMatch/Engine/mixing.py
+  s_7c75be6f3b0967::t_f92a643ea3329e 298,353
+Components/BambuObjectColorMatch/Engine/object_workspace.py
+  s_7c75be6f3b0967::t_1f98c50987ec20 327,360
+Components/BambuObjectColorMatch/Engine/project.py
+  s_7c75be6f3b0967::t_613661a7196c94 69,154,383,697,727,743
+Components/BambuObjectColorMatch/Engine/session_presets.py
+  s_7c75be6f3b0967::t_a3326e8bcf218d 111
+Components/BambuObjectColorMatch/Sources/ColorEditorWindow.swift
+  s_7c75be6f3b0967::t_28e00b8f8455a8 333,363-364,371,410-419,423-444,446
+Components/BambuObjectColorMatch/Sources/ColorWorkspace.swift
+  s_7c75be6f3b0967::t_36dd483ee66f82 384,502,538,563,639,707,719,758
+Components/BambuObjectColorMatch/Sources/ImportLanding.swift
+  s_7c75be6f3b0967::t_30b8996392f182 139
+Components/BambuObjectColorMatch/Sources/StudioProjectReload.swift
+  s_7c75be6f3b0967::t_ac152682402393 15,22,39,42,67,80,106,128
+Components/BambuObjectColorMatch/Web/import.css
+  s_7c75be6f3b0967::t_d7c83e7eab7886 361,381,383,386,392
+Components/BambuObjectColorMatch/Web/import.html
+  s_7c75be6f3b0967::t_ed1d71c836e25f 80-85,87-91,93-102
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_58d9170e9ee6ba 9-10,12-13,17,23,35-37,43-45,90,101,104,108,127,129-130,143,169,224,245-249,317-322,1479,1548,1558,1852,1918,1967,1969
+Components/BambuObjectColorMatch/Web/mesh.js
+  s_7c75be6f3b0967::t_633bc2a9aa1a35 162,176,178-180,187-188,191-192,203,240
+Components/BambuObjectColorMatch/Web/mix.js
+  s_7c75be6f3b0967::t_4353ae8507af29 14,25-27
+Components/BambuPlatePreview/Sources/Input.swift
+  s_7c75be6f3b0967::t_e92e326ae992a5 76,107
+Components/BambuPlatePreview/Sources/Mapping.swift
+  s_7c75be6f3b0967::t_c4f1b66db2c7eb 261,265
+Components/BambuPlatePreview/Sources/PrintCheckWindow.swift
+  s_7c75be6f3b0967::t_a480407abb86a8 105,161,314,329,353,374
+Components/BambuPlatePreview/Web/language.js
+  s_7c75be6f3b0967::t_3d77e29da12df3 62,73,85
+Info.plist
+  s_7c75be6f3b0967::t_86ed7aac9dc66f 8-9,20
+Integrations/AppKit/README.md
+  s_7c75be6f3b0967::t_ac7fdbbcde02ba 20
+README.en.md
+  s_7c75be6f3b0967::t_d57065f203ad5f 3,5,28-29,77,81-83,103,126
+README.md
+  s_7c75be6f3b0967::t_bff9c927ca8f13 3,5,20,28-29,31,43,54,56,60,65,77,81-83,98,101,103,105,107,112-115,117,119,124,126
+Sources/AutoSave.swift
+  s_7c75be6f3b0967::t_dc890d9746ab61 3-19,24-30,36-42,45-51,53-56,64-69,74-78,83,85-89,91-106,110,114-116,118-120,123-138,142-146,149,152,154-158,166,173-180,182-185,192-198,200,207,209,211-216,220,224,241,245-337,343-344,347-352,361-362,364-374,376,379-396
+Sources/CanvasSelection.swift
+  s_7c75be6f3b0967::t_3a38192b46b14b 57,62,64-65,69-71,73-106
+Sources/FloatingTools.swift
+  s_7c75be6f3b0967::t_b6d5aa4cf69ecf 94,260-266
+Sources/Tool.swift
+  s_7c75be6f3b0967::t_fb124fc540c5d9 30
+Sources/main.swift
+  s_7c75be6f3b0967::t_65e8387e07c8f9 43,178-179,349,364-366
+Tests/AutoSaveSettingsTests.swift
+  s_7c75be6f3b0967::t_5784bebe7946a8 14-45,59-60,69-157,160,167,175,177,179,184,186-187,191,195-203
+Tests/ImportHeaderTests.swift
+  s_7c75be6f3b0967::t_015042e766e426 55,113-134,136-140,142-148,161-172,174,176-181,183-184,186,211-216,218-220,222-225,235,257-283
+Tests/PreviewScrollTests.swift
+  s_8ac12eaf59ef12::t_201fa34854670f 201-203,205-209,232-272
+Tests/StudioSelectionTests.swift
+  s_7c75be6f3b0967::t_848c82b22ab197 14-17,26-38,49
+Tests/localization_tests.m
+  s_7c75be6f3b0967::t_3c658b1e62c926 13,19-20
+Tests/test.sh
+  s_7c75be6f3b0967::t_fc8e3b23bc3981 13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "7a77afbe01c046cbc97e581d1546f5617abdbc89",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    },
+    "s_8ac12eaf59ef12": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23ca8-903e-7820-9168-52b302828457",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
