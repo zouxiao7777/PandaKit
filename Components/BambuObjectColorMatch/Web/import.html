@@ -68,7 +68,6 @@
             <div id="pickTools" hidden>
               <div class="scopeTools">
                 <select id="pickScope"><option value="global" data-t="globalPick"></option><option value="local" data-t="localPick"></option><option value="object" data-t="objectPick"></option></select>
-                <label class="mixSwitch" id="sameColorControl" hidden><span data-t="sameColor"></span><input type="checkbox" role="switch" id="sameColor" aria-describedby="sameColorTip" checked><span class="switchTrack" aria-hidden="true"></span></label>
               </div>
               <div id="modelPickTools" class="toolGroup" hidden>
                 <button id="chooseModels" data-t="chooseByName" aria-haspopup="dialog"></button>
@@ -78,13 +77,16 @@
               </div>
               <div id="precisionControl" hidden>
                 <div class="pickRangeChoice">
-                  <div class="pickRangeModes" id="pickRangeModes" role="radiogroup">
+                  <strong id="pickMethodTitle" data-t="pickMethod"></strong>
+                  <div class="pickRangeModes" id="pickRangeModes" role="radiogroup" aria-labelledby="pickMethodTitle">
                     <label><input type="radio" name="pickRangeMode" id="colorRangeMode" checked><span data-t="colorRange"></span></label>
                     <label><input type="radio" name="pickRangeMode" id="boundaryRangeMode"><span data-t="boundaryRange"></span></label>
+                    <label><input type="radio" name="pickRangeMode" id="brushMode"><span data-t="manualBrush"></span></label>
                   </div>
                   <small id="pickRangeShortcut"></small>
                 </div>
                 <div class="pickRangePanel" id="precisionPanel">
+                  <label class="mixSwitch" id="sameColorControl" hidden><span data-t="sameColor"></span><input type="checkbox" role="switch" id="sameColor" aria-describedby="sameColorTip" checked><span class="switchTrack" aria-hidden="true"></span></label>
                   <div><label for="precision" data-t="precision"></label> <output id="precisionValue" for="precision">70</output></div>
                   <div class="pickRangeScale"><span data-t="broad"></span><input id="precision" type="range" min="0" max="100" step="1" value="70" aria-describedby="pickRangeShortcut"><span data-t="fine"></span></div>
                 </div>
@@ -92,6 +94,15 @@
                   <div><label for="boundary" data-t="boundary"></label> <output id="boundaryValue" for="boundary">50</output></div>
                   <div class="pickRangeScale"><span data-t="smoothEdge"></span><input id="boundary" type="range" min="0" max="100" step="1" value="50" aria-describedby="pickRangeShortcut"><span data-t="clearEdge"></span></div>
                 </div>
+                <div class="pickRangePanel" id="brushPanel" hidden>
+                  <div><label for="brushDiameter" data-t="brushDiameter"></label> <output id="brushDiameterValue" for="brushDiameter">40</output>‰</div>
+                  <div class="pickRangeScale"><span>1</span><input id="brushDiameter" type="range" min="1" max="500" step="1" value="40" aria-describedby="brushUnits pickRangeShortcut"><span>500</span></div>
+                  <small id="brushUnits" data-t="brushUnits"></small>
+                </div>
+              </div>
+              <div id="selectedRegions" hidden>
+                <strong data-t="selectedRegions"></strong>
+                <output id="regionCount"></output>
               </div>
               <div id="draftControls" hidden>
                 <div class="toolGroup historyTools">

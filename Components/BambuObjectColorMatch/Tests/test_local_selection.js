@@ -21,6 +21,127 @@ function modelSelection() {
                             groups,null,new Uint8Array(18),[],objects)
 }
 
+function brushSelection(vertices, faces, labels = new Uint32Array(faces.length/3)) {
+  const groups = [{hex:'#445566'},{hex:'#AABBCC'}]
+  return new LocalSelection(labels,new Int32Array(faces.length).fill(-1),new Float32Array(labels.length),
+    groups,null,new Uint8Array(faces.length),[],[],null,{v:Float32Array.from(vertices).buffer,f:Uint32Array.from(faces).buffer})
+}
+
+test('brush diameter uses the farthest vertex from the AABB center in raw model units', () => {
+  const s = brushSelection([1,4,8, 7,4,8, 4,7,8, 4,1,8, 4,4,11, 4,4,5],[0,2,4, 1,3,5])
+  assert.equal(s.brushRadius(1000),3)
+  assert.equal(s.brushRadius(50),.15)
+  assert.equal(s.brushRadius(0),0)
+})
+
+test('brush intersects triangle interiors, edges, vertices and separate sheets at true 3D distances', () => {
+  const s = brushSelection([0,0,0, 8,0,0, 0,8,0, 0,0,1, 8,0,1, 0,8,1],[0,1,2, 5,4,3],[0,1])
+  const hits = (center,radius) => Array.from(s.brushFaces(center,radius)).sort((a,b) => a-b)
+  assert.deepEqual(hits([2,2,.5],.5),[0,1])
+  assert.deepEqual(hits([2,2,.5],.499),[])
+  assert.deepEqual(hits([5,5,0],1.4),[])
+  assert.deepEqual(hits([5,5,0],Math.SQRT2),[0])
+  assert.deepEqual(hits([-3,-4,0],5),[0])
+  assert.deepEqual(hits([-3,-4,0],4.99),[])
+  s.setLocked(1,true)
+  assert.deepEqual(hits([2,2,.5],.5),[0])
+  s.setLocked(1,false)
+  assert.deepEqual(hits([2,2,.5],.5),[0,1])
+})
+
+test('zero-area triangles still intersect along their segments and repeated vertices', () => {
+  const s = brushSelection([0,0,0, 8,0,0, 3,0,0, 7,0,0],[0,1,2, 3,3,3])
+  const hits = (c,r) => Array.from(s.brushFaces(c,r))
+  assert.deepEqual(hits([5,0,1],1),[0])
+  assert.deepEqual(hits([7,0,0],0),[0,1])
+  assert.deepEqual(hits([7,0,.01],0),[])
+})
+
+test('the spatial hierarchy keeps broad triangles and all raw face IDs in shuffled overlapping cells', () => {
+  const v = [-200,-200,0, 200,-200,0, 0,200,0], f = [0,1,2]
+  for (let face = 0; face < 80; face++) {
+    const x = (face*37)%80, a = v.length/3
+    v.push(x,0,0, x+.5,0,0, x,.5,0)
+    f.push(a,a+1,a+2)
+  }
+  const s = brushSelection(v,f)
+  for (let face = 0; face < 80; face++) {
+    const x = (face*37)%80
+    const hits = Array.from(s.brushFaces([x+.125,.125,0],.01)).sort((a,b) => a-b)
+    assert.deepEqual(hits,[0,face+1])
+  }
+})
+
+test('a continuous toggle touches each face once, updates live, and commits one reversible edit', () => {
+  const d = new RegionDraft(6,Uint8Array.of(1,0,1,0,0,0))
+  d.beginStroke('toggle')
+  assert.equal(d.extendStroke([0,1,1],1),true)
+  assert.deepEqual(Array.from(d.faces()),[1,2])
+  assert.equal(d.extendStroke([1,0]),false)
+  assert.equal(d.extendStroke([0,2,3]),true)
+  assert.deepEqual(Array.from(d.faces()),[1,3])
+  assert.equal(d.parts.length,0)
+  assert.equal(d.endStroke(),true)
+  assert.equal(d.parts.length,1)
+  assert.equal(d.anchor,1)
+  assert.equal(d.changedFaces,4)
+  d.undo()
+  assert.deepEqual(Array.from(d.faces()),[0,2])
+  assert.equal(d.changedFaces,0)
+  assert.equal(d.anchor,-1)
+  d.redo()
+  assert.deepEqual(Array.from(d.faces()),[1,3])
+  assert.equal(d.anchor,1)
+})
+
+test('cancellation restores membership, anchor and redo history, and an empty drag never commits', () => {
+  const d = new RegionDraft(6)
+  d.add(1,{faces:[0,1]})
+  d.add(4,{faces:[4]})
+  d.undo()
+  d.beginStroke('subtract')
+  d.extendStroke([1,2])
+  d.extendStroke([1,0])
+  assert.equal(d.size,0)
+  assert.equal(d.cancelStroke(),true)
+  assert.deepEqual(Array.from(d.faces()),[0,1])
+  assert.equal(d.anchor,1)
+  assert.equal(d.changedFaces,2)
+  d.beginStroke('add')
+  assert.equal(d.extendStroke([0,1]),false)
+  assert.equal(d.endStroke(),false)
+  d.redo()
+  assert.deepEqual(Array.from(d.faces()),[0,1,4])
+  d.beginStroke('subtract')
+  d.extendStroke([1,4])
+  d.endStroke()
+  assert.deepEqual(Array.from(d.faces()),[0])
+  d.undo()
+  assert.deepEqual(Array.from(d.faces()),[0,1,4])
+})
+
+test('region count follows ordinary and split edges, tracks live revisions and keeps candidate queries valid', () => {
+  const neighbors = Int32Array.of(1,-1,-1, 0,-1,-1, -1,-1,-1, -1,-1,-1, -1,-1,-1)
+  const s = new LocalSelection([0,0,0,0,0],neighbors,new Float32Array(5),[{hex:'#445566'}],null,
+    new Uint8Array(15),[4,2,4,3, 6,1,9,1])
+  const d = new RegionDraft(5)
+  assert.equal(s.countRegions(d),0)
+  d.add(0,{faces:[0,2,3,4]})
+  assert.deepEqual(Array.from(s.candidate(0,0).faces),[0,1,2,3])
+  assert.equal(s.countRegions(d),4)
+  assert.deepEqual(Array.from(s.candidate(4,0).faces),[4])
+  d.beginStroke('add')
+  d.extendStroke([1])
+  assert.equal(s.countRegions(d),2)
+  assert.equal(s.countRegions(d),2)
+  d.cancelStroke()
+  assert.equal(s.countRegions(d),4)
+  d.undo()
+  assert.equal(s.countRegions(d),0)
+  d.redo()
+  assert.equal(s.countRegions(d),4)
+})
+
 test('keeping overlapping regions filters both the new faces and the inherited material source', () => {
   const s = modelSelection()
   const previous = s.commit(0,{faces:Uint32Array.of(0,1)})

@@ -30,8 +30,14 @@ const copy = {
   scope: ['选取范围','Selection scope'], precisionTip: ['越精细，允许的原色差异越小。','Finer allows less variation from the picked color.'],
   browseMode: ['3D 浏览','3D navigation'], previewModes: ['预览操作模式','Preview interaction mode'],
   modeShortcut: ['轻按 {key} 切换','Tap {key} to switch'],
-  localPickMode:['局部选取模式','Local selection mode'],
-  colorRange:['颜色范围','Color range'], boundaryRange:['边界范围','Boundary range'],
+  pickMethod:['选取方式','Selection method'],
+  colorRange:['按颜色范围','By color range'], boundaryRange:['按表面边界','By surface boundary'],
+  manualBrush:['按手动涂抹','Manual brush'], brushDiameter:['球形直径','Brush diameter'],
+  brushUnits:['以模型外接球直径为基准','Relative to the model’s bounding sphere diameter'],
+  selectedRegions:['已选区域','Selected regions'], regionBlocks:['{n} 个独立区块','{n} connected regions'],
+  singleBlock:['1 个独立区块','1 connected region'],
+  brushHint:['拖动蓝色球体，选取它接触的模型表面。','Drag the blue sphere to select the faces it touches.'],
+  brushGestures:['左键涂抹 · {key} + 左键反选 · 右键擦除','Drag to paint · {key} + drag to toggle · Right drag to erase'],
   broad: ['宽泛','Broad'], fine: ['精细','Fine'],
   boundary: ['边界判断','Boundary sensitivity'], smoothEdge:['平滑','Smooth'], clearEdge:['清晰','Sharp'],
   boundaryTip: ['越清晰，越容易在相邻面的颜色变化或折角处停止扩展。','Sharper settings stop growth at smaller color changes or folds between adjacent faces.'],
@@ -214,6 +220,7 @@ const modeShortcut = bindPreviewModes($('model'), modeAvailable, () => setPrevie
 function modeAvailable() { return !!selection && !mixBusy && !phase && !exporting && !mergeRows }
 function pickEnabled() { return modeAvailable() && picking }
 function localEnabled() { return pickEnabled() && $('pickScope').value === 'local' }
+function brushEnabled() { return localEnabled() && $('brushMode').checked }
 function modelScope() { return $('pickScope').value === 'object' }
 function countObjects(n) { return t('objectsCount').replace('{n}',n) }
 function pickControls() {
@@ -233,11 +240,16 @@ function pickControls() {
   $('saveModels').disabled = $('clearModels').disabled = !pickedModels.size || mixBusy || exporting
   $('chooseModels').disabled = mixBusy || exporting
   $('pickScope').setAttribute('aria-label', t('scope'))
-  $('sameColorControl').hidden = $('pickScope').value !== 'local'
-  $('precisionControl').hidden = $('pickScope').value !== 'local'
+  const local = localEnabled()
+  $('sameColorControl').hidden = !local || !$('colorRangeMode').checked
+  $('precisionControl').hidden = $('selectedRegions').hidden = !local
+  if (local) {
+    const count = draft ? selection.countRegions(draft) : 0
+    $('regionCount').value = t(count === 1 ? 'singleBlock' : 'regionBlocks').replace('{n}', count.toLocaleString(en ? 'en' : 'zh-CN'))
+  }
   if ($('pickTools').hidden || $('sameColorControl').hidden) hideSameColorTip()
   $('selectionGestures').hidden = !active || (!modelScope() && !localEnabled())
-  $('selectionGestures').textContent = t('gestures').replace('{key}',modeShortcut.keyLabel)
+  $('selectionGestures').textContent = t(brushEnabled() ? 'brushGestures' : 'gestures').replace('{key}',modeShortcut.keyLabel)
   if (!localEnabled()) $('wheelValue').hidden = true
   stage?.setSelectionVisible(picking || !!mergeRows)
   $('draftControls').hidden = !draft
@@ -253,13 +265,15 @@ function pickControls() {
   let hint = step === 1 ? 'simplifyHint' : 'hint'
   if (mergeRows) hint = 'mergeHint'
   else if (active) {
-    if (draft) hint = draft.target >= 0 ? 'editHint' : 'draftHint'
+    if (brushEnabled()) hint = 'brushHint'
+    else if (draft) hint = draft.target >= 0 ? 'editHint' : 'draftHint'
     else hint = modelScope() ? 'objectPickHint' : localEnabled() ? 'localHint' : 'globalHint'
   }
   $('hint').textContent = t(hint)
 }
 function setPreviewMode(pick) {
   if (picking === pick) return
+  stage?.cancelBrushStroke()
   stage?.clearHover(false)
   stage?.setBrowseFilter()
   if (!pick) {
@@ -297,7 +311,14 @@ function setPreviewMode(pick) {
 function localCandidate(face, operation = 'add') {
   const colorRange = $('colorRangeMode').checked
   return selection.candidate(face, colorRange ? $('precision').valueAsNumber : 0, draft, operation,
-    $('sameColor').checked, colorRange ? 0 : $('boundary').valueAsNumber)
+    colorRange && $('sameColor').checked, colorRange ? 0 : $('boundary').valueAsNumber)
+}
+function brushContact(face, pointer) {
+  if (!brushEnabled() || face < 0 || !pointer) return null
+  const point = stage.surfacePoint(face,pointer)
+  if (!point) return null
+  const radius = selection.brushRadius($('brushDiameter').valueAsNumber)
+  return {point, radius, faces:selection.brushFaces(point,radius)}
 }
 function mirrorPointer(pointer) {
   const layer = $('peerPointers'), count = stage?.panes.length || 0
@@ -335,9 +356,14 @@ function hover(face, pointer) {
     const faces = selection.facesForObject(object.id)
     hoveredModel = {id:object.id, faces, edges:new Uint8Array(faces.length)}
   }
-  stage.previewRegion(object ? hoveredModel : local ? localCandidate(face) : null)
+  const brush = brushEnabled()
+  const contact = brush ? brushContact(face,pointer) : null
+  stage.setBrushCursor(contact?.point,contact?.radius,pointer)
+  const candidate = contact ? {faces:contact.faces, edges:new Uint8Array(contact.faces.length)} :
+    local && !brush ? localCandidate(face) : null
+  stage.previewRegion(object ? hoveredModel : candidate)
   const cards = $('pickCards')
-  cards.hidden = owner === undefined || !pointer
+  cards.hidden = owner === undefined || !pointer || brush
   if (cards.hidden) return
   const box = stage.canvas.getBoundingClientRect()
   const paneWidth = box.width / stage.panes.length
@@ -378,9 +404,53 @@ function browsePick(face) {
   const row = face < 0 ? -1 : groups[owner]?.region ? owner : selection.base[face]
   filterRow(row,true)
 }
+function pickOperation(event) {
+  return event?.button === 2 ? 'subtract' : (mac ? event?.metaKey : event?.ctrlKey) ? 'toggle' : 'add'
+}
+let brushStroke = null, brushUpdateFrame = 0
+function refreshDraft() {
+  if (!draft) return
+  stage.markFaces(draft.covered,draft.size)
+  pickControls()
+}
+function brushStart(face,event) {
+  brushStroke = {operation:pickOperation(event), started:false, created:false}
+  brushMove(face,event)
+}
+function brushMove(face,event) {
+  if (!brushStroke) return
+  const contact = brushContact(face,event)
+  if (!contact?.faces.length) return
+  if (!brushStroke.started) {
+    if (!draft) {
+      if (brushStroke.operation === 'subtract') return
+      startDraft(-1)
+      brushStroke.created = true
+    }
+    draft.beginStroke(brushStroke.operation)
+    brushStroke.started = true
+  }
+  stage.setBrushCursor(contact.point,contact.radius,event)
+  if (draft.extendStroke(contact.faces,face) && !brushUpdateFrame)
+    brushUpdateFrame = requestAnimationFrame(() => { brushUpdateFrame = 0; refreshDraft() })
+}
+function brushEnd(cancelled) {
+  const stroke = brushStroke
+  brushStroke = null
+  cancelAnimationFrame(brushUpdateFrame)
+  brushUpdateFrame = 0
+  if (!stroke?.started || !draft) return
+  if (cancelled) draft.cancelStroke()
+  else draft.endStroke()
+  if (stroke.created && !draft.changedFaces) {
+    draft = null
+    stage.markFaces(null)
+    rows()
+  } else refreshDraft()
+}
 function commitFace(face, event) {
-  if (!pickEnabled()) return
-  const operation = event?.button === 2 ? 'subtract' : (mac ? event?.metaKey : event?.ctrlKey) ? 'toggle' : 'add'
+  if (!pickEnabled() || brushEnabled()) return
+  const operation = pickOperation(event)
   if (face < 0) { if (!draft && operation === 'add') select(-1,false); return }
   const owner = selection.owner[face]
   if (modelScope()) {
@@ -464,7 +534,8 @@ function matchingTargetLabel(g) {
 }
 let previewError = ''
 try {
-  stage = new MeshPreview($('model'), commitFace, {enabled:pickEnabled, hover, browsePick, adjustWheel})
+  stage = new MeshPreview($('model'), commitFace, {enabled:pickEnabled, hover, browsePick, adjustWheel,
+    brushEnabled, brushStart, brushMove, brushEnd})
 } catch (e) {
   previewError = msg = e.message
   err = true
@@ -1375,7 +1446,10 @@ function chooseObjects(items, initial, title, allowEmpty, apply) {
       preview.src = item.thumbnail
       label.append(preview)
     }
-    label.append(document.createTextNode(item.name))
+    const name = document.createElement('span')
+    name.className = 'objectName'
+    name.textContent = item.name
+    label.append(name)
     if (names.get(item.name) > 1) {
       const suffix = document.createElement('small')
       suffix.textContent = '#' + (title === 'chooseProjectObjects' ? item.id : index+1)
@@ -1410,7 +1484,6 @@ function language() {
   document.title = t(objectEntry ? 'objectTitle' : 'title')
   objectMenu()
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t)
-  $('pickRangeModes').setAttribute('aria-label',t('localPickMode'))
   $('pickRangeShortcut').textContent = t('pickRangeShortcut').replace('{key}',mac ? 'Option' : 'Alt')
   for (const id of ['precision','boundary']) $(id).title = t(id + 'Tip')
   $('previewModes').setAttribute('aria-label',t('previewModes'))
@@ -1770,13 +1843,17 @@ window.addEventListener('resize',hideSameColorTip)
 document.addEventListener('scroll',hideSameColorTip,true)
 $('sameColor').onchange = () => { selection.last = null; stage?.queueHover() }
 $('pickRangeModes').onchange = () => {
+  stage?.cancelBrushStroke()
+  stage?.clearHover(false)
   const colorRange = $('colorRangeMode').checked
   $('precisionPanel').hidden = !colorRange
-  $('boundaryPanel').hidden = colorRange
+  $('boundaryPanel').hidden = !$('boundaryRangeMode').checked
+  $('brushPanel').hidden = !$('brushMode').checked
+  pickControls()
   $('wheelValue').hidden = true
   stage?.queueHover()
 }
-for (const id of ['precision','boundary']) {
+for (const id of ['precision','boundary','brushDiameter']) {
   $(id).oninput = () => {
     $(id + 'Value').value = $(id).value
     stage?.queueHover()
@@ -1835,7 +1912,7 @@ $('commitDraft').onclick = () => {
 }
 function saveRegionDraft(preservedRows) {
   const before = objectState()
-  const sampleOriginal = !objectEntry && ($('sameColor').checked || draft.parts.length === 1)
+  const sampleOriginal = !objectEntry && (($('colorRangeMode').checked && $('sameColor').checked) || draft.parts.length === 1)
   const saved = selection.saveDraft(draft,preservedRows,sampleOriginal)
   selected = draft.target
   draft = null
@@ -1884,13 +1961,13 @@ let wheelTipTimer
 function adjustWheel(event, dx, dy) {
   if (!localEnabled() || !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || (!dx && !dy)) return false
   if (!dy || Math.abs(dx) > Math.abs(dy)) return true
-  const id = $('colorRangeMode').checked ? 'precision' : 'boundary'
+  const id = brushEnabled() ? 'brushDiameter' : $('colorRangeMode').checked ? 'precision' : 'boundary'
   const slider = $(id)
   const steps = Math.sign(dy) * Math.max(1,Math.min(5,Math.round(Math.abs(dy)/32)))
   slider.valueAsNumber += steps
   slider.dispatchEvent(new Event('input', {bubbles:true}))
   const tip = $('wheelValue'), box = canvas.getBoundingClientRect()
-  tip.value = t(id) + (en ? ': ' : '：') + slider.value
+  tip.value = t(id) + (en ? ': ' : '：') + slider.value + (id === 'brushDiameter' ? '‰' : '')
   tip.hidden = false
   tip.style.left = Math.max(0,Math.min(box.width-tip.offsetWidth,event.clientX-box.left+14)) + 'px'
   tip.style.top = Math.max(0,Math.min(box.height-tip.offsetHeight,event.clientY-box.top+6)) + 'px'

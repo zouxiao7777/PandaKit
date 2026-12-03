@@ -84,14 +84,37 @@ def exercise(home, report):
             if (edge.valueAsNumber !== edgeStart || !$('precisionPanel').hidden) return false
             wheel(0, 64)
             if (color.valueAsNumber !== adjusted || edge.valueAsNumber <= edgeStart) return false
+            if (!$('sameColorControl').hidden) return false
+            $('brushMode').click()
+            const brush = $('brushDiameter'), diameter = brush.valueAsNumber
+            wheel(0, 64)
+            if ($('brushPanel').hidden || brush.valueAsNumber <= diameter ||
+                !$('boundaryPanel').hidden || !$('sameColorControl').hidden) return false
+            const box = canvas.getBoundingClientRect()
+            let hit, face
+            for (let y = 1; y < 12 && !hit; y++) for (let x = 1; x < 12 && !hit; x++) {
+                const point = {clientX:box.left + box.width*x/(12*stage.panes.length),
+                               clientY:box.top + box.height*y/12, button:0}
+                face = stage.pick(point)
+                if (face >= 0) hit = point
+            }
+            if (!hit) return false
+            hover(face,hit)
+            if (!stage.brushCursor || !stage.highlight?.faces.includes(face)) return false
+            brushStart(face,hit)
+            brushEnd(false)
+            if (!draft?.covered[face] || !selection.countRegions(draft)) return false
+            $('undoPick').click()
+            if (draft.size || !$('regionCount').value.startsWith('0 ')) return false
+            $('cancelDraft').click()
             $('browseMode').click()
-            return true
+            return !stage.brushCursor
         })()""", checked_ranges)
     def checked_ranges(ok):
         if not ok:
             finish("The installed editor failed the local selection mode and Alt-scroll check")
             return
-        checks.append("load mesh and palette, render WebGL and adjust both local selection modes")
+        checks.append("load mesh and palette, render WebGL and exercise all three selection methods and undo a brush stroke")
         editor.page.runJavaScript("document.getElementById('step2').click();document.getElementById('save').click()")
         later()
     def restored(ok):
