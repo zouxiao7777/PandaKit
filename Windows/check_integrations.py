@@ -42,7 +42,17 @@ with TemporaryDirectory() as temp:
     rows = dict(edited.load("object",ids,None,None))["groups"]
     before = destination.read_bytes()
     request.update(group=edited.groups.name,palette=edited.palette.name,mapping=rows["mapping"])
-    edited.save(destination,request,True)
+    request["mapping"] = [2 if n == 1 else 1 for n in rows["mapping"]]
+    staged = destination.with_name(".pandakit-integration.3mf")
+    edited.save(staged,request,True)
+    ws.project.apply(destination,edited.mesh,None,staged=staged)
+    ws.project.verify_reload(destination,edited.mesh/"reload.json")
+    roundtrip = dict(edited.load("object",ids,None,None))["groups"]
+    assert roundtrip["mapping"] == request["mapping"]
+    result = subprocess.run([str(Path(os.environ["PANDAKIT_STUDIO_DIR"])/"bambu-studio.exe"),"--info",str(destination)],
+                            cwd=temp, capture_output=True,timeout=120)
+    assert result.returncode == 0, (result.stdout+result.stderr)[-1000:]
+
     backup = next(root.glob("*-调色前-*.3mf"))
     assert backup.read_bytes() == before
     print("PASS Windows Blender OBJ, project reload, selected-object writeback and byte-identical backup")

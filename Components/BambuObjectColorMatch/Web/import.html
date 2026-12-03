@@ -77,14 +77,24 @@
                 <button id="clearModels" data-t="clearSelection"></button>
               </div>
               <div id="precisionControl" hidden>
-                <label class="pickScale" title="" id="precisionLabel">
-                  <strong data-t="precision"></strong><span data-t="rough"></span>
-                  <input id="precision" type="range" min="0" max="100" value="70"><span data-t="fine"></span><output for="precision" id="precisionValue"></output>
-                </label>
-                <label class="pickScale" title="" id="boundaryLabel">
-                  <strong data-t="boundary"></strong><span data-t="smoothEdge"></span>
-                  <input id="boundary" type="range" min="0" max="100" value="50"><span data-t="clearEdge"></span><output for="boundary" id="boundaryValue"></output>
-                </label>
+                <div class="pickAxes">
+                  <span class="pickTop" data-t="smoothEdge"></span><span class="pickLeft" data-t="rough"></span>
+                  <div id="pickPlane" role="group" tabindex="0" aria-describedby="precisionReadout boundaryReadout">
+                    <div class="pickGuideX"></div><div class="pickGuideY"></div>
+                    <div id="precision" class="pickAxis" role="slider" tabindex="0" aria-orientation="horizontal"
+                         aria-valuemin="0" aria-valuemax="100" aria-valuenow="70" aria-labelledby="precisionLabel"><i></i></div>
+                    <div id="boundary" class="pickAxis" role="slider" tabindex="0" aria-orientation="vertical"
+                         aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-labelledby="boundaryLabel"><i></i></div>
+                    <i id="pickPoint"></i>
+                  </div>
+                  <span class="pickRight" data-t="fine"></span><span class="pickBottom" data-t="clearEdge"></span>
+                </div>
+                <div class="pickReadouts">
+                  <div id="precisionReadout"><strong id="precisionLabel" data-t="precision"></strong><output id="precisionValue"></output></div>
+                  <small id="precisionShortcut"></small>
+                  <div id="boundaryReadout"><strong id="boundaryLabel" data-t="boundary"></strong><output id="boundaryValue"></output></div>
+                  <small id="boundaryShortcut"></small>
+                </div>
               </div>
               <div id="draftControls" hidden>
                 <div class="toolGroup historyTools">
@@ -107,8 +117,9 @@
             </div>
             <div class="params">
               <label><span data-t="smooth"></span> <input id="smooth" type="range" min="0" max="10" value="5"> <output id="smoothValue">5</output></label>
-              <label><span data-t="gap"></span> <input id="gap" type="number" min="0" max="5" step=".01" value="0"> %</label>
-              <button id="regroup" data-t="regroup"></button>
+              <label><span data-t="gap"></span> <input id="gap" type="number" min="0" max="5" step=".01" value="0" required> %</label>
+              <button id="regroup" data-t="regroup" disabled></button>
+              <button id="cancelParams" data-t="cancelParams" hidden></button>
             </div>
           </section>
           <div class="bar" aria-labelledby="colorMatchTitle">

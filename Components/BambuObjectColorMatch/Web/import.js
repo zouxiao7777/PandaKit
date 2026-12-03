@@ -10,7 +10,10 @@ const copy = {
   chooseObject: ['请点「选择工程对象…」，勾选要配色的对象。', 'Use Choose project objects to select the objects to recolor.'],
   sharedInstances: ['个实例共用配色', 'instances share this paint'],
   applyObject: ['保存回工程', 'Save to project'], saveCopy: ['另存工程副本…', 'Save project copy…'],
-  savedObject: ['已保存。请在 Studio 重新打开工程以载入配色。','Saved. Reopen the project in Studio to load the colors.'],
+  savedObject: ['已保存到工程。','Saved to the project.'],
+  retryObjectReload: ['在原窗口重试载入','Retry in original window'],
+  pendingObjectReload: ['已写入 3MF。请处理 Studio 中的提示，然后重试载入。','Saved to the 3MF. Resolve any Studio dialog, then retry loading.'],
+  appliedObject: ['已保存，配色已在原 Studio 窗口生效。','Saved and applied in the original Studio window.'],
   objectEmpty: ['打开已保存的 3MF 工程或从 Studio 选择对象。','Open a saved 3MF project or select an object in Studio.'],
   stacked:['上下布局','Stacked'], sideBySide:['左右布局','Side by side'],
   splitWidth:['调整预览区与颜色列表的宽度','Resize preview and color list width'],
@@ -24,12 +27,15 @@ const copy = {
   replaceMessage:['「{name}」已有全局或局部配色。要用本次耗材覆盖该对象所有未锁定的表面吗？','“{name}” has global or local surface assignments. Apply this filament to all its unlocked surfaces?'],
   deleteModelText:['删除「{name}」后，其表面将恢复底层配色。','Deleting “{name}” restores its underlying surface assignments.'],
   precision: ['色差判定','Color tolerance'], region: ['区域','Region'],
-  scope: ['选取范围','Selection scope'], precisionTip: ['越精细，允许的原色差异越小。按住 Shift 滚动调节。','Finer allows less variation from the picked color. Hold Shift and scroll to adjust.'],
+  scope: ['选取范围','Selection scope'], precisionTip: ['越精细，允许的原色差异越小。','Finer allows less variation from the picked color.'],
   browseMode: ['3D 浏览','3D navigation'], previewModes: ['预览操作模式','Preview interaction mode'],
   modeShortcut: ['轻按 {key} 切换','Tap {key} to switch'],
   rough: ['粗略','Coarse'], fine: ['精细','Fine'],
   boundary: ['分界判定','Boundary sensitivity'], smoothEdge:['平滑','Smooth'], clearEdge:['清晰','Sharp'],
-  boundaryTip: ['分界越平滑覆盖范围越大。按住 {key} 滚动调节。','Smoother boundaries cover more surface. Hold {key} and scroll to adjust.'],
+  boundaryTip: ['分界越平滑覆盖范围越大。','Smoother boundaries cover more surface.'],
+  pickPlane: ['局部选取精度，使用方向键调节','Local selection precision. Use the arrow keys to adjust.'],
+  precisionShortcut: ['{key} + 横向滚动','{key} + horizontal scroll'],
+  boundaryShortcut: ['{key} + 纵向滚动','{key} + vertical scroll'],
   gestures: ['左键增加 · {key} + 左键反选 · 右键减少','Left click to add · {key} + click to toggle · Right click to subtract'],
   stepSimplify: ['简化颜色','Simplify colors'], colorMatch: ['颜色匹配','Color matching'],
   objectSnapshot:['查看对象快照','Preview model object'],
@@ -104,6 +110,8 @@ const copy = {
   all: ['全部颜色', 'All colors'],
   limit: ['目标色数','Target colors'],
   regroup: ['应用简化','Apply simplification'],
+  cancelParams: ['取消调整','Cancel changes'],
+  selectionLocked: ['选区包含已锁定的颜色对象，请先解锁或调整选区。','Unlock the colors in this selection or adjust the selection.'],
   source: ['目标颜色', 'Target color'],
   addTarget: ['添加到目标颜色','Add to target colors'],
   area: ['表面积占比', 'Surface area'],
@@ -165,6 +173,7 @@ let en = false,
   sourceID = '',
   selected = -1,
   meshReady = null
+let pendingObjectReload = false
 let phase = '',
   msg = '',
   err = false,
@@ -176,6 +185,7 @@ let phase = '',
   groupLimit = 4,
   restored = false
 let step = 1, stats = null, hasGeometry = false, pendingParams = false
+let appliedParams = null, groupingLimit = 4
 let targetID = '', targetName = '', sentKey = '', pendingInsertion = '', writingToStudio = false
 const paneOrder = ['raw', 'reduced', 'after']
 const defaultPanes = {1:['raw','reduced'], 2:['reduced','after']}
@@ -184,6 +194,13 @@ const previousPair = {1:[...defaultPanes[1]], 2:[...defaultPanes[2]]}
 let geometryData = null
 let stage, selection = null, picking = false, revision = 0
 let draft = null, mergeRows = null, reportedDraft = false
+// Object snapshots copy symbol properties. Native edit payloads omit them.
+const rowIdentity = Symbol('pick row')
+let pausedPick = null, reportedPaused = false
+function rowKey(index) {
+  const row = groups[index]
+  return row ? (row[rowIdentity] ??= Symbol()) : null
+}
 let pickedModels = new Set(), hoveredModel = null
 let pastObjects = [], futureObjects = []
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -219,12 +236,6 @@ function pickControls() {
   $('sameColorControl').hidden = $('pickScope').value !== 'local'
   $('precisionControl').hidden = $('pickScope').value !== 'local'
   if ($('pickTools').hidden || $('sameColorControl').hidden) hideSameColorTip()
-  $('precisionLabel').title = t('precisionTip')
-  $('boundaryLabel').title = t('boundaryTip').replace('{key}',mac ? 'Option' : 'Alt')
-  for (const id of ['precision','boundary']) {
-    $(id).setAttribute('aria-label',t(id))
-    $(id + 'Value').value = $(id).value
-  }
   $('selectionGestures').hidden = !active || (!modelScope() && !localEnabled())
   $('selectionGestures').textContent = t('gestures').replace('{key}',modeShortcut.keyLabel)
   if (!localEnabled()) $('wheelValue').hidden = true
@@ -248,19 +259,43 @@ function pickControls() {
   $('hint').textContent = t(hint)
 }
 function setPreviewMode(pick) {
-  if (picking !== pick) {
-    stage?.setBrowseFilter()
-    if (draft || pickedModels.size) select(-1,false)
-  }
+  if (picking === pick) return
+  stage?.clearHover(false)
+  stage?.setBrowseFilter()
+  if (!pick) {
+    const row = groups[selected]
+    const globalFace = row && !row.region && !row.modelObject ? selection.base.indexOf(selected) : -1
+    pausedPick = {draft, models:pickedModels, target:rowKey(draft?.target), selected:rowKey(selected), globalFace}
+    draft = null
+    pickedModels = new Set()
+    selected = -1
+    stage?.markFaces(null)
+  } else if (pausedPick) {
+    const paused = pausedPick
+    pausedPick = null
+    draft = paused.draft
+    pickedModels = paused.models
+    selected = groups.findIndex(g => g[rowIdentity] === paused.selected)
+    if (selected < 0 && paused.globalFace >= 0) selected = selection.base[paused.globalFace]
+    if (draft) {
+      const target = groups.findIndex(g => g[rowIdentity] === paused.target)
+      if (draft.target >= 0 && target < 0) {
+        // The edited region was removed in Browse. Keep the faces as a new selection.
+        const faces = draft.faces()
+        draft = new RegionDraft(selection.owner.length)
+        if (faces.length) draft.add(faces[0],{faces})
+      } else draft.target = target
+      stage?.markFaces(draft.covered,draft.size)
+    }
+  } else selected = -1
   picking = pick
   modeShortcut.reset()
-  pickControls()
+  if (pickedModels.size) showPickedModels()
+  else rows()
   if (pickEnabled()) stage?.queueHover()
-  else stage?.clearHover(false)
-  updateFilterButtons()
 }
 function localCandidate(face, operation = 'add') {
-  return selection.candidate(face, Number($('precision').value), draft, operation, $('sameColor').checked, Number($('boundary').value))
+  return selection.candidate(face, pickSensitivity.precision, draft, operation, $('sameColor').checked, pickSensitivity.boundary)
 }
 function mirrorPointer(pointer) {
   const layer = $('peerPointers'), count = stage?.panes.length || 0
@@ -437,6 +472,7 @@ function t(key) {
 }
 function objectState() {
   if (paletteID) native('rememberPalette',{id:paletteID})
+  groups.forEach((_,index) => rowKey(index))
   return {
     groups:groups.map(g => ({...g})), edits:selection.edits.slice(), choices:choices.slice(),
     manual:groups.map(g => manualChoices.has(g)), selected, paletteID, filaments,
@@ -1043,9 +1079,11 @@ function select(id, scroll) {
 }
 function state() {
   const hasDraft = !!draft || !!mergeRows || pickedModels.size > 0
-  if (hasDraft !== reportedDraft) {
+  const hasPaused = !!(pausedPick?.draft || pausedPick?.models.size)
+  if (hasDraft !== reportedDraft || reportedPaused !== hasPaused) {
     reportedDraft = hasDraft
-    native('drafting', {value:hasDraft})
+    reportedPaused = hasPaused
+    native('drafting', {value:hasDraft, paused:hasPaused})
   }
   const editingSelection = hasDraft || mixBusy
   $('mixControls').hidden = step !== 2 || !groups.length
@@ -1095,7 +1133,10 @@ function state() {
   $('simplifyControls').hidden = step !== 1
   $('reset').hidden = !hasGeometry || !!phase
   const hasLocks = groups.some(g => g.locked)
-  $('regroup').disabled = !info || !!phase || exporting || editingSelection || hasLocks
+  $('regroup').disabled = !info || !!phase || exporting || editingSelection || hasLocks || (!pendingParams && !!groups.length)
+  $('regroup').classList.toggle('primary', !$('regroup').disabled)
+  $('cancelParams').hidden = !pendingParams
+  $('cancelParams').disabled = !!phase || exporting || editingSelection
   $('regroup').title = hasLocks ? t('lockHelp') : ''
   for (const id of ['auto','smooth','gap']) $(id).disabled = hasLocks || editingSelection || exporting || !!phase
   updateFilterButtons()
@@ -1131,7 +1172,8 @@ function state() {
                     .join(' ')
                 : '')))
   $('refine').hidden = !result || objectEntry
-  $('openResult').hidden = !result
+  $('openResult').textContent = t(pendingObjectReload ? 'retryObjectReload' : 'studio')
+  $('openResult').hidden = !result && !pendingObjectReload
   $('save').disabled =
     exporting || editingSelection ||
     !!phase ||
@@ -1323,7 +1365,15 @@ function chooseObjects(items, initial, title, allowEmpty, apply) {
       else selected.delete(item.id)
       $('acceptObjects').disabled = !allowEmpty && !selected.size
     }
-    label.append(check,document.createTextNode(item.name))
+    label.append(check)
+    if (item.thumbnail) {
+      const preview = document.createElement('img')
+      preview.className = 'projectObjectThumbnail'
+      preview.alt = ''
+      preview.src = item.thumbnail
+      label.append(preview)
+    }
+    label.append(document.createTextNode(item.name))
     if (names.get(item.name) > 1) {
       const suffix = document.createElement('small')
       suffix.textContent = '#' + (title === 'chooseProjectObjects' ? item.id : index+1)
@@ -1358,6 +1408,11 @@ function language() {
   document.title = t(objectEntry ? 'objectTitle' : 'title')
   objectMenu()
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t)
+  $('pickPlane').setAttribute('aria-label',t('pickPlane'))
+  for (const id of ['precision','boundary']) {
+    $(id).title = t(id + 'Tip')
+    $(id + 'Shortcut').textContent = t(id + 'Shortcut').replace('{key}',mac ? 'Option' : 'Alt')
+  }
   $('previewModes').setAttribute('aria-label',t('previewModes'))
   $('pickShortcut').textContent = t('modeShortcut').replace('{key}',modeShortcut.keyLabel)
   destinationMenu()
@@ -1427,6 +1482,7 @@ async function receive(m) {
       objectMenu()
       break
     case 'reading':
+      pendingObjectReload = false
       sourceFileName = m.name || ''
       sourceFilePath = m.path || ''
       for (const id of ['chooseObjectsDialog','replacePaintDialog','regionOverlapDialog','deleteDialog']) if ($(id).open) $(id).close('cancel')
@@ -1438,6 +1494,7 @@ async function receive(m) {
       pickedModels.clear(); hoveredModel = null
       draft = mergeRows = null
       stage?.clearHover()
+      pausedPick = null; appliedParams = null; groupingLimit = groupLimit = 4
       selection = null; picking = false; modeShortcut.reset(); revision = 0
       for (const n of [1,2]) preferences[n] = previousPair[n] = [...defaultPanes[n]]
       stats = null; step = 1; hasGeometry = false; pendingParams = false; geometryData = null
@@ -1476,8 +1533,7 @@ async function receive(m) {
       result = msg = ''
       phase = 'grouping'
       err = false
-      groupLimit = m.count
-      if (groupLimit) $('count').value = groupLimit
+      groupingLimit = m.count
       rows()
       break
     case 'groups': {
@@ -1502,6 +1558,9 @@ async function receive(m) {
         selected = -1
         revision = 0
         pendingParams = false
+        for (const [next,old] of m.retained || []) {
+          if (groups[old]?.[rowIdentity]) m.items[next][rowIdentity] = groups[old][rowIdentity]
+        }
         groups = m.items
         const {v, f, rgb} = geometryData
         const ids = groups.length > 256 ? new Uint32Array(labels) : new Uint8Array(labels)
@@ -1510,15 +1569,13 @@ async function receive(m) {
         stage.geometry(v,f,ids,info.bounds,rgb,hasGeometry,selection.base,groups,selection.target.ids)
         hasGeometry = true
         stats = m.stats
-        if (m.recovered) {
-          step = 2
-          if (stats?.smooth != null) {
-            $('smooth').value = stats.smooth
-            $('smoothValue').value = stats.smooth
-          }
-          if (stats?.gap != null) $('gap').value = stats.gap
-          if (m.limit === 0) { $('auto').checked = true; groupLimit = 0 }
+        if (m.recovered) step = 2
+        groupLimit = m.limit ?? groupingLimit
+        appliedParams = {
+          count:Math.min(32,groupLimit || Number($('countRange').value)), auto:groupLimit === 0,
+          smooth:stats?.smooth ?? Number($('smooth').value), gap:stats?.gap ?? Number($('gap').value)
         }
+        restoreParams()
         phase = ''
         msg = ''
         err = false
@@ -1530,10 +1587,6 @@ async function receive(m) {
           }
         }
         if (m.retained?.length) rows()
-        if (m.limit) {
-          groupLimit = m.limit
-          $('count').value = groupLimit
-        }
         if (
           Array.isArray(m.mapping) &&
           m.mapping.length === groups.length &&
@@ -1541,7 +1594,8 @@ async function receive(m) {
         ) {
           choices = m.mapping.slice()
           restored = true
-          if (m.savedName) { result = m.savedName; msg = t('savedObject') }
+          if (m.savedName) { result = m.applied ? '' : m.savedName; msg = t(m.applied ? 'appliedObject' : 'savedObject') }
+          if (m.pendingReload) { pendingObjectReload = true; msg = t('pendingObjectReload'); err = true }
           mixedFilaments.restoredMapping()
           rows()
         } else mixedFilaments.ensure()
@@ -1615,7 +1669,13 @@ async function receive(m) {
       err = m.type === 'checkStudio'
       rows()
       break
+    case 'appliedObject':
+      pendingObjectReload = exporting = err = false
+      result = ''
+      msg = t('appliedObject')
+      break
     case 'saved':
+      pendingObjectReload = false
       exporting = false
       result = m.name
       msg = ''
@@ -1653,9 +1713,24 @@ $('countRange').oninput = () => {
   $('count').value = $('countRange').value
   $('count').oninput()
 }
+function readParams() {
+  return {count:$('count').valueAsNumber, auto:$('auto').checked,
+    smooth:$('smooth').valueAsNumber, gap:$('gap').valueAsNumber}
+}
+function restoreParams() {
+  if (!appliedParams) return
+  for (const id of ['count','smooth','gap']) $(id).value = appliedParams[id]
+  $('auto').checked = appliedParams.auto
+  $('countRange').value = appliedParams.count
+  $('smoothValue').value = appliedParams.smooth
+  pendingParams = false
+}
+$('cancelParams').onclick = () => { restoreParams(); state() }
 for (const id of ['count','auto','smooth','gap']) $(id).oninput = () => {
   $('smoothValue').value = $('smooth').value
-  pendingParams = true
+  const next = readParams()
+  pendingParams = !!appliedParams && Object.keys(next).some(key =>
+    !(key === 'count' && next.auto) && next[key] !== appliedParams[key])
   state()
 }
 $('regroup').onclick = () => {
@@ -1694,8 +1769,77 @@ window.addEventListener('blur',hideSameColorTip)
 window.addEventListener('resize',hideSameColorTip)
 document.addEventListener('scroll',hideSameColorTip,true)
 $('sameColor').onchange = () => { selection.last = null; stage?.queueHover() }
-for (const id of ['precision','boundary']) $(id).oninput = () => { pickControls(); stage?.queueHover() }
+const pickPlane = $('pickPlane')
+const pickSensitivity = {precision:70, boundary:50}
+function setPickSensitivity(precision, boundary) {
+  const clamp = value => Math.max(0,Math.min(100,Math.round(value)))
+  pickSensitivity.precision = clamp(precision)
+  pickSensitivity.boundary = clamp(boundary)
+  pickPlane.style.setProperty('--x',pickSensitivity.precision + '%')
+  pickPlane.style.setProperty('--y',pickSensitivity.boundary + '%')
+  for (const [id,value] of Object.entries(pickSensitivity)) {
+    $(id).setAttribute('aria-valuenow',value)
+    $(id + 'Value').value = value
+  }
+  stage?.queueHover()
+}
+setPickSensitivity(pickSensitivity.precision,pickSensitivity.boundary)
+
+let sensitivityDrag = null
+function dragSensitivity(event) {
+  const box = pickPlane.getBoundingClientRect()
+  const x = (event.clientX - box.left) * 100 / box.width
+  const y = (event.clientY - box.top) * 100 / box.height
+  setPickSensitivity(sensitivityDrag.axis === 'boundary' ? pickSensitivity.precision : x + sensitivityDrag.offsetX,
+    sensitivityDrag.axis === 'precision' ? pickSensitivity.boundary : y + sensitivityDrag.offsetY)
+}
+pickPlane.addEventListener('pointerdown',event => {
+  if (event.button !== 0 || sensitivityDrag) return
+  event.preventDefault()
+  const axis = event.target.closest('.pickAxis')
+  const box = pickPlane.getBoundingClientRect()
+  const onHandle = event.target.tagName === 'I'
+  sensitivityDrag = {id:event.pointerId, axis:axis?.id,
+    offsetX:onHandle ? pickSensitivity.precision - (event.clientX - box.left) * 100 / box.width : 0,
+    offsetY:onHandle ? pickSensitivity.boundary - (event.clientY - box.top) * 100 / box.height : 0}
+  const focusTarget = axis || pickPlane
+  focusTarget.focus({preventScroll:true})
+  pickPlane.setPointerCapture(event.pointerId)
+  dragSensitivity(event)
+})
+pickPlane.addEventListener('pointermove',event => {
+  if (sensitivityDrag?.id === event.pointerId) dragSensitivity(event)
+})
+for (const type of ['pointerup','pointercancel','lostpointercapture']) {
+  pickPlane.addEventListener(type,event => {
+    if (sensitivityDrag?.id === event.pointerId) sensitivityDrag = null
+  })
+}
+pickPlane.addEventListener('keydown',event => {
+  const axis = event.target.closest('.pickAxis')?.id
+  let {precision,boundary} = pickSensitivity
+  const step = event.shiftKey ? 10 : 1
+  switch (event.key) {
+    case 'ArrowLeft': if (axis === 'boundary') return; precision -= step; break
+    case 'ArrowRight': if (axis === 'boundary') return; precision += step; break
+    case 'ArrowUp': if (axis === 'precision') return; boundary -= step; break
+    case 'ArrowDown': if (axis === 'precision') return; boundary += step; break
+    case 'Home':
+    case 'End':
+      if (!axis) return
+      if (axis === 'precision') precision = event.key === 'Home' ? 0 : 100
+      else boundary = event.key === 'Home' ? 0 : 100
+      break
+    default: return
+  }
+  event.preventDefault()
+  setPickSensitivity(precision,boundary)
+})
 function startDraft(target) {
+  if (!picking && target >= 0) {
+    setPreviewMode(true)
+    if (draft || pickedModels.size) return
+  }
   const initial = target >= 0 ? Uint8Array.from(selection.owner,id => Number(id === target)) : null
   draft = new RegionDraft(selection.owner.length,initial,target)
   selected = -1
@@ -1723,6 +1867,9 @@ $('cancelDraft').onclick = () => {
 }
 $('commitDraft').onclick = () => {
   if (!draft?.changedFaces) return
+  if (groups[draft.target]?.locked || draft.faces().some(face => groups[selection.owner[face]].locked)) {
+    msg = t('selectionLocked'); err = true; state(); return
+  }
   const overlaps = selection.overlappingRegions(draft)
   if (!overlaps.size) { saveRegionDraft(); return }
   const dialog = $('regionOverlapDialog'), current = draft
@@ -1788,16 +1935,15 @@ $('commitMerge').onclick = () => {
 }
 let wheelTipTimer
 function adjustWheel(event, dx, dy) {
-  if (!localEnabled() || event.ctrlKey || event.metaKey || event.shiftKey === event.altKey) return false
-  const id = event.shiftKey ? 'precision' : 'boundary', range = $(id)
-  // macOS can redirect Shift + vertical wheel onto the horizontal axis.
-  const delta = dy || dx
-  if (!delta) return false
-  const steps = Math.max(1,Math.min(5,Math.round(Math.abs(delta)/32)))
-  range.value = Math.max(0,Math.min(100,Number(range.value) - Math.sign(delta)*steps))
-  range.oninput()
+  if (!localEnabled() || !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || (!dx && !dy)) return false
+  const horizontal = Math.abs(dx) > Math.abs(dy)
+  const id = horizontal ? 'precision' : 'boundary'
+  const delta = horizontal ? dx : dy
+  const steps = Math.sign(delta) * Math.max(1,Math.min(5,Math.round(Math.abs(delta)/32)))
+  setPickSensitivity(pickSensitivity.precision + (horizontal ? steps : 0),
+    pickSensitivity.boundary + (horizontal ? 0 : steps))
   const tip = $('wheelValue'), box = canvas.getBoundingClientRect()
-  tip.value = t(id) + (en ? ': ' : '：') + range.value
+  tip.value = t(id) + (en ? ': ' : '：') + pickSensitivity[id]
   tip.hidden = false
   tip.style.left = Math.max(0,Math.min(box.width-tip.offsetWidth,event.clientX-box.left+14)) + 'px'
   tip.style.top = Math.max(0,Math.min(box.height-tip.offsetHeight,event.clientY-box.top+6)) + 'px'
@@ -1912,7 +2058,7 @@ $('height').oninput = () => {
   state()
 }
 $('refine').onclick = () => native('refineResult')
-$('openResult').onclick = () => native('openResult')
+$('openResult').onclick = () => native(pendingObjectReload ? 'retryObjectReload' : 'openResult')
 function finish(action) {
   if (action === 'add') pendingInsertion = insertionKey()
   native(action, {

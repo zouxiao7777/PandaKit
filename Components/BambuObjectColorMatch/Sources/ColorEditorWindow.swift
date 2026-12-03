@@ -404,7 +404,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     }
   }
   private func resolveObjects(target: EditTarget?, key: UUID) {
-    send("objects", ["objects": objects.map { $0.filter { ["id", "name", "instances"].contains($0.key) } }])
+    send("objects", ["objects": objects.map { $0.filter { ["id", "name", "instances", "thumbnail"].contains($0.key) } }])
     guard !objects.isEmpty else { return }
 
     let ids = target?.matchedIDs(in: objects)

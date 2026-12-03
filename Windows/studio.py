@@ -173,7 +173,73 @@ def project_command(target, key, activate):
     return gui.GetForegroundWindow()==current.hwnd and api.SendInput(4,events,ctypes.sizeof(Input))==4
 
 
+def object_target(source, bound):
+    live = [p for p in targets() if p.origin and p.origin.resolve() == source.resolve()]
+    if len(live) > 1 or (bound and (not live or live[0].identity != bound.identity)):
+        raise ValueError("原工程已关闭、切换或在多个窗口打开。 / The original project changed, closed, or is open in multiple windows.")
+    return live[0] if live else None
+
+
+def loaded_record(target, receipt):
+    if not target.session:
+        return False
+    try:
+        record = json.loads((target.session / receipt["path"]).read_bytes())
+    except (OSError, ValueError):
+        return False
+    return record.get("batch") == receipt["batch"]
+
+
+def retry_project(target, file, receipt, verify):
+    import win32gui as gui
+    current = object_target(file, None)
+    if not current or (current.hwnd, current.pid, current.born) != (target.hwnd, target.pid, target.born):
+        raise ValueError("原 Studio 窗口已变化 / The original Studio window changed")
+    if current.session != target.session:
+        if gui.IsWindowEnabled(current.hwnd) and current.item()["saved"] and loaded_record(current,receipt):
+            return current
+        raise ValueError("原工程已切换，请重新选择工程。 / The original Studio session changed. Select the project again.")
+    return reload_project(current,file,receipt,verify)
+
+
+def reload_project(target, file, receipt, commit):
+    if not target.item()["saved"]:
+        raise ValueError("请先保存 Studio 中的修改。 / Save pending Studio edits first.")
+    committed = False
+
+    def install():
+        nonlocal committed
+        current = object_target(file, target)
+        if not current or not current.item()["saved"]:
+            raise ValueError("Studio 工程有未保存的修改。 / Studio has pending project changes.")
+        commit()
+        committed = True
+
+    try:
+        if not _pick_file(target, file, "O", install):
+            raise ValueError("Studio 未接受工程文件 / Studio did not accept the project file")
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            live = [p for p in targets() if (p.hwnd, p.pid, p.born) == (target.hwnd, target.pid, target.born)]
+            if len(live) == 1:
+                p = live[0]
+                if p.origin and p.origin.resolve() == file.resolve() and p.session and p.session != target.session:
+                    import win32gui as gui
+                    if loaded_record(p,receipt) and gui.IsWindowEnabled(p.hwnd):
+                        return p
+            time.sleep(.15)
+        raise ValueError("Studio 工程载入超时 / Studio did not confirm the project load")
+    except Exception as exc:
+        if committed:
+            raise ValueError("配色已写入 3MF，Studio 尚未确认在原窗口载入。 / Colors were saved to the 3MF. Studio has not confirmed the reload in the original window.") from exc
+        raise
+
+
 def import_model(target, file):
+    return _pick_file(target, file, "I")
+
+
+def _pick_file(target, file, key, commit=None):
     import win32gui as gui
     import win32con as wc
     import win32process
@@ -194,8 +260,15 @@ def import_model(target, file):
         gui.EnumChildWindows(dialog, child, None)
         return fields[0] if len(fields) == 1 else None
 
-    if not project_command(target, "I", True):
-        raise ValueError("目标工程无法导入，请检查 Studio 窗口。 / The destination is not ready to import.")
+    def field_value(field):
+        # GetWindowText cannot read an edit control owned by another process.
+        import ctypes
+        buffer = ctypes.create_unicode_buffer(32768)
+        gui.SendMessageTimeout(field, wc.WM_GETTEXT, len(buffer), ctypes.addressof(buffer), wc.SMTO_ABORTIFHUNG, 1000)
+        return buffer.value
+
+    if not project_command(target, key, True):
+        raise ValueError("目标工程窗口未就绪。 / The destination project window is not ready.")
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
         dialog = gui.GetForegroundWindow()
@@ -206,7 +279,16 @@ def import_model(target, file):
                 if not any(project.identity == target.identity for project in targets()):
                     break
                 _, accepted = gui.SendMessageTimeout(field, wc.WM_SETTEXT, 0, str(file), wc.SMTO_ABORTIFHUNG, 1000)
-                if accepted and gui.GetForegroundWindow() == dialog:
+                if accepted and gui.GetForegroundWindow() == dialog and field_value(field) == str(file):
+                    if commit:
+                        try:
+                            commit()
+                        except Exception:
+                            if gui.IsWindow(dialog):
+                                gui.PostMessage(dialog, wc.WM_COMMAND, 2, 0)
+                            raise
+                        if not gui.IsWindow(dialog) or gui.GetWindow(dialog, wc.GW_OWNER) != target.hwnd or field_value(field) != str(file):
+                            raise ValueError("工程对话框发生变化 / The project dialog changed")
                     gui.PostMessage(dialog, wc.WM_COMMAND, 1, gui.GetDlgItem(dialog, 1))
                     for _ in range(30):
                         if not gui.IsWindow(dialog) or not gui.IsWindowVisible(dialog):
@@ -214,7 +296,7 @@ def import_model(target, file):
                         time.sleep(.08)
                     return False
         time.sleep(.08)
-    raise ValueError("未找到该工程的模型导入对话框。 / The destination's model import dialog was unavailable.")
+    raise ValueError("工程文件对话框不可用，请检查 Studio 中待处理的修改或提示。 / The file picker is unavailable. Check Studio for pending edits or dialogs.")
 
 
 def print_dialogs():

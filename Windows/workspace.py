@@ -145,8 +145,8 @@ class ColorSession:
 
     def catalog(self):
         with ZipFile(self.source) as archive:
-            objs, _ = project.catalog(archive)
-        return [{k: o[k] for k in ("name", "id", "instances")} for o in objs]
+            objs, _ = project.chooser_catalog(archive)
+        return [{k: o[k] for k in ("name", "id", "instances", "thumbnail") if k in o} for o in objs]
 
     def mix(self, msg):
         out = folder(self.root)

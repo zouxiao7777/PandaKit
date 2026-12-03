@@ -140,6 +140,24 @@ class StudioObjects(unittest.TestCase):
         whole, _, _ = self.open(dest, ["2","6","7"])
         self.assertEqual(list((whole / "slots.bin").read_bytes()), [3,3,1,3,3,1,1,1,1])
 
+    def test_chooser_thumbnails_follow_object_geometry_and_component_transforms(self):
+        self.fixture(multipart=True)
+        project.inspect(self.src, self.root)
+        rows = project.load(self.root / "catalog.json")["objects"]
+        self.assertEqual([(r["id"], r["name"]) for r in rows],
+                         [("2", "Cup"), ("6", "Base"), ("7", "Spare")])
+        for row in rows:
+            prefix, data = row["thumbnail"].split(",")
+            self.assertEqual(prefix, "data:image/png;base64")
+            self.assertTrue(base64.b64decode(data).startswith(b"\x89PNG\r\n\x1a\n"))
+        # Cup has a raised second part. Base and Spare use the same mesh at different bed positions.
+        self.assertNotEqual(rows[0]["thumbnail"], rows[1]["thumbnail"])
+        self.assertEqual(rows[1]["thumbnail"], rows[2]["thumbnail"])
+        self.fixture(inline=True)
+        project.inspect(self.src, self.root)
+        inline_rows = project.load(self.root / "catalog.json")["objects"]
+        self.assertEqual(inline_rows[0]["thumbnail"], rows[1]["thumbnail"])
+
     def test_named_parts_and_inline_mesh_consumers(self):
         self.fixture(multipart=True)
         mesh, _, _ = self.open(self.src, "2")
@@ -217,6 +235,33 @@ class StudioObjects(unittest.TestCase):
                          [r["id"] for r in ranges[2:]])
         self.assertNotIn("modelObject", project.load(grouping / "groups.json")[0])
         self.assertEqual(list((mesh / "slots.bin").read_bytes()), [2,3,1])
+
+    def test_staged_save_verifies_generation_and_rejects_intervening_disk_edit(self):
+        self.fixture()
+        dirs = self.open(self.src, '["2"]')
+        mesh, grouping, _ = dirs
+        staged = self.root / ".pandakit-generation.3mf"
+        mapping = [2] * len(project.load(grouping / "groups.json"))
+        self.save(self.src, dirs, staged, mapping, [])
+        receipt = mesh / "reload.json"
+        project.verify_reload(staged, receipt)
+        before = self.src.read_bytes()
+        project.apply(self.src, mesh, None, staged=staged)
+        project.verify_reload(self.src, receipt)
+        self.assertEqual(next(self.root.glob("*-调色前-*.3mf")).read_bytes(), before)
+        self.assertFalse(staged.exists())
+
+        dirs = self.open(self.src, '["2"]')
+        mesh = dirs[0]
+        self.save(self.src, dirs, staged, mapping, [])
+        with ZipFile(self.src, "a") as archive:
+            archive.writestr("Metadata/new-edit.txt", "later Studio edit")
+        intervening = self.src.read_bytes()
+        with self.assertRaises(ValueError):
+            project.apply(self.src, mesh, None, staged=staged)
+        self.assertEqual(self.src.read_bytes(), intervening)
+        with self.assertRaises(ValueError):
+            project.verify_reload(self.src, mesh / "reload.json")
 
 
 if __name__ == "__main__":

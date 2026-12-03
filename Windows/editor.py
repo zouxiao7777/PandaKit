@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 from zipfile import BadZipFile
 
 from PySide6.QtCore import Qt, QUrl, Signal, Slot
@@ -28,11 +29,16 @@ class Editor(QMainWindow):
         self.home, self.source, self.kind = home, source, kind
         self.t = home.t
         self.bound = destination
+        self.pending_reload = None
+        self.object_bound = destination if (kind == "object" and destination and destination.origin and
+                                            destination.origin.resolve() == source.resolve()) else None
+        if kind == "object" and self.object_bound is None:
+            self.object_bound = studio.object_target(source, None)
         self.target = None
         self.running = {}
         self.follows_target = kind == "import"
         self.result = None
-        self.dirty = self.drafting = self.busy = False
+        self.dirty = self.paused_draft = self.drafting = self.busy = False
         self.ids = []
         self.snapshots = {}
         self.mix_serial = 0
@@ -94,7 +100,7 @@ class Editor(QMainWindow):
         self.statusBar().showMessage(message)
 
     def confirm_leave(self):
-        return not (self.dirty or self.drafting) or QMessageBox.question(self, "PandaKit", self.t(
+        return not (self.dirty or self.drafting or self.paused_draft) or QMessageBox.question(self, "PandaKit", self.t(
             "放弃当前未保存的配色修改？", "Discard unsaved color edits?")) == QMessageBox.Yes
 
     def closeEvent(self, event):
@@ -107,7 +113,7 @@ class Editor(QMainWindow):
         self.home.editors.discard(self)
         event.accept()
 
-    def load_model(self, ids):
+    def load_model(self, ids, *, applied=False, saved_name=None):
         self.ids = ids
         if ids:
             self.send("selection", dict(ids=ids))
@@ -116,7 +122,7 @@ class Editor(QMainWindow):
         blender, step = self.home.setting("blender"), self.home.setting("step")
         palette = self.target.config if self.follows_target and self.target else None
         def loaded(messages):
-            self.dirty = self.drafting = False
+            self.dirty = self.paused_draft = self.drafting = False
             for event, data in messages:
                 if event == "palette" and self.follows_target and self.bound:
                     if not palette:
@@ -124,6 +130,8 @@ class Editor(QMainWindow):
                         self.send("paletteUnavailable")
                         continue
                     data.update(sourceID=self.bound.identity, name=self.bound.title)
+                if event == "groups" and saved_name:
+                    data.update(savedName=saved_name, applied=applied, pendingReload=self.pending_reload is not None)
                 self.send(event, data)
         self.job(lambda:self.session.load(self.kind, ids, blender, step, palette), loaded)
 
@@ -164,7 +172,7 @@ class Editor(QMainWindow):
         replacement = self.home.open_file(Path(path), "object" if object_mode else "import", destination=self.bound)
         if replacement:
             replacement.setGeometry(self.geometry())
-            self.dirty = self.drafting = False
+            self.dirty = self.paused_draft = self.drafting = False
             self.close()
 
     @Slot(dict)
@@ -190,6 +198,8 @@ class Editor(QMainWindow):
                 self.load_model([])
         elif a in ("dirty","drafting"):
             setattr(self,a,bool(m["value"]))
+            if a == "drafting":
+                self.paused_draft = bool(m.get("paused"))
         elif a in ("list", "listOnly"):
             self.list_sources()
             if a == "list" and self.follows_target and self.bound and not self.busy and self.confirm_leave():
@@ -271,6 +281,19 @@ class Editor(QMainWindow):
                     self.read_palette(Path(file),"file",False)
         elif a in ("export","applyObject","copyObject","mixProject","add"):
             self.save(a,m)
+        elif a == "retryObjectReload" and self.pending_reload:
+            target, receipt_path = self.pending_reload
+            def retry():
+                def verify():
+                    ws.project.verify_reload(self.source,receipt_path)
+                verify()
+                return studio.retry_project(target,self.source,ws.project.load(receipt_path),verify)
+            def reloaded(current):
+                self.pending_reload = None
+                self.object_bound = current
+                self.send("appliedObject")
+            self.send("saving")
+            self.job(retry,reloaded,lambda err:self.send("error",dict(channel="export",message=err)))
         elif a in ("reopen","openResult") and self.result:
             self.home.open_studio(self.result)
         elif a == "refineResult" and self.result:
@@ -318,10 +341,6 @@ class Editor(QMainWindow):
                      lambda err:self.send("error",dict(channel="export",message=err)))
             return
         if action == "applyObject" and edit:
-            if QMessageBox.question(self,"PandaKit", self.t(
-                f"将配色写回 {self.source.name}？原文件将备份到同目录。请先在 Studio 保存修改，写回后重新打开。",
-                f"Apply to {self.source.name}? A backup will be kept beside it. Save Studio changes first and reopen after applying.")) != QMessageBox.Yes:
-                return
             dest = self.source
         else:
             path,_ = QFileDialog.getSaveFileName(self,"3MF",str(self.source.with_name(self.source.stem+"-PandaKit.3mf")),"3MF (*.3mf)")
@@ -331,16 +350,42 @@ class Editor(QMainWindow):
             if dest.resolve() == self.source.resolve():
                 raise ValueError(self.t("请为导出副本选择新文件名。","Choose a new filename for the copy."))
         self.send("saving")
-        def saved(_):
+        written = []
+        def write():
+            if not (edit and dest == self.source):
+                return self.session.save(dest,msg,edit)
+            staged = dest.with_name(".pandakit-" + uuid4().hex + ".3mf")
+            try:
+                self.session.save(staged,msg,True)
+                target = studio.object_target(dest,self.object_bound)
+                def commit():
+                    ws.project.apply(dest,self.session.mesh,None,staged=staged)
+                    if target:
+                        written.append((target,self.session.mesh / "reload.json"))
+                if target:
+                    return studio.reload_project(target,dest,ws.project.load(self.session.mesh / "reload.json"),commit)
+                commit()
+            finally:
+                staged.unlink(missing_ok=True)
+
+        def saved(loaded):
             self.result, self.dirty = dest, False
             if edit and dest == self.source:
-                self.load_model(self.ids)
+                self.pending_reload = None
+                self.object_bound = loaded
+                self.load_model(self.ids, applied=loaded is not None, saved_name=dest.name)
             else:
                 self.send("saved",dict(name=dest.name))
             if action == "mixProject":
                 self.home.open_studio(dest)
-        self.job(lambda:self.session.save(dest,msg,edit),saved,
-                 lambda err:self.send("error",dict(channel="export",message=err)))
+        def failed(message):
+            if written:
+                self.pending_reload = written[0]
+                self.result = dest
+                self.load_model(self.ids,saved_name=dest.name)
+            else:
+                self.send("error",dict(channel="export",message=message))
+        self.job(write,saved,failed)
 
     def load_slice(self):
         out = ws.folder(self.root)
