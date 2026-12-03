@@ -124,7 +124,9 @@ def exercise():
                             gui.PumpWaitingMessages()
                             time.sleep(.01)
                         loaded = future.result()
-                        assert committed == [source] and imported == [source,source]
+                        # The native picker can expand the runner's short TEMP path.
+                        assert committed == [source], committed
+                        assert len(imported) == 2 and all(p.samefile(source) for p in imported), imported
                         assert loaded.hwnd == hwnd and loaded.pid == target.pid and loaded.session != directory
                         assert studio.retry_project(target,source,receipt,lambda:None) == loaded
                 finally:
