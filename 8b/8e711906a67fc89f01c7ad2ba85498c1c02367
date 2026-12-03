@@ -1,0 +1,21 @@
+Updates/stable.xml
+  s_7c75be6f3b0967::t_73b45140b294ff 7-11,14,18
+Updates/testing.xml
+  s_7c75be6f3b0967::t_fc10b77fc9b5f3 7-11,14,18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "8b8e711906a67fc89f01c7ad2ba85498c1c02367",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
