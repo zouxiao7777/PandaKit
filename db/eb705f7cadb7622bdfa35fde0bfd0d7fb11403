@@ -1,0 +1,35 @@
+Components/BambuObjectColorMatch/Web/import.css
+  s_7c75be6f3b0967::t_f4c77130b35c73 374-388,622,629
+Components/BambuObjectColorMatch/Web/import.html
+  s_7c75be6f3b0967::t_140c5d48547da9 80-83,85,87-93,176
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_2a55d04ba3a56e 33-38,298-300,1413-1415,1772-1776,1779-1782,1784,1886-1891,1893
+README.en.md
+  s_7c75be6f3b0967::t_60ab60ee0deaa0 3,5,20,28,75,79-80
+README.md
+  s_7c75be6f3b0967::t_4ac7d7977228c3 3,5,20,28,75,79-80
+Windows/README.md
+  s_7c75be6f3b0967::t_125e1e14d04e32 3,9,19
+Windows/installer.iss
+  s_7c75be6f3b0967::t_b51ac4630ab83c 4,14
+Windows/main.py
+  s_7c75be6f3b0967::t_03a60226906215 26
+Windows/self_test.py
+  s_7c75be6f3b0967::t_0f878751cb4e01 66-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "dbeb705f7cadb7622bdfa35fde0bfd0d7fb11403",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
