@@ -253,13 +253,13 @@ function pickControls() {
   if (!localEnabled()) $('wheelValue').hidden = true
   stage?.setSelectionVisible(picking || !!mergeRows)
   $('draftControls').hidden = !draft
+  $('commitDraft').textContent = t(step === 1 && (draft?.target ?? -1) < 0 ? 'addTarget' : 'commitDraft')
   if (draft) {
     $('resetPick').disabled = !draft.changedFaces
     $('resetPick').title = t('resetPickTip')
     $('undoPick').disabled = !draft.parts.length
     $('redoPick').disabled = !draft.redoParts.length
     $('commitDraft').disabled = !draft.changedFaces
-    $('commitDraft').textContent = t(step === 1 && draft.target < 0 ? 'addTarget' : 'commitDraft')
   }
   $('model').classList.toggle('picking',active)
   let hint = step === 1 ? 'simplifyHint' : 'hint'

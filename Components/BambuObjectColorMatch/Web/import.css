@@ -344,6 +344,10 @@ footer { flex-wrap:wrap; }
   border-top:1px solid var(--edge); background:#f8faf8;
 }
 #pickTools, #draftControls { display:contents; }
+/* Reserve room for stroke actions so the model stays under the brush on press. */
+#pickTools:has(#brushPanel:not([hidden])):has(#precisionControl:not([hidden])) #draftControls[hidden] {
+  display:contents !important; visibility:hidden;
+}
 .scopeTools,.toolGroup {
   display:flex; align-items:center; gap:5px; min-height:var(--tool-height);
 }
