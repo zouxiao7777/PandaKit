@@ -145,7 +145,7 @@ final class ImportLanding: NSView {
   private func localize() {
     language.selectItem(at: english ? 1 : 0)
     language.setAccessibilityLabel(english ? "Interface language" : "界面语言")
-    projectLabel.stringValue = projectName.map { (english ? "Destination · " : "目标工程 · ") + $0 } ?? ""
+    projectLabel.stringValue = projectName.map { (english ? "Destination · " : "目标项目 · ") + $0 } ?? ""
     back.title = english ? "Return to current model" : "返回当前模型"
     choose.attributedTitle = NSAttributedString(string: english ? "Choose File…" : "选择文件…",
       attributes: [.foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 14, weight: .semibold)])

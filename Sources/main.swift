@@ -35,7 +35,7 @@ enum Tool: String, CaseIterable {
         case .importModel: return english ? "Import a model and match its colors" : "导入模型并进行配色"
         case .edit: return english ? "Adjust the selected model object’s colors" : "调整当前选择模型对象的配色"
         case .autosave: return english ? "Set the AutoSave interval" : "设置自动保存间隔"
-        case .check: return english ? "Compare project and AMS colors" : "核对工程与 AMS 配色"
+        case .check: return english ? "Compare project and AMS colors" : "核对项目与 AMS 配色"
         }
     }
 
@@ -132,7 +132,7 @@ enum Tool: String, CaseIterable {
     @objc(openStudioTool:userData:error:)
     func openStudioTool(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
         guard let userData, let tool = Tool(rawValue: userData), let studio = currentStudio() else {
-            error?.pointee = (english ? "Open a project in Bambu Studio first." : "请先在 Bambu Studio 中打开工程。") as NSString
+            error?.pointee = (english ? "Open a project in Bambu Studio first." : "请先在 Bambu Studio 中打开项目。") as NSString
             return
         }
         routedAtLaunch = true
@@ -232,8 +232,8 @@ enum Tool: String, CaseIterable {
         product.addItem(withTitle:english ? "Quit PandaKit" : "退出 PandaKit",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         attach(product)
         let file=NSMenu(title:english ? "File" : "文件")
-        file.addItem(withTitle:english ? "Open Studio Project…" : "打开 Studio 工程…",action:#selector(openStudioFile),keyEquivalent:"o").target=self
-        file.addItem(withTitle:english ? "Recolor a Saved Project…" : "打开已有工程配色…",action:#selector(openColorFile),keyEquivalent:"").target=self
+        file.addItem(withTitle:english ? "Open Studio Project…" : "打开 Studio 项目…",action:#selector(openStudioFile),keyEquivalent:"o").target=self
+        file.addItem(withTitle:english ? "Recolor a Saved Project…" : "打开已有项目配色…",action:#selector(openColorFile),keyEquivalent:"").target=self
         file.addItem(.separator())
         file.addItem(withTitle:english ? "Close Window" : "关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
         attach(file)

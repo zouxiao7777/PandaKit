@@ -11,7 +11,7 @@ const mixCopy = {
   mixTarget:['匹配的颜色对象','Target color object'], autoMix:['自动选基料和配比','Find bases and ratios'],
   recipeScope:['自动配比范围','Recipe search'], allBases:['全部可用基料','All available bases'], paletteLibrary:['官方 PLA Palette 色卡','Official PLA Palette library'],
   baseFilaments:['基料与配比','Base filaments and ratios'], 
-  kitHint:['补齐工程中的青、品红、黄、黑、白五种基料。打印时需装入对应料卷。','Adds missing CMYKW bases to the project. Load the corresponding spools for printing.'],
+  kitHint:['补齐项目中的青、品红、黄、黑、白五种基料。打印时需装入对应料卷。','Adds missing CMYKW bases to the project. Load the corresponding spools for printing.'],
   addThird:['手动添加第三种基料','Add a third base manually'], removeThird:['手动移除第三种基料','Remove third base manually'],
   twoBases:['两种基料','2 bases'], threeBases:['三种基料','3 bases'],
   autoChoice:['自动推荐：','Recommended: '], colorDifference:['与目标色差','Target difference'],
@@ -22,9 +22,9 @@ const mixCopy = {
   noBase:['没有可用基料','No base filament'], ratio:['配比','Ratio'],
   measured:['Studio 官方实测色卡','Studio measured swatch'], interpolated:['Studio 官方插值色卡','Studio interpolated swatch'],
   predicted:['Studio 混色模型预测','Studio pigment model prediction'],
-  mixHandoff:['在新 Studio 窗口打开带完整耗材配置的 3MF 工程。','Open a complete 3MF project with its filament settings in a new Studio window.'],
-  openMixedProject:['保存并打开配色工程…','Save and open color project…'],
-  mixedDestination:['目标工程 · 新配色工程','Destination · New color project'],
+  mixHandoff:['在新 Studio 窗口打开带完整耗材配置的 3MF 项目。','Open a complete 3MF project with its filament settings in a new Studio window.'],
+  openMixedProject:['保存并打开配色项目…','Save and open color project…'],
+  mixedDestination:['目标项目 · 新配色项目','Destination · New color project'],
 }
 let mixWorkspace = false, extendedPalette = false, mixBusy = false
 let manualChoices = new WeakSet()

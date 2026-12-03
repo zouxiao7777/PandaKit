@@ -109,7 +109,7 @@ def export_session(source, studio):
         subprocess.run(command, cwd=root, check=True, stdout=subprocess.DEVNULL, timeout=30)
         config = json.loads(output.read_bytes())
     if config.get("filament_settings_id") != names or not config.get("printable_area"):
-        raise ValueError("Studio 返回的预设与工程不符 / Studio preset selections changed")
+        raise ValueError("Studio 返回的预设与项目不符 / Studio preset selections changed")
     config["filament_colour"] = colors
     racks = snapshot.get("nozzle_slots")
     if racks is None and not config.get("extruder_nozzle_slot"):

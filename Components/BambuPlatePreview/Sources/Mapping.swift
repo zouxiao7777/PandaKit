@@ -258,11 +258,11 @@ struct MappingReader {
                 if let n=Double(s.substring(with:m.range(at:1)).replacingOccurrences(of:",",with:".")),abs(n-grams)<=0.025+Double(24)*0.005{return}
             }
         }}
-        throw PreviewError("窗口预计克重与所选切片未匹配（切片约 "+String(format:"%.2f g",grams)+"）。请选对工程或打印盘，并让截图包含预计耗材重量。", "The estimated weight does not match this slice (about "+String(format:"%.2f g",grams)+"). Check the project and plate and include the estimated weight in the screenshot.")
+        throw PreviewError("窗口预计克重与所选切片未匹配（切片约 "+String(format:"%.2f g",grams)+"）。请选对项目或打印盘，并让截图包含预计耗材重量。", "The estimated weight does not match this slice (about "+String(format:"%.2f g",grams)+"). Check the project and plate and include the estimated weight in the screenshot.")
     }
     func read(colors:[String],slots:[Int],grams:Double?=nil)throws->[[String:Any]]{
         guard !slots.isEmpty,slots.allSatisfy({colors.indices.contains($0)}) else{throw PreviewError("切片没有可用于校验的耗材编号。", "The slice contains no filament IDs to verify.")}
-        let expected=try slots.map{guard let c=RGB(colors[$0]) else{throw PreviewError("工程色无效。", "Invalid project filament color.")};return c}
+        let expected=try slots.map{guard let c=RGB(colors[$0]) else{throw PreviewError("项目色无效。", "Invalid project filament color.")};return c}
         func matchingRows(_ candidates:[Card]) -> [[Card]] {
             // Align in screen reading order. A complete matching table is required,
             // including support-only tools and duplicate project colours.

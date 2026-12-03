@@ -17,4 +17,4 @@ git apply /path/to/PandaKit-Studio-2.9.1.70-file-menu.patch
 
 ## 官方发行版
 
-PandaKit 0.8.48 起，可在官方 Studio 的 **Bambu Studio → 服务** 直接打开四个工具。菜单用「PandaKit 配色管理」和「PandaKit 实用工具」前缀区分功能，操作对象为当前 Studio 工程。悬浮工具条和发送窗口中的「核对配色」也可使用。官方 Studio 2.9.1.70 的原生「文件」分组需要在宿主构建时接入本目录的组件。
+在官方 Studio 的 **Bambu Studio → 服务 → PandaKit** 打开首页，选择导入配色、调整对象配色、打印核对或自动保存。悬浮工具条和发送窗口中的「核对配色」也可使用。官方 Studio 2.9.1.70 的原生「文件」分组需要在宿主构建时接入本目录的组件。

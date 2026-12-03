@@ -136,7 +136,7 @@ def remap_to_project(source, target, request):
     mapped = []
     for slot in settings["mapping"]:
         if not 1 <= slot <= len(origin) or origin[slot-1] not in destination:
-            raise ValueError("目标工程缺少所选设备耗材。请在 Studio 同步耗材后刷新。 / Sync the selected filaments to the project in Studio and refresh.")
+            raise ValueError("目标项目缺少所选设备耗材。请在 Studio 同步耗材后刷新。 / Sync the selected filaments to the project in Studio and refresh.")
         mapped.append(slot if slot <= len(destination) and destination[slot-1] == origin[slot-1]
                       else destination.index(origin[slot-1]) + 1)
     settings["mapping"] = mapped

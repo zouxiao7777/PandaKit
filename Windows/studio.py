@@ -97,6 +97,24 @@ def targets():
     return result
 
 
+def focus(target):
+    import win32con as wc
+    import win32gui as gui
+    current = next((s for s in targets() if s.identity == target.identity), None)
+    if not current:
+        return False
+    try:
+        if not gui.IsWindowEnabled(current.hwnd):
+            return False
+        if gui.IsIconic(current.hwnd):
+            gui.ShowWindow(current.hwnd, wc.SW_RESTORE)
+        if gui.GetForegroundWindow() != current.hwnd:
+            gui.SetForegroundWindow(current.hwnd)
+        return gui.GetForegroundWindow() == current.hwnd
+    except gui.error:
+        return False
+
+
 def save(target, activate=False):
     return bool(target.origin) and project_command(target, "S", activate)
 
@@ -173,10 +191,82 @@ def project_command(target, key, activate):
     return gui.GetForegroundWindow()==current.hwnd and api.SendInput(4,events,ctypes.sizeof(Input))==4
 
 
+def selected_object_ids(target, objects):
+    if not objects:
+        return []
+    if len(objects) == 1:
+        return [objects[0]["id"]]
+    if not target or os.name != "nt":
+        return []
+    # Query Windows UI Automation in a short-lived, bounded worker. A custom wx
+    # control may not expose rows. Never substitute a focused or visible row.
+    def bound():
+        return any(s.identity == target.identity for s in targets())
+    if not bound():
+        return []
+    import subprocess
+    script = r"""
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+$root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]__HWND__)
+if ($root.Current.ProcessId -ne __PID__) { exit 1 }
+$controlType = [System.Windows.Automation.AutomationElement]::ControlTypeProperty
+$scope = [System.Windows.Automation.TreeScope]::Descendants
+$trees = [System.Windows.Automation.PropertyCondition]::new($controlType, [System.Windows.Automation.ControlType]::Tree)
+$grids = [System.Windows.Automation.PropertyCondition]::new($controlType, [System.Windows.Automation.ControlType]::DataGrid)
+$containers = $root.FindAll($scope, [System.Windows.Automation.OrCondition]::new($trees, $grids))
+$names = @()
+foreach ($container in $containers) {
+    if ($container.Current.IsOffscreen) { continue }
+    $pattern = $null
+    if ($container.TryGetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern, [ref]$pattern)) {
+        $rows = $pattern.Current.GetSelection()
+    } else {
+        $selected = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.SelectionItemPattern]::IsSelectedProperty, $true)
+        $rows = $container.FindAll($scope, $selected)
+    }
+    if (!$rows.Count) { continue }
+    if ($names.Count) { exit 1 }
+    foreach ($row in $rows) {
+        if ($row.Current.ControlType -notin @([System.Windows.Automation.ControlType]::TreeItem,
+                                              [System.Windows.Automation.ControlType]::DataItem)) { exit 1 }
+        $names += $row.Current.Name
+    }
+}
+ConvertTo-Json -InputObject $names -Compress
+"""
+    script = script.replace("__HWND__", str(int(target.hwnd))).replace("__PID__", str(int(target.pid)))
+    powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+    try:
+        result = subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-Command", script],
+            capture_output=True, timeout=5, check=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW)
+        names = json.loads(result.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+    return match_object_rows(objects, names) if bound() else []
+
+
+def match_object_rows(objects, names):
+    if not isinstance(names, list):
+        return []
+    selected = set()
+    for name in names:
+        if not isinstance(name, str) or not name.strip():
+            return []
+        matches = [obj["id"] for obj in objects if obj["name"].strip() == name.strip()]
+        if len(matches) != 1 or matches[0] in selected:
+            return []
+        selected.add(matches[0])
+    return [obj["id"] for obj in objects if obj["id"] in selected]
+
+
 def object_target(source, bound):
     live = [p for p in targets() if p.origin and p.origin.resolve() == source.resolve()]
     if len(live) > 1 or (bound and (not live or live[0].identity != bound.identity)):
-        raise ValueError("原工程已关闭、切换或在多个窗口打开。 / The original project changed, closed, or is open in multiple windows.")
+        raise ValueError("原项目已关闭、切换或在多个窗口打开。 / The original project changed, closed, or is open in multiple windows.")
     return live[0] if live else None
 
 
@@ -198,7 +288,7 @@ def retry_project(target, file, receipt, verify):
     if current.session != target.session:
         if gui.IsWindowEnabled(current.hwnd) and current.item()["saved"] and loaded_record(current,receipt):
             return current
-        raise ValueError("原工程已切换，请重新选择工程。 / The original Studio session changed. Select the project again.")
+        raise ValueError("原项目已切换，请重新选择项目。 / The original Studio session changed. Select the project again.")
     return reload_project(current,file,receipt,verify)
 
 
@@ -211,13 +301,13 @@ def reload_project(target, file, receipt, commit):
         nonlocal committed
         current = object_target(file, target)
         if not current or not current.item()["saved"]:
-            raise ValueError("Studio 工程有未保存的修改。 / Studio has pending project changes.")
+            raise ValueError("Studio 项目有未保存的修改。 / Studio has pending project changes.")
         commit()
         committed = True
 
     try:
         if not _pick_file(target, file, "O", install):
-            raise ValueError("Studio 未接受工程文件 / Studio did not accept the project file")
+            raise ValueError("Studio 未接受项目文件 / Studio did not accept the project file")
         deadline = time.monotonic() + 90
         while time.monotonic() < deadline:
             live = [p for p in targets() if (p.hwnd, p.pid, p.born) == (target.hwnd, target.pid, target.born)]
@@ -228,7 +318,7 @@ def reload_project(target, file, receipt, commit):
                     if loaded_record(p,receipt) and gui.IsWindowEnabled(p.hwnd):
                         return p
             time.sleep(.15)
-        raise ValueError("Studio 工程载入超时 / Studio did not confirm the project load")
+        raise ValueError("Studio 项目载入超时 / Studio did not confirm the project load")
     except Exception as exc:
         if committed:
             raise ValueError("配色已写入 3MF，Studio 尚未确认在原窗口载入。 / Colors were saved to the 3MF. Studio has not confirmed the reload in the original window.") from exc
@@ -268,7 +358,7 @@ def _pick_file(target, file, key, commit=None):
         return buffer.value
 
     if not project_command(target, key, True):
-        raise ValueError("目标工程窗口未就绪。 / The destination project window is not ready.")
+        raise ValueError("目标项目窗口未就绪。 / The destination project window is not ready.")
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
         dialog = gui.GetForegroundWindow()
@@ -288,7 +378,7 @@ def _pick_file(target, file, key, commit=None):
                                 gui.PostMessage(dialog, wc.WM_COMMAND, 2, 0)
                             raise
                         if not gui.IsWindow(dialog) or gui.GetWindow(dialog, wc.GW_OWNER) != target.hwnd or field_value(field) != str(file):
-                            raise ValueError("工程对话框发生变化 / The project dialog changed")
+                            raise ValueError("项目对话框发生变化 / The project dialog changed")
                     gui.PostMessage(dialog, wc.WM_COMMAND, 1, gui.GetDlgItem(dialog, 1))
                     for _ in range(30):
                         if not gui.IsWindow(dialog) or not gui.IsWindowVisible(dialog):
@@ -296,7 +386,7 @@ def _pick_file(target, file, key, commit=None):
                         time.sleep(.08)
                     return False
         time.sleep(.08)
-    raise ValueError("工程文件对话框不可用，请检查 Studio 中待处理的修改或提示。 / The file picker is unavailable. Check Studio for pending edits or dialogs.")
+    raise ValueError("项目文件对话框不可用，请检查 Studio 中待处理的修改或提示。 / The file picker is unavailable. Check Studio for pending edits or dialogs.")
 
 
 def print_dialogs():

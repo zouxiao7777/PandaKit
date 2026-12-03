@@ -23,7 +23,7 @@ from editor import Editor
 import studio
 import workspace as ws
 
-VERSION = "0.8.60"
+VERSION = "0.8.61"
 
 
 class Home(QMainWindow):
@@ -87,7 +87,7 @@ class Home(QMainWindow):
         bar.addWidget(self.button("English","中文",lambda:self.language(not self.english)))
         layout.addLayout(bar)
         layout.addSpacing(14)
-        layout.addWidget(QLabel(self.t("Bambu Studio 工程","Bambu Studio project")))
+        layout.addWidget(QLabel(self.t("Bambu Studio 项目","Bambu Studio project")))
         row = QHBoxLayout()
         self.projects = QComboBox()
         self.projects.currentIndexChanged.connect(self.select_target)
@@ -97,9 +97,9 @@ class Home(QMainWindow):
         self.refresh()
         for zh,en,fn in [
             ("导入模型并配色…","Import and match colors…",lambda:self.choose("import")),
-            ("编辑 3MF 工程对象…","Recolor objects in a 3MF project…",lambda:self.choose("object")),
+            ("编辑 3MF 项目对象…","Recolor objects in a 3MF project…",lambda:self.choose("object")),
             ("打印配色核对…","Print color check…",lambda:self.choose("plate")),
-            ("Studio 工程自动保存…","Studio project AutoSave…",self.autosave)]:
+            ("Studio 项目自动保存…","Studio project AutoSave…",self.autosave)]:
             b = self.button(zh,en,fn)
             b.setMinimumHeight(37)
             layout.addWidget(b)
@@ -167,7 +167,12 @@ class Home(QMainWindow):
 
     def choose(self,kind):
         if kind=="object" and self.target and self.target.origin:
-            self.open_file(self.target.origin,"object")
+            current = studio.destination(studio.targets(), self.target)
+            if not current:
+                QMessageBox.information(self, "PandaKit", self.t("所选 Studio 项目已变化，请刷新后重新选择。",
+                    "The selected Studio project changed. Refresh and select it again."))
+                return
+            self.open_file(current.origin, "object", destination=current, studio_object_picker=True)
             return
         if kind=="plate" and self.target and self.target.session:
             codes = sorted((self.target.session/"Metadata").glob(f".{self.target.pid}.*.gcode"))
@@ -179,14 +184,14 @@ class Home(QMainWindow):
         if path:
             self.open_file(Path(path),kind)
 
-    def open_file(self,path,mode=None,*,destination=None):
+    def open_file(self,path,mode=None,*,destination=None,studio_object_picker=False):
         try:
             path = path.resolve(strict=True)
             if mode in ("plate","object"):
                 kind = mode
             else:
                 kind = "plate" if path.suffix.lower()==".gcode" else ws.model_kind(path)
-            editor = Editor(self,path,kind,destination or self.target)
+            editor = Editor(self,path,kind,destination or self.target, studio_object_picker=studio_object_picker)
             self.editors.add(editor)
             editor.show()
             self.recent = [str(path),*[f for f in self.recent if f!=str(path)]][:10]
@@ -232,37 +237,119 @@ class Home(QMainWindow):
         d.exec()
 
     def autosave(self):
-        item = self.target
-        if not item or not item.origin:
-            QMessageBox.information(self,"PandaKit",self.t("请先在 Studio 保存 3MF，然后刷新并在工作台选择该工程。",
-                "Save a 3MF in Studio, then refresh and select that project in the workspace."))
-            return
         d = QDialog(self)
-        d.setWindowTitle("AutoSave · "+item.origin.name)
+        d.setWindowTitle(self.t("项目自动保存", "Project AutoSave"))
         form = QFormLayout(d)
-        key = str(item.origin)
-        active = self.timers.get(key)
-        check = QCheckBox(self.t("定时保存已选工程","Save this project on a timer"))
-        check.setChecked(bool(active))
+        projects = QComboBox()
+        project_row = QHBoxLayout()
+        project_row.addWidget(projects, 1)
+        project_row.addWidget(self.button("刷新", "Refresh", lambda:refresh()))
+        form.addRow(self.t("当前项目", "Current project"), project_row)
+        open_project = self.button("打开当前项目", "Open current project", lambda:focus())
+        form.addRow(open_project)
+        check = QCheckBox(self.t("定时保存已选项目", "Save this project on a timer"))
         minutes = QSpinBox()
         minutes.setRange(1,43200)
-        minutes.setValue(active[1] if active else self.prefs.value("interval",5,type=int))
         form.addRow(check)
-        form.addRow(self.t("分钟","Minutes"),minutes)
-        form.addRow(self.button("立即保存","Save now",lambda:self.request_save(item,activate=True)))
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel)
-        buttons.accepted.connect(d.accept)
-        buttons.rejected.connect(d.reject)
+        form.addRow(self.t("分钟", "Minutes"), minutes)
+        save = self.button("立即保存项目", "Save project now", lambda:save_now())
+        form.addRow(save)
+        hint = QLabel()
+        hint.setWordWrap(True)
+        form.addRow(hint)
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         form.addRow(buttons)
-        if d.exec():
-            self.prefs.setValue("interval",minutes.value())
+        chosen = None
+        drafts = {}
+
+        def remember():
+            if chosen and chosen.origin:
+                minutes.interpretText()
+                drafts[chosen.identity] = check.isChecked(), minutes.value()
+
+        def select(index):
+            nonlocal chosen
+            remember()
+            chosen = projects.itemData(index) if index >= 0 else None
+            interval = self.intervals.get(str(chosen.origin)) if chosen and chosen.origin else None
+            settings = (interval is not None, interval or self.prefs.value("interval", 5, type=int))
+            enabled, amount = drafts.get(chosen.identity, settings) if chosen else settings
+            check.setChecked(enabled)
+            minutes.setValue(amount)
+            can_save = bool(chosen and chosen.origin)
+            for widget in (check, minutes, save, buttons.button(QDialogButtonBox.Ok)):
+                widget.setEnabled(can_save)
+            open_project.setEnabled(chosen is not None)
+            message = ""
+            if not chosen:
+                message = self.t("请选择正在运行的 Studio 项目。", "Select a running Studio project.")
+            elif not can_save:
+                message = self.t("新项目请先在 Studio 手动保存一次，然后刷新。",
+                                 "Save the new project in Studio once, then refresh.")
+            hint.setText(message)
+
+        def refresh(initial=False):
+            previous = self.target if initial else chosen
+            live = studio.targets()
+            current = studio.destination(live, previous) if previous or initial else None
+            projects.blockSignals(True)
+            projects.clear()
+            for item in live:
+                name = f"{item.title} · {item.pid}"
+                if not item.origin:
+                    name += self.t("（未保存）", " (unsaved)")
+                projects.addItem(name, item)
+                projects.setItemData(projects.count()-1, str(item.origin or item.title), Qt.ToolTipRole)
+            projects.setPlaceholderText(self.t("选择项目", "Select a project") if live else
+                                        self.t("没有正在运行的项目", "No running projects"))
+            projects.setCurrentIndex(live.index(current) if current else -1)
+            projects.blockSignals(False)
+            select(projects.currentIndex())
+
+        def current_target():
+            if chosen:
+                current = next((item for item in studio.targets() if item.identity == chosen.identity), None)
+                if current:
+                    return current
+            refresh()
+            hint.setText(self.t("所选项目已变化，请核对项目后再操作。", "The selected project changed. Check the project before continuing."))
+            return None
+
+        def focus():
+            item = current_target()
+            if item and not studio.focus(item):
+                hint.setText(self.t("无法切换到所选 Studio 窗口。", "Could not activate the selected Studio window."))
+
+        def save_now():
+            item = current_target()
+            if item and item.origin:
+                self.request_save(item, activate=True)
+                hint.setText(self.statusBar().currentMessage())
+
+        def apply():
+            item = current_target()
+            if not item or not item.origin:
+                return
+            key = str(item.origin)
+            minutes.interpretText()
+            count = minutes.value()
+            self.prefs.setValue("interval", count)
             if check.isChecked():
-                self.intervals[key] = minutes.value()
-                self.timers[key] = item,minutes.value(),time.monotonic()+minutes.value()*60
+                self.intervals[key] = count
+                active = self.timers.get(key)
+                if not active or active[0].identity != item.identity or active[1] != count:
+                    self.timers[key] = item, count, time.monotonic() + count*60
             else:
-                self.intervals.pop(key,None)
-                self.timers.pop(key,None)
-            self.prefs.setValue("projectIntervals",json.dumps(self.intervals))
+                self.intervals.pop(key, None)
+                self.timers.pop(key, None)
+            self.prefs.setValue("projectIntervals", json.dumps(self.intervals))
+            d.accept()
+
+        projects.currentIndexChanged.connect(select)
+        buttons.accepted.connect(apply)
+        buttons.rejected.connect(d.reject)
+        refresh(initial=True)
+        d.exec()
 
     def request_save(self,item,activate=False):
         try:

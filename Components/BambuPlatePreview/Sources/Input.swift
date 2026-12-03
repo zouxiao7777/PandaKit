@@ -73,7 +73,7 @@ func liveInputs()->[Input] {
         let codes=files.filter{$0.lastPathComponent.hasPrefix(".\(pid).") && $0.pathExtension=="gcode"}
         let pics=files.filter{$0.lastPathComponent.range(of:"^plate_[0-9]+[.]png$",options:.regularExpression) != nil}
         let origin=textFile(dir.appendingPathComponent("origin.txt")).map{URL(fileURLWithPath:$0)}
-        let name=origin.map{UIString(verbatim:$0.deletingPathExtension().lastPathComponent)} ?? UIString("未命名工程", "Untitled project")
+        let name=origin.map{UIString(verbatim:$0.deletingPathExtension().lastPathComponent)} ?? UIString("未命名项目", "Untitled project")
         for u in codes{
             guard let f=try? FileHandle(forReadingFrom:u) else{continue}
             let length=(try? f.seekToEnd()) ?? 0
@@ -104,6 +104,6 @@ func imported(_ url:URL)throws->[Input] {
         if path.hasSuffix(".gcode"),n<1500000000{codes[i]=path}
     }
     let nums=Set(codes.keys).union(pictures.keys).sorted()
-    guard !nums.isEmpty else{throw PreviewError("工程中没有盘面图或已切片的打印盘。", "The project contains no plate image or sliced plate.")}
+    guard !nums.isEmpty else{throw PreviewError("项目中没有盘面图或已切片的打印盘。", "The project contains no plate image or sliced plate.")}
     return nums.map{i in Input(url:url,label:UIString(url.lastPathComponent+" · 第 \(i) 盘",url.lastPathComponent+" · Plate \(i)"),pid:nil,origin:url,image:nil,member:codes[i],imageMember:pictures[i])}
 }

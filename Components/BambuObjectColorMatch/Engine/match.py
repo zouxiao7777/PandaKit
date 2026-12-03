@@ -673,7 +673,7 @@ def check_target(palette_dir, target, request, studio=None):
         checked.add(slot)
         expected = signature(source, slot)
         if expected is None or signature(current, slot) != expected:
-            raise ValueError(f"当前工程的 {slot} 号耗材与预览不同，请在耗材来源中选择目标工程并重新核对。 / Filament {slot} differs. Choose the destination project’s palette and review the mapping.")
+            raise ValueError(f"当前项目的 {slot} 号耗材与预览不同，请在耗材来源中选择目标项目并重新核对。 / Filament {slot} differs. Choose the destination project’s palette and review the mapping.")
         if expected[4]:
             components = source["filament_mixed_components"][slot-1].split(",")
             pending.update(int(value) for value in components if int(value) not in checked)

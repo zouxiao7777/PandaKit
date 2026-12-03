@@ -60,7 +60,7 @@ const messages = {
   readInstructions: ['正在等待读取此盘的耗材槽位。', 'Waiting for the filament assignments for this plate.'],
   noPlate: ['这份切片没有可确认的盘面原图。', 'No plate image is available for this slice.'],
   orbitHint: ['点模型查看该位置的耗材 · 点下方耗材突出其区域 · 拖动旋转 · 滚轮缩放 · 触控板双指平移，捏合缩放 · Shift 拖动平移', 'Click the model to identify a filament or a swatch to highlight its area. Drag to orbit, use the wheel to zoom, or Shift-drag to pan. On a trackpad, slide two fingers to pan or pinch to zoom.'],
-  photoHint: ['工程盘面原图 · 双指或拖动平移，捏合缩放', 'Original plate image · Scroll or drag to pan and pinch to zoom'],
+  photoHint: ['项目盘面原图 · 双指或拖动平移，捏合缩放', 'Original plate image · Scroll or drag to pan and pinch to zoom'],
   checkingMismatch: ['{slots} 的项目配色与所选耗材配色差异较明显。', 'The project and selected filament colors differ for {slots}.'],
   slotsRead: ['已读槽位颜色', 'Slot colors verified'],
   autoRead: ['窗口打开时自动复查', 'Updates while the print window is open'],
@@ -71,7 +71,7 @@ const messages = {
   filament: ['耗材 {id}', 'Filament {id}'],
   slot: ['槽 {id}', 'Slot {id}'],
   frame: ['点此放大位置', 'Zoom to region'],
-  toAMS: ['工程 → AMS', 'Project → AMS'],
+  toAMS: ['项目 → AMS', 'Project → AMS'],
   filaments: ['项目耗材', 'Project filaments'],
   unused: ['（切片外表面未使用）', ' (unused on the exterior)'],
   noMapping: ['当前切片有外表面耗材未取得所选耗材配色，请检查所选切片与截图。', 'Some exterior filaments have no slot color. Check that the screenshot matches the selected slice.'],
@@ -83,7 +83,7 @@ const messages = {
   focusedTitle: ['局部配色核对 · {mapping}', 'Detail color check · {mapping}'],
   exportTitle: ['打印前配色核对', 'Pre-print Color Check'],
   actualTitle: ['AMS 槽位配色', 'AMS Slot Colors'],
-  designTitle: ['工程预期配色', 'Expected Project Colors'],
+  designTitle: ['项目预期配色', 'Expected Project Colors'],
   legend: ['项目耗材编号 / 项目配色 → 所选耗材配色', 'Filament ID / project color → slot color']
 };
 

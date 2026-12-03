@@ -23,12 +23,13 @@ import workspace as ws
 class Editor(QMainWindow):
     done = Signal(object, object, object)
 
-    def __init__(self, home, source, kind, destination=None):
+    def __init__(self, home, source, kind, destination=None, *, studio_object_picker=False):
         super().__init__()
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.home, self.source, self.kind = home, source, kind
         self.t = home.t
         self.bound = destination
+        self.studio_object_picker = studio_object_picker
         self.pending_reload = None
         self.object_bound = destination if (kind == "object" and destination and destination.origin and
                                             destination.origin.resolve() == source.resolve()) else None
@@ -137,7 +138,11 @@ class Editor(QMainWindow):
 
     def open_objects(self, objects):
         self.send("objects", dict(objects=objects))
-        if len(objects) == 1:
+        if self.studio_object_picker:
+            self.job(lambda:studio.selected_object_ids(self.object_bound, objects),
+                     lambda ids:self.send("chooseProjectObjects", dict(ids=ids)),
+                     lambda _:self.send("chooseProjectObjects", dict(ids=[])))
+        elif len(objects) == 1:
             self.load_model([objects[0]["id"]])
         else:
             self.send("chooseProjectObjects")
@@ -164,7 +169,7 @@ class Editor(QMainWindow):
     def change_source(self, object_mode):
         if self.busy:
             return
-        path,_ = QFileDialog.getOpenFileName(self,self.t("选择工程" if object_mode else "选择模型",
+        path,_ = QFileDialog.getOpenFileName(self,self.t("选择项目" if object_mode else "选择模型",
             "Choose a project" if object_mode else "Choose a model"),str(self.source.parent),
             "3MF (*.3mf)" if object_mode else ws.MODEL_FILTER)
         if not path or not self.confirm_leave():
@@ -321,20 +326,20 @@ class Editor(QMainWindow):
     def save(self, action, msg):
         edit = self.kind=="object"
         if edit and msg.get("projectPath") != str(self.source):
-            self.send("error",dict(channel="export",message=self.t("工程已更换，请重试。","The project changed. Try again.")))
+            self.send("error",dict(channel="export",message=self.t("项目已更换，请重试。","The project changed. Try again.")))
             return
         if action == "add" and not edit:
             self.list_sources()
             target = self.target
             if not target or target.identity != msg.get("targetID"):
-                self.send("error",dict(channel="export",message=self.t("请重新选择目标工程。","Select the destination project again.")))
+                self.send("error",dict(channel="export",message=self.t("请重新选择目标项目。","Select the destination project again.")))
                 return
             self.send("adding")
             def deliver():
                 file, palette, request = self.session.model_for_project(msg,target.config)
                 current = next((p for p in studio.targets() if p.identity == target.identity), None)
                 if not current or not current.config:
-                    raise ValueError(self.t("目标工程已关闭或切换。","The destination closed or changed."))
+                    raise ValueError(self.t("目标项目已关闭或切换。","The destination closed or changed."))
                 ws.match.check_target(palette,current.config,request,self.session.studio)
                 return studio.import_model(current,file)
             self.job(deliver, lambda confirmed:self.send("sent" if confirmed else "checkStudio",dict(target=target.title)),

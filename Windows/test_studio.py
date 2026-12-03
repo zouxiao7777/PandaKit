@@ -17,6 +17,73 @@ import win32gui as gui
 import studio
 
 
+def exercise_panel():
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QPushButton, QSpinBox
+    import main
+
+    app = QApplication.instance() or QApplication([])
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory)
+        first, second, unsaved = [studio.Target(i, i, 1., name + " - BambuStudio",
+            (path / (name + ".3mf")) if i < 3 else None, None, path / name)
+            for i, name in enumerate(("A", "B", "Untitled"), start=1)]
+        available = [first, second, unsaved]
+        prefs = QSettings(str(path/"settings.ini"), QSettings.IniFormat)
+        prefs.setValue("language", "en")
+        prefs.setValue("projectIntervals", json.dumps({str(first.origin): 9}))
+        with patch.object(main, "QSettings", return_value=prefs), patch.object(studio, "targets", side_effect=lambda:list(available)):
+            home = main.Home()
+            original = home.timers[str(first.origin)]
+            def inspect(dialog):
+                projects = dialog.findChild(QComboBox)
+                check = dialog.findChild(QCheckBox)
+                minutes = dialog.findChild(QSpinBox)
+                buttons = dialog.findChild(QDialogButtonBox)
+                def button(text):
+                    return next(b for b in dialog.findChildren(QPushButton) if b.text()==text)
+                assert projects.count()==3 and projects.currentData()==first and minutes.value()==9
+                projects.setCurrentIndex(1)
+                check.setChecked(True)
+                minutes.setValue(13)
+                available.reverse()
+                button("Refresh").click()
+                assert projects.currentData()==second and check.isChecked() and minutes.value()==13
+                projects.setCurrentIndex(0)
+                assert projects.currentData()==unsaved and not button("Save project now").isEnabled()
+                assert not buttons.button(QDialogButtonBox.Ok).isEnabled()
+                button("Open current project").click()
+                projects.setCurrentIndex(1)
+                assert minutes.value()==13 and check.isChecked()
+                button("Save project now").click()
+                buttons.button(QDialogButtonBox.Ok).click()
+                return dialog.result()
+
+            with patch.object(studio, "focus", return_value=True) as focus, patch.object(studio, "save", return_value=True) as save:
+                with patch.object(QDialog, "exec", inspect):
+                    home.autosave()
+                focus.assert_called_once_with(unsaved)
+                save.assert_called_once_with(second, True)
+            assert home.timers[str(first.origin)] == original
+            assert home.timers[str(second.origin)][:2] == (second, 13)
+            assert json.loads(prefs.value("projectIntervals")) == {str(first.origin):9, str(second.origin):13}
+
+            def stale(dialog):
+                projects = dialog.findChild(QComboBox)
+                projects.setCurrentIndex(1)
+                available.remove(second)
+                buttons = dialog.findChild(QDialogButtonBox)
+                buttons.button(QDialogButtonBox.Ok).click()
+                assert projects.currentIndex() == -1 and not buttons.button(QDialogButtonBox.Ok).isEnabled()
+                buttons.button(QDialogButtonBox.Cancel).click()
+                return dialog.result()
+            with patch.object(QDialog, "exec", stale):
+                home.autosave()
+            assert home.timers[str(second.origin)][:2] == (second,13)
+            home.close()
+    print("PASS AutoSave project switching, unsaved focus, refresh drafts, scoped save, timer and stale target")
+
+
 def exercise():
     events = []
     imported = []
@@ -87,8 +154,34 @@ def exercise():
                 gui.PumpWaitingMessages()
                 assert events==[(hwnd,101)], events
                 gui.EnableWindow(hwnd,False)
-                assert not studio.save(target)
+                assert not studio.save(target) and not studio.focus(target)
                 gui.EnableWindow(hwnd,True)
+                objects = [dict(id="1",name="Tower"), dict(id="2",name="Lantern")]
+                assert studio.selected_object_ids(target, objects[:1]) == ["1"]
+                assert studio.match_object_rows(objects, ["Lantern", "Tower"]) == ["1", "2"]
+                assert not studio.match_object_rows(objects, ["Lantern", "unrecognized"])
+                assert not studio.match_object_rows(objects + [dict(id="3",name="Tower")], ["Tower"])
+                # Read an actual selected row from a native Win32 object tree.
+                import commctrl
+                import win32gui_struct
+                gui.InitCommonControls()
+                tree = gui.CreateWindow("SysTreeView32", "", win32con.WS_CHILD | win32con.WS_VISIBLE,
+                                        4, 4, 160, 100, hwnd, 601, instance, None)
+                try:
+                    for obj in objects:
+                        item, extra = win32gui_struct.PackTVINSERTSTRUCT(commctrl.TVI_ROOT, commctrl.TVI_LAST,
+                            (None, None, None, obj["name"], None, None, None, None))
+                        node = gui.SendMessage(tree, commctrl.TVM_INSERTITEMW, 0, item)
+                        assert node
+                    assert gui.SendMessage(tree, commctrl.TVM_SELECTITEM, commctrl.TVGN_CARET, node)
+                    with ThreadPoolExecutor(1) as pool:
+                        read = pool.submit(studio.selected_object_ids, target, objects)
+                        while not read.done():
+                            gui.PumpWaitingMessages()
+                            time.sleep(.01)
+                        assert read.result() == ["2"], "UI Automation did not read the selected Win32 tree item"
+                finally:
+                    gui.DestroyWindow(tree)
                 # Use the OS file picker used by wxWidgets. Hosted runners may
                 # not grant the test process interactive foreground permission.
                 def dialog():
@@ -143,3 +236,4 @@ def exercise():
 
 if __name__=="__main__":
     exercise()
+    exercise_panel()

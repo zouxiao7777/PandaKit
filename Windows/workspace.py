@@ -170,7 +170,7 @@ class ColorSession:
 
     def model_for_project(self, msg, config):
         if not config or msg["palette"] != self.palette.name or msg["group"] != self.groups.name:
-            raise ValueError("目标工程或耗材已变化，请刷新。 / Refresh the destination project and filaments.")
+            raise ValueError("目标项目或耗材已变化，请刷新。 / Refresh the destination project and filaments.")
         out = folder(self.root)
         request = out / "request.json"
         project.dump(request, msg)
@@ -194,7 +194,7 @@ def plates(source):
                  if (m := re.fullmatch(r"Metadata/plate_([1-9][0-9]*)\.gcode", f.filename))
                  and 0 < f.file_size <= 1_500_000_000}
     if not items:
-        raise ValueError("此工程没有切片。请在 Studio 导出已切片打印盘。 / Export a sliced plate from Studio.")
+        raise ValueError("此项目没有切片。请在 Studio 导出已切片打印盘。 / Export a sliced plate from Studio.")
     return dict(sorted(items.items(), key=lambda row: int(row[0])))
 
 

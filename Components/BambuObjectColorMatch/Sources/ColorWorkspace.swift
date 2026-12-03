@@ -341,7 +341,7 @@ final class ColorWorkspace {
 
   private func checkPalette(_ engine: Engine, _ palette: URL, _ project: StudioProject, _ request: URL) throws {
     guard let source = project.config else {
-      throw Failure(app.t("请刷新当前工程的耗材。", "Refresh the project filaments."))
+      throw Failure(app.t("请刷新当前项目的耗材。", "Refresh the project filaments."))
     }
     try engine.match(["check-target", palette.path, source.path, request.path] + project.presetReader())
   }
@@ -458,7 +458,7 @@ final class ColorWorkspace {
             else {
               throw Failure(
                 self.app.t(
-                  "目标工程已关闭或切换，请刷新工程列表。", "The target project changed. Refresh the project list."))
+                  "目标项目已关闭或切换，请刷新项目列表。", "The target project changed. Refresh the project list."))
             }
             try self.checkPalette(engine, writingPalette, current, request)
             let delivered = try StudioImport.send(destination, to: current.pid)
@@ -494,7 +494,7 @@ final class ColorWorkspace {
         error(
           Failure(
             app.t(
-              "请切到目标 Studio 工程，再返回助手核对工程名。",
+              "请切到目标 Studio 项目，再返回助手核对项目名。",
               "Activate the destination Studio project, then return and check its name.")), "export"
         )
         return
@@ -519,7 +519,7 @@ final class ColorWorkspace {
       }).contains(dest.resolvingSymlinksInPath().standardizedFileURL) {
         self.error(
           Failure(
-            self.app.t("请选择新的文件名以保留来源工程。", "Choose a new filename to keep the source project.")),
+            self.app.t("请选择新的文件名以保留来源项目。", "Choose a new filename to keep the source project.")),
           "export")
       } else {
         write(dest, to: nil)
@@ -561,18 +561,18 @@ final class ColorWorkspace {
       panel.beginSheetModal(for: app.window) { response in
         guard response == .OK, let url = panel.url else { return }
         guard url.resolvingSymlinksInPath().standardizedFileURL != source.resolvingSymlinksInPath().standardizedFileURL else {
-          self.error(Failure(self.app.t("请给工程副本选择新的文件名。", "Choose a new filename for the copy.")), "export")
+          self.error(Failure(self.app.t("请给项目副本选择新的文件名。", "Choose a new filename for the copy.")), "export")
           return
         }
         write(to: url)
       }
     } else {
       let alert = NSAlert()
-      alert.messageText = app.t("将所选对象的配色保存回工程？", "Save this object’s colors to the project?")
+      alert.messageText = app.t("将所选对象的配色保存回项目？", "Save this object’s colors to the project?")
       alert.informativeText = source.path + "\n" + app.t(
-        "会在工程旁保留备份。请先在 Studio 保存最新编辑，写入后重新打开工程。",
+        "会在项目旁保留备份。请先在 Studio 保存最新编辑，写入后重新打开项目。",
         "A backup will be kept alongside the project. Save pending Studio edits first, then reopen the project after applying.")
-      alert.addButton(withTitle: app.t("保存回工程", "Save to project"))
+      alert.addButton(withTitle: app.t("保存回项目", "Save to project"))
       alert.addButton(withTitle: app.t("取消", "Cancel"))
       alert.beginSheetModal(for: app.window) { if $0 == .alertFirstButtonReturn { write(to: source) } }
     }
@@ -608,7 +608,7 @@ final class ColorWorkspace {
         loadPalette(source, title: source.deletingPathExtension().lastPathComponent, menuID: "object")
       }
     case "project":
-      panel(["3mf"], app.t("选择提供耗材的工程", "Choose a project for its filaments")) { url in
+      panel(["3mf"], app.t("选择提供耗材的项目", "Choose a project for its filaments")) { url in
         if self.app.canLeave() { self.followsTarget = false; self.loadPalette(url, title: url.lastPathComponent) }
       }
     case "live":
@@ -624,7 +624,7 @@ final class ColorWorkspace {
           followsTarget = false
           loadPalette(source, title: title(other), studio: other)
         } else {
-          error(Failure(app.t("该工程的耗材尚未就绪。", "This project's filaments are unavailable.")), "source")
+          error(Failure(app.t("该项目的耗材尚未就绪。", "This project's filaments are unavailable.")), "source")
         }
       }
     case "default":
@@ -659,7 +659,7 @@ private extension StudioProject {
   func presetReader() throws -> [String] {
     guard config?.pathExtension == "studio-presets" else { return [] }
     guard let app = NSRunningApplication(processIdentifier: pid), isStudio(app), let url = app.bundleURL else {
-      throw Failure("Studio 工程已关闭 / Studio project closed")
+      throw Failure("Studio 项目已关闭 / Studio project closed")
     }
     return [url.path]
   }

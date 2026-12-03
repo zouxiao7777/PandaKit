@@ -87,7 +87,7 @@ def match_objects(source, out, studio, current, current_rows, req):
         (color, _), = predictions([(parts, weights)], rows, table)
         mapping[i] = assign_recipe(parts, weights, color)
         if mapping[i] is None:
-            raise ValueError("工程已达混色数量上限。 / Mixed filament limit reached.")
+            raise ValueError("项目已达混色数量上限。 / Mixed filament limit reached.")
         locked[i] = True
     for i, target in enumerate(targets):
         if locked[i] or ("pinned" not in target and "keep" not in target):

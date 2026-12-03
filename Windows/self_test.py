@@ -75,21 +75,25 @@ def exercise(home, report):
             const wheel = (dx, dy) => $('model').dispatchEvent(new WheelEvent('wheel', {
                 deltaX: dx, deltaY: dy, altKey: true, cancelable: true
             }))
-            if (!$('colorRangeMode').checked || !$('boundaryPanel').hidden) return false
-            wheel(0, 64)
+            const method = $('pickRangeMode')
+            const choose = mode => { method.value = mode; method.dispatchEvent(new Event('change')) }
+            if (method.value !== 'color' || !$('boundaryPanel').hidden) return false
+            wheel(0, -64)
             const adjusted = color.valueAsNumber
             if (adjusted <= colorStart || edge.valueAsNumber !== edgeStart) return false
-            $('boundaryRangeMode').click()
+            choose('boundary')
             wheel(64, 0)
             if (edge.valueAsNumber !== edgeStart || !$('precisionPanel').hidden) return false
-            wheel(0, 64)
+            wheel(0, -64)
             if (color.valueAsNumber !== adjusted || edge.valueAsNumber <= edgeStart) return false
             if (!$('sameColorControl').hidden) return false
-            $('brushMode').click()
+            choose('brush')
             const brush = $('brushDiameter'), diameter = brush.valueAsNumber
-            wheel(0, 64)
+            wheel(0, -64)
             if ($('brushPanel').hidden || brush.valueAsNumber <= diameter ||
                 !$('boundaryPanel').hidden || !$('sameColorControl').hidden) return false
+            wheel(0, 64)
+            if (brush.valueAsNumber !== diameter) return false
             const box = canvas.getBoundingClientRect()
             let hit, face
             for (let y = 1; y < 12 && !hit; y++) for (let x = 1; x < 12 && !hit; x++) {

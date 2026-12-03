@@ -6,13 +6,13 @@ enum SaveResult {
         switch self {
         case .paused: return english ? "AutoSave is paused." : "自动保存已暂停。"
         case .busy: return english ? "Studio is busy. Saving will be retried." : "正在编辑或有对话框，稍后再试。"
-        case .unsaved: return english ? "Save this project manually once first." : "新工程请先手动保存一次。"
-        case .clean: return english ? "All changes are saved." : "工程没有待保存的修改。"
+        case .unsaved: return english ? "Save this project manually once first." : "新项目请先手动保存一次。"
+        case .clean: return english ? "All changes are saved." : "项目没有待保存的修改。"
         case .dispatched: return english ? "Saving…" : "正在保存…"
         case .confirmed: return english ? "Saved" : "已保存"
         case .unconfirmed: return english ? "Check the save result in Studio." : "请回 Studio 确认保存结果。"
-        case .unavailable: return english ? "Open an editable Studio project." : "请打开可编辑的 Studio 工程。"
-        case .permission: return english ? "Allow PandaKit in Accessibility to save projects." : "请在系统的「辅助功能」设置中允许 PandaKit 保存工程。"
+        case .unavailable: return english ? "Open an editable Studio project." : "请打开可编辑的 Studio 项目。"
+        case .permission: return english ? "Allow PandaKit in Accessibility to save projects." : "请在系统的「辅助功能」设置中允许 PandaKit 保存项目。"
         case .legacy: return english ? "The existing AutoSave extension handles this window’s timer." : "当前窗口由已有的自动保存扩展计时。"
         }
     }

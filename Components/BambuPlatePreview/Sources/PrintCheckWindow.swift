@@ -102,7 +102,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
                 return other.slots==h.slots && other.colors==h.colors && abs(w-target)<0.15
             }
             guard possible.count==1,possible.first?.id==item.id else {
-                fail(UIString("同一工程有无法区分的切片。请在 Studio 核对并更换这个任务的槽位。","Several plates in this project have indistinguishable slices. Change this job’s slots in Studio."));return
+                fail(UIString("同一项目有无法区分的切片。请在 Studio 核对并更换这个任务的槽位。","Several plates in this project have indistinguishable slices. Change this job’s slots in Studio."));return
             }
         }
         let editor=PrintMappingEditor(pid:pid,windowID:id,header:h,slice:item.url,modified:date,taskName:name,
@@ -158,7 +158,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
     }
     private var sliceRendered = false
     private let permissionHint = UIString("macOS 拒绝了 PandaKit 的录屏请求。在系统设置中允许当前安装的 PandaKit，按系统提示重新打开，再点「读取耗材」。", "macOS denied screen recording for PandaKit. Allow the installed app in System Settings, reopen it if requested, then click Read filaments.")
-    private let waitingForJob = UIString("正在显示项目配色。在这个工程点「打印单盘」打开「发送打印任务」，槽位会自动更新。", "Showing project colors. Open Print Plate in this project. Its AMS assignments will appear automatically.")
+    private let waitingForJob = UIString("正在显示项目配色。在这个项目点「打印单盘」打开「发送打印任务」，槽位会自动更新。", "Showing project colors. Open Print Plate in this project. Its AMS assignments will appear automatically.")
     var pendingStudio:pid_t?
     var onClose:(() -> Void)?
     var all:[Input]{extra+live}
@@ -311,7 +311,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
                 if let member=item.imageMember{_ = try run("/usr/bin/unzip",["-p",item.url.path,member],to:img);data["plate"]=base+"plate.png"}
                 var u=item.url
                 if let member=item.member{u=dir.appendingPathComponent("plate.gcode");_ = try run("/usr/bin/unzip",["-p",item.url.path,member],to:u)}
-                guard u.pathExtension=="gcode" else{throw PreviewError("此工程没有已切片路径。在 Studio 切片后刷新，或打开导出的 .gcode.3mf。", "This project has no sliced toolpaths. Slice it in Studio and refresh, or open an exported .gcode.3mf.")}
+                guard u.pathExtension=="gcode" else{throw PreviewError("此项目没有已切片路径。在 Studio 切片后刷新，或打开导出的 .gcode.3mf。", "This project has no sliced toolpaths. Slice it in Studio and refresh, or open an exported .gcode.3mf.")}
                 let before=mtime(u);h=try Header(u)
                 _ = try run(helper.path,[u.path,dir.appendingPathComponent("paths.bin").path])
                 guard before==mtime(u) else{throw PreviewError("切片正在更新，请完成后刷新。", "The slice is being updated. Refresh once slicing is complete.")}
@@ -326,7 +326,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         }
     }
     func mapImage(_ u:URL,source:String,date:String, windowID:CGWindowID?=nil, taskName:String=""){
-        guard let h=header else{notice(UIString("请先选择已完成切片的工程。", "Select a completed slice first."));return}
+        guard let h=header else{notice(UIString("请先选择已完成切片的项目。", "Select a completed slice first."));return}
         let k=token,request=UUID();mapRequest=request;call("mapPending",UIString("正在核对耗材卡…", "Checking filament cards…").payload)
         DispatchQueue.global(qos:.userInitiated).async{
             do{
@@ -350,7 +350,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         }
     }
     @MainActor func capture(quiet:Bool=false){
-        guard let pid=selected?.pid else{notice(UIString("请选择运行中工程的切片，并打开该盘的发送窗口。", "Select a slice from a running Studio project and open its send dialog."));return}
+        guard let pid=selected?.pid else{notice(UIString("请选择运行中项目的切片，并打开该盘的发送窗口。", "Select a slice from a running Studio project and open its send dialog."));return}
         guard !editInProgress,!lastScan else{return};lastScan=true
         let k=token
         if !quiet{lastPrinterRead = .distantPast;captureDenied=false;lastImageHash=nil;call("mapPending",UIString("正在读取 Bambu Studio 发送窗口…", "Reading the Bambu Studio print window…").payload)}
@@ -371,7 +371,7 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
                     }
                 }
                 guard windows.count == 1 else {
-                    let message = windows.isEmpty ? waitingForJob : UIString("此工程有多个发送窗口。请保留要核对的任务后重试。","This project has multiple print windows. Keep the one to check open and retry.")
+                    let message = windows.isEmpty ? waitingForJob : UIString("此项目有多个发送窗口。请保留要核对的任务后重试。","This project has multiple print windows. Keep the one to check open and retry.")
                     lastImageHash=nil;mapRequest=UUID()
                     call("mapFailed",message.payload)
                     exportError(message.value)

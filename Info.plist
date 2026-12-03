@@ -17,7 +17,7 @@
 <key>SUFeedURL</key><string>https://raw.githubusercontent.com/zouxiao7777/PandaKit/main/Updates/stable.xml</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSScreenCaptureUsageDescription</key><string>PandaKit 读取当前 Bambu Studio 窗口中的对象名称或打印任务耗材卡，用于对象配色和打印配色核对。</string>
-<key>NSAppleEventsUsageDescription</key><string>PandaKit 将已配色模型添加到所选 Bambu Studio 工程。</string>
+<key>NSAppleEventsUsageDescription</key><string>PandaKit 将已配色模型添加到所选 Bambu Studio 项目。</string>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>3MF Project</string><key>CFBundleTypeRole</key><string>Editor</string>
 <key>LSHandlerRank</key><string>Alternate</string><key>CFBundleTypeExtensions</key><array><string>3mf</string></array>

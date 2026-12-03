@@ -107,7 +107,7 @@ final class AutoSave: NSObject {
         let stack = NSStackView()
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 13
         stack.edgeInsets = NSEdgeInsets(top:20,left:22,bottom:20,right:22)
-        enabled = NSButton(checkboxWithTitle: english ? "Enable timed project saving" : "启用工程定时保存", target:nil, action:nil)
+        enabled = NSButton(checkboxWithTitle: english ? "Enable timed project saving" : "启用项目定时保存", target:nil, action:nil)
         enabled.state = s["enabled"] as? Bool == true ? .on : .off
         stack.addArrangedSubview(enabled)
         amount = NSTextField(string: (s["amount"] as? NSNumber)?.stringValue ?? "3")
@@ -118,11 +118,11 @@ final class AutoSave: NSObject {
         unit = NSPopUpButton(); unit.addItems(withTitles:english ? ["Minutes","Hours"] : ["分钟","小时"])
         unit.selectItem(at:s["unit"] as? String == "hours" ? 1:0)
         stack.addArrangedSubview(NSStackView(views:[NSTextField(labelWithString: english ? "Every" : "每"),amount,unit]))
-        let hint = NSTextField(wrappingLabelWithString:english ? "Save a new project once first. AutoSave waits during dialogs or text entry." : "新工程请先手动保存一次。有对话框或正在输入文字时会推迟保存。")
+        let hint = NSTextField(wrappingLabelWithString:english ? "Save a new project once first. AutoSave waits during dialogs or text entry." : "新项目请先手动保存一次。有对话框或正在输入文字时会推迟保存。")
         hint.preferredMaxLayoutWidth = 408; stack.addArrangedSubview(hint)
         message = NSTextField(wrappingLabelWithString:AXIsProcessTrusted() ? (pid.flatMap{status[$0]} ?? (english ? "Ready" : "就绪")) : SaveResult.permission.title(english))
         message.preferredMaxLayoutWidth = 408; stack.addArrangedSubview(message)
-        let now = NSButton(title:english ? "Save project now" : "立即保存工程", target:self, action:#selector(saveNow))
+        let now = NSButton(title:english ? "Save project now" : "立即保存项目", target:self, action:#selector(saveNow))
         now.isEnabled = pid != nil
         let buttons = NSStackView(views:[now])
         if !AXIsProcessTrusted() {

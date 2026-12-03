@@ -324,7 +324,7 @@ def prepare(src, object_id, mesh, grouping, palette):
         session.update(object=selected[0], prefix=selected[0]["prefix"], geometry=selected[0]["geometry"])
     project.dump(mesh / "session.json", session)
     if project.fingerprint(src) != session["hash"]:
-        project.fail("读取期间工程发生变化，请重新打开", "Project changed while loading. Reopen it")
+        project.fail("读取期间项目发生变化，请重新打开", "Project changed while loading. Reopen it")
 
 
 def project_filaments(original, source, choices):
@@ -357,7 +357,7 @@ def project_filaments(original, source, choices):
             chosen = next((n for n, (cfg, i, _) in enumerate(slots, 1) if signature(cfg, i) == key), None)
         if chosen is None:
             if len(slots) >= 128:
-                raise ValueError("工程耗材数量已达上限 / Project filament limit reached")
+                raise ValueError("项目耗材数量已达上限 / Project filament limit reached")
             slots.append((donors, index, None))
             chosen = len(slots)
         resolved[slot] = chosen

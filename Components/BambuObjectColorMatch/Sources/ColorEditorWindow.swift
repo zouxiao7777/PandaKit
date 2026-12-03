@@ -333,7 +333,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     guard !saving else { return }
     let p = NSOpenPanel()
     p.allowedContentTypes = [UTType(filenameExtension: "3mf")!]
-    p.title = t("打开已保存的 Bambu 工程", "Open a saved Bambu project")
+    p.title = t("打开已保存的 Bambu 项目", "Open a saved Bambu project")
     p.beginSheetModal(for: window) { r in
       if r == .OK, let u = p.url, self.canLeave() {
         self.load(u)
@@ -363,8 +363,8 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
       present()
       if selected != nil {
         let alert = NSAlert()
-        alert.messageText = t("请先保存并选中目标工程", "Save and select the target project")
-        alert.informativeText = t("在 Studio 将当前工程保存为可编辑的 3MF，然后选中模型，再次打开「调整所选对象配色」。",
+        alert.messageText = t("请先保存并选中目标项目", "Save and select the target project")
+        alert.informativeText = t("在 Studio 将当前项目保存为可编辑的 3MF，然后选中模型，再次打开「调整所选对象配色」。",
                                   "Save the current Studio project as an editable 3MF, select the model and open Recolor Selected Object again.")
         alert.beginSheetModal(for: window)
       } else { openPanel() }
