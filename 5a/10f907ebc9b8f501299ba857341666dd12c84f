@@ -1,0 +1,41 @@
+Components/BambuObjectColorMatch/Tests/test_local_selection.js
+  s_7c75be6f3b0967::t_bb91808ac34546 24-144
+Components/BambuObjectColorMatch/Web/import.css
+  s_7c75be6f3b0967::t_8e9d312b9bf1bb 377-383,628,630-633,639
+Components/BambuObjectColorMatch/Web/import.html
+  s_7c75be6f3b0967::t_9b212ec4955579 80-81,84,89,97-105
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_a9cae93636c763 33-40,223,243-249,252,268-269,276,314-321,359-364,366,407-450,452-453,537-538,1449-1452,1846-1847,1850-1852,1856,1915,1964,1970
+Components/BambuObjectColorMatch/Web/local-selection.js
+  s_7c75be6f3b0967::t_c9e237c1df8fb5 14,17,33-77,81-82,87,100,105,165-288,331-375
+Components/BambuObjectColorMatch/Web/mesh.js
+  s_7c75be6f3b0967::t_0a01a7ad2139c5 11-12,32,106,159-190,192-193,195-196,206-209,212,215-219,236-244,255-262,280,294-307,311,336,426-429,439-440,442,446,534-693,703,707-710,735,759,772,779,783,785-799
+README.en.md
+  s_7c75be6f3b0967::t_417e7842f3c70e 3,5,28,65-66,77,81-83
+README.md
+  s_7c75be6f3b0967::t_e790d1dd81f96e 3,5,28,65-66,77,81-83
+Windows/README.md
+  s_7c75be6f3b0967::t_9a365f32953477 3,9,19
+Windows/installer.iss
+  s_7c75be6f3b0967::t_b44be632534e4a 4,14
+Windows/main.py
+  s_7c75be6f3b0967::t_9f54168f4ddc42 26
+Windows/self_test.py
+  s_7c75be6f3b0967::t_e5b4d96ab21c3f 87-109,111,117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "5a10f907ebc9b8f501299ba857341666dd12c84f",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
