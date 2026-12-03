@@ -77,23 +77,20 @@
                 <button id="clearModels" data-t="clearSelection"></button>
               </div>
               <div id="precisionControl" hidden>
-                <div class="pickAxes">
-                  <span class="pickTop" data-t="smoothEdge"></span><span class="pickLeft" data-t="rough"></span>
-                  <div id="pickPlane" role="group" tabindex="0" aria-describedby="precisionReadout boundaryReadout">
-                    <div class="pickGuideX"></div><div class="pickGuideY"></div>
-                    <div id="precision" class="pickAxis" role="slider" tabindex="0" aria-orientation="horizontal"
-                         aria-valuemin="0" aria-valuemax="100" aria-valuenow="70" aria-labelledby="precisionLabel"><i></i></div>
-                    <div id="boundary" class="pickAxis" role="slider" tabindex="0" aria-orientation="vertical"
-                         aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-labelledby="boundaryLabel"><i></i></div>
-                    <i id="pickPoint"></i>
+                <div class="pickRangeChoice">
+                  <div class="pickRangeModes" id="pickRangeModes" role="radiogroup">
+                    <label><input type="radio" name="pickRangeMode" id="colorRangeMode" checked><span data-t="colorRange"></span></label>
+                    <label><input type="radio" name="pickRangeMode" id="boundaryRangeMode"><span data-t="boundaryRange"></span></label>
                   </div>
-                  <span class="pickRight" data-t="fine"></span><span class="pickBottom" data-t="clearEdge"></span>
+                  <small id="pickRangeShortcut"></small>
                 </div>
-                <div class="pickReadouts">
-                  <div id="precisionReadout"><strong id="precisionLabel" data-t="precision"></strong><output id="precisionValue"></output></div>
-                  <small id="precisionShortcut"></small>
-                  <div id="boundaryReadout"><strong id="boundaryLabel" data-t="boundary"></strong><output id="boundaryValue"></output></div>
-                  <small id="boundaryShortcut"></small>
+                <div class="pickRangePanel" id="precisionPanel">
+                  <div><label for="precision" data-t="precision"></label> <output id="precisionValue" for="precision">70</output></div>
+                  <div class="pickRangeScale"><span data-t="broad"></span><input id="precision" type="range" min="0" max="100" step="1" value="70" aria-describedby="pickRangeShortcut"><span data-t="fine"></span></div>
+                </div>
+                <div class="pickRangePanel" id="boundaryPanel" hidden>
+                  <div><label for="boundary" data-t="boundary"></label> <output id="boundaryValue" for="boundary">50</output></div>
+                  <div class="pickRangeScale"><span data-t="smoothEdge"></span><input id="boundary" type="range" min="0" max="100" step="1" value="50" aria-describedby="pickRangeShortcut"><span data-t="clearEdge"></span></div>
                 </div>
               </div>
               <div id="draftControls" hidden>
@@ -176,7 +173,7 @@
             </div>
       <button id="back" data-t="back" hidden></button><button id="next" class="primary" data-t="next"></button><button id="save" data-t="save" disabled></button><button id="add" class="primary" data-t="add" disabled></button>
     </footer>
-    <dialog id="chooseObjectsDialog" class="objectDialog" aria-labelledby="chooseObjectsTitle">
+    <dialog id="chooseObjectsDialog" class="objectDialog" aria-labelledby="chooseObjectsTitle" autofocus>
       <form method="dialog"><h2 id="chooseObjectsTitle"></h2><div id="chooseObjectsList"></div>
         <div class="dialogActions"><button value="cancel" data-t="cancel" type="submit" formnovalidate></button><button id="acceptObjects" value="apply" class="primary" data-t="confirm"></button></div>
       </form>

@@ -1,27 +1,28 @@
-import AppKit
+import Foundation
 
 @main struct StudioServiceTests {
-    @MainActor static func main() throws {
-        NSApplication.shared.setActivationPolicy(.accessory)
+    static func main() throws {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-        let info = try Data(contentsOf: root.appendingPathComponent("Info.plist"))
+        let contents = CommandLine.arguments.dropFirst().first.map { URL(fileURLWithPath: $0) }
+        let resources = contents?.appendingPathComponent("Resources") ?? root.appendingPathComponent("Assets")
+        let info = try Data(contentsOf: (contents ?? root).appendingPathComponent("Info.plist"))
         let plist = try PropertyListSerialization.propertyList(from: info, format: nil) as! [String: Any]
         let services = plist["NSServices"] as! [[String: Any]]
         precondition(plist["CFBundleDevelopmentRegion"] as? String == "en")
-        precondition(services.compactMap { $0["NSUserData"] as? String } == ["home","import","edit","check","autosave"])
+        precondition(services.count == 1)
+        let service = services[0]
+        precondition(service["NSMenuItem"] as? [String: String] == ["default": "PandaKit"])
+        precondition(service["NSPortName"] as? String == "PandaKit")
+        precondition(service["NSMessage"] as? String == "openStudioTool")
+        precondition(service["NSUserData"] as? String == "home")
+        let context = service["NSRequiredContext"] as! [String: [String]]
+        precondition(Set(context["NSApplicationIdentifier"] ?? []) == ["com.bambulab.bambu-studio", "local.pandakit.studio"])
+
         for language in ["en", "zh-Hans"] {
-            let data = try Data(contentsOf: root.appendingPathComponent("Assets/\(language).lproj/ServicesMenu.strings"))
+            let data = try Data(contentsOf: resources.appendingPathComponent("\(language).lproj/ServicesMenu.strings"))
             let titles = try PropertyListSerialization.propertyList(from: data, format: nil) as! [String: String]
-            let expected = language == "en" ? ["Home","Import and Match Colors","Recolor Selected Object","Print Check","AutoSave"]
-                : ["首页","导入并配色","调整选择对象配色","打印核对","自动保存"]
-            for (service, command) in zip(services, expected) {
-                let key = (service["NSMenuItem"] as! [String: String])["default"]!
-                precondition(titles[key] == "Pandakit-" + command)
-                precondition(service["NSMessage"] as? String == "openStudioTool")
-                let context = service["NSRequiredContext"] as! [String: [String]]
-                precondition(context["NSApplicationIdentifier"]?.contains("com.bambulab.bambu-studio") == true)
-            }
+            precondition(titles == ["PandaKit": "PandaKit"])
         }
-        print("PASS five direct, localized Studio services")
+        print("PASS single PandaKit home service in Studio, English and Simplified Chinese")
     }
 }

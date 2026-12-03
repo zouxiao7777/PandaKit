@@ -84,18 +84,19 @@ import WebKit
         precondition(messages.received.contains { $0["action"] as? String == "add" && $0["targetID"] as? String == "B" })
         precondition(messages.received.contains { $0["action"] as? String == "model" })
         window.setContentSize(NSSize(width: 1000, height: 650))
-        // Feed a single real triangle through the same mesh and grouping events as native.
+        // Two coplanar faces lead to a tinted face across a right-angle fold.
         let behavior = try await web.callAsyncJavaScript("""
             const buffers = {
-              vertices: new Float32Array([0,0,0,1,0,0,0,1,0]), faces:new Uint32Array([0,1,2]),
-              rgb:new Uint8Array([255,0,0]), labels:new Uint8Array([0]),
-              adjacent:new Int32Array([-1,-1,-1]), area:new Float32Array([1])
+              vertices: new Float32Array([0,0,0,1,0,0,0,1,0,1,1,0,1,0,1]),
+              faces:new Uint32Array([0,1,2,2,1,3,3,1,4]),
+              rgb:new Uint8Array([255,0,0,255,0,0,235,0,0]), labels:new Uint8Array([0,0,0]),
+              adjacent:new Int32Array([-1,1,-1,0,2,-1,1,-1,-1]), area:new Float32Array([1/3,1/3,1/3])
             };
             read=async (_,name)=>buffers[name].buffer;
             await receive({type:'reading',name:'test.obj'});
-            await receive({type:'mesh',id:'m',info:{bounds:[0,0,0,1,1,0],height:1,modelObjects:[]}});
+            await receive({type:'mesh',id:'m',info:{bounds:[0,0,0,1,1,1],height:1,modelObjects:[]}});
             const grouped=async (id,smooth)=>receive({type:'groups',mesh:'m',id,
-              items:[{hex:'#FF0000',ratio:1,faces:1}],stats:{source:1,colors:1,smooth,gap:0}});
+              items:[{hex:'#FF0000',ratio:1,faces:3}],stats:{source:2,colors:1,smooth,gap:0}});
             await grouped('g1',5);
             const test=(ok,message)=>{if(!ok)throw Error(message)};
             test(!!selection && !!stage && $('regroup').disabled && $('cancelParams').hidden, 'initial apply');
@@ -107,25 +108,51 @@ import WebKit
               $('gap').value==='0' && !$('auto').checked && $('cancelParams').hidden,'cancel all fields');
             $('pickMode').click(); $('pickScope').value='local'; $('pickScope').onchange();
             const values=()=>[$('precisionValue').value,$('boundaryValue').value].join(',');
-            const key=(id,key)=>$(id).dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
-            key('precision','Home'); key('boundary','End');
-            test(values()==='0,100','independent axis keyboard endpoints');
-            key('pickPlane','ArrowRight'); key('pickPlane','ArrowUp');
-            test(values()==='1,99','two-dimensional keyboard control');
+            const visible=id=>$(id).getClientRects().length>0;
+            const faces=()=>{hover(0);return [...stage.highlight.faces].join(',')};
+            test($('colorRangeMode').checked && visible('precision') && !visible('boundary') &&
+              visible('pickRangeShortcut') && $('pickRangeShortcut').textContent.includes('Option') &&
+              $('precision').type==='range' && $('boundary').type==='range','default color mode and shortcut');
+            change('precision',100);
+            test(faces()==='0','finest color mode selects one face');
+            $('boundaryRangeMode').click();
+            test(!visible('precision') && visible('boundary') && visible('pickRangeShortcut') &&
+              faces()==='0,1','boundary mode crosses the flat surface despite stored maximum color precision');
+            change('boundary',0);
+            test(faces()==='0,1,2','smooth boundary mode crosses the fold');
+            change('boundary',100);
+            $('colorRangeMode').click();
+            test(values()==='100,100' && faces()==='0','mode switch restores color value');
+            change('precision',70);
+            test(faces()==='0,1,2','color mode crosses a fold despite stored maximum boundary precision');
+            const box=canvas.getBoundingClientRect(), x=box.left+box.width/2, y=box.top+box.height/2;
             const wheel=(dx,dy,modifiers)=>canvas.dispatchEvent(new WheelEvent('wheel',{
-              bubbles:true,cancelable:true,clientX:100,clientY:100,deltaX:dx,deltaY:dy,...modifiers
+              bubbles:true,cancelable:true,clientX:x,clientY:y,deltaX:dx,deltaY:dy,...modifiers
             }));
             const camera=()=>JSON.stringify([stage.zoom,...stage.pan]);
             const oldCamera=camera();
-            wheel(64,4,{altKey:true});
-            test(values()==='3,99' && !$('wheelValue').hidden && $('wheelValue').value.includes(t('precision')),
-              'horizontal Option scroll adjusts color tolerance and reports it at the cursor');
+            const feedback=(id,value)=>{
+              const tip=$('wheelValue'), r=tip.getBoundingClientRect();
+              return !tip.hidden && tip.value.includes(t(id)) && tip.value.endsWith(value) &&
+                Math.abs(r.x-x)<20 && Math.abs(r.y-y)<12;
+            };
+            wheel(64,0,{altKey:true});
+            test(values()==='70,100' && !visible('wheelValue'),'horizontal scroll leaves color mode alone');
+            wheel(0,64,{altKey:true});
+            test(values()==='72,100' && feedback('precision','72') && camera()===oldCamera,
+              'vertical Option scroll adjusts color at the cursor');
+            $('boundaryRangeMode').click();
+            wheel(-64,0,{altKey:true});
+            test(values()==='72,100' && !visible('wheelValue'),'horizontal scroll leaves boundary mode alone');
             wheel(2,-96,{altKey:true});
-            test(values()==='3,96' && $('wheelValue').value.includes(t('boundary')) && camera()===oldCamera,
-              'vertical Option scroll adjusts boundary without moving camera');
+            test(values()==='72,97' && feedback('boundary','97') && camera()===oldCamera,
+              'vertical Option scroll adjusts boundary at the cursor');
             wheel(0,-32,{shiftKey:true});
-            test(values()==='3,96' && camera()!==oldCamera,'Shift scroll passes through to camera');
+            test(values()==='72,97' && camera()!==oldCamera,'Shift scroll passes through to camera');
+            $('colorRangeMode').click(); change('precision',100);
             commitFace(0,{button:0});
+            $('boundaryRangeMode').click();
+            test(draft?.size===1 && faces()==='0,1','selecting another mode preserves the existing draft');
             test(draft?.size===1 && stage.selectionVisible && $('next').disabled,'draft started');
             $('browseMode').click();
             test(!stage.selectionVisible && !$('next').disabled && !draft,'browse unblocked');
@@ -153,6 +180,20 @@ import WebKit
             $('destinationField').hidden && !$('lang')
             """)
         try await check("""
+            const chooser=$('chooseObjectsDialog'), checkboxes=() => [...$('chooseObjectsList').querySelectorAll('input')];
+            receive({type:'chooseProjectObjects'});
+            chooser.open && document.activeElement===chooser && checkboxes().length===2 &&
+            checkboxes().every(input => {
+              const box=input.getBoundingClientRect();
+              return input.checked && box.width===15 && box.height===15;
+            })
+            """)
+        try await check("""
+            chooser.close('cancel'); $('objectList').click();
+            const reopened=chooser.open && document.activeElement===chooser && checkboxes().every(input => input.checked);
+            chooser.close('cancel'); reopened
+            """)
+        try await check("""
             $('open').click();
             receive({type:'objectProject',name:'Second.3mf',path:'/other/Second.3mf'});
             $('modelName').textContent==='Second.3mf' && $('modelPath').textContent==='/other/Second.3mf' &&
@@ -167,6 +208,6 @@ import WebKit
             """)
         precondition(messages.received.contains { $0["action"] as? String == "open" })
         precondition(messages.received.contains { $0["action"] as? String == "applyObject" && $0["projectPath"] as? String == "/other/Second.3mf" })
-        print("PASS import and object headers, model replacement, destination switching, project and object switching, save targets, layout and shared language")
+        print("PASS import and object headers, local color and boundary modes, scroll feedback, draft restoration, save targets, layout and shared language")
     }
 }

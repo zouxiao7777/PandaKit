@@ -78,18 +78,9 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
     @objc(openStudioTool:userData:error:)
     func openStudioTool(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
         let caller = currentStudio()
-        if userData == "home" {
-            routedAtLaunch = true
-            DispatchQueue.main.async { self.openHome(from: caller) }
-            return
-        }
-        guard let userData, let tool = Tool(rawValue: userData), let studio = caller else {
-            error?.pointee = (english ? "Open a project in Bambu Studio first." : "请先在 Bambu Studio 中打开工程。") as NSString
-            return
-        }
         routedAtLaunch = true
-        // Let Studio finish its synchronous service request before querying its selection.
-        DispatchQueue.main.async { self.open(tool, studio: studio, object: nil) }
+        // A Studio session can still send the old service's userData after an upgrade.
+        DispatchQueue.main.async { self.openHome(from: caller) }
     }
 
     private func startExport(_ arguments: [String], completion: @escaping (String?) -> Void) {
