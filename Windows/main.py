@@ -23,7 +23,7 @@ from editor import Editor
 import studio
 import workspace as ws
 
-VERSION = "0.8.59"
+VERSION = "0.8.60"
 
 
 class Home(QMainWindow):
