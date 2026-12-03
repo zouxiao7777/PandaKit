@@ -1,0 +1,27 @@
+Components/AutoSave/Localization.m
+  s_7c75be6f3b0967::t_48ef8a4772947a 17,93-98
+README.en.md
+  s_7c75be6f3b0967::t_42249de427f795 103,126
+README.md
+  s_7c75be6f3b0967::t_82db6e31ed1b2b 126
+Tests/localization_tests.m
+  s_7c75be6f3b0967::t_6c0e2f7f53575a 13,19-20
+Windows/studio.py
+  s_7c75be6f3b0967::t_f52cf5352dc974 215-224,255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "5c6e2757eb9c6d8243cc4b6857233590bc79fc82",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
