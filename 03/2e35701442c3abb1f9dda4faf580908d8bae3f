@@ -1,0 +1,33 @@
+Assets/en.lproj/ServicesMenu.strings
+  s_7c75be6f3b0967::t_0bcc8368d5bc53 1
+Assets/zh-Hans.lproj/ServicesMenu.strings
+  s_7c75be6f3b0967::t_5d1d73474978ea 1
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_e623380fd56d4e 33-38,298-300,1412-1414,1770-1774,1777-1780,1782,1884-1889,1891
+Info.plist
+  s_7c75be6f3b0967::t_799b4c3eb6b5d0 8-9,29
+README.en.md
+  s_7c75be6f3b0967::t_bf1337be3612d4 3,5,20,28,75,79-80
+README.md
+  s_7c75be6f3b0967::t_2664f2f567850f 3,5,20,28,75,79-80
+Sources/main.swift
+  s_7c75be6f3b0967::t_43e7fb8b29d921 82-83
+Tests/StudioServiceTests.swift
+  s_7c75be6f3b0967::t_1bb6a2bbc73f2a 1,4,6-8,12-20,22,24,26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "032e35701442c3abb1f9dda4faf580908d8bae3f",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
