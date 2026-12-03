@@ -212,6 +212,16 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 $root = [System.Windows.Automation.AutomationElement]::FromHandle([IntPtr]__HWND__)
 if ($root.Current.ProcessId -ne __PID__) { exit 1 }
+# Initialize the managed UIA client against the bound window before registering
+# its built-in Win32 proxies. Otherwise a native tree can appear as a generic pane.
+[void]$root.FindFirst([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+try {
+    Add-Type -AssemblyName UIAutomationClientsideProviders
+    [System.Windows.Automation.ClientSettings]::RegisterClientSideProviders(
+        [UIAutomationClientsideProviders.UIAutomationClientSideProviders]::ClientSideProviderDescriptionTable)
+} catch {
+    # Controls with their own accessibility providers can still report a selection.
+}
 $controlType = [System.Windows.Automation.AutomationElement]::ControlTypeProperty
 $scope = [System.Windows.Automation.TreeScope]::Descendants
 $trees = [System.Windows.Automation.PropertyCondition]::new($controlType, [System.Windows.Automation.ControlType]::Tree)
@@ -242,7 +252,7 @@ ConvertTo-Json -InputObject $names -Compress
     powershell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     try:
         result = subprocess.run([str(powershell), "-NoProfile", "-NonInteractive", "-Command", script],
-            capture_output=True, timeout=5, check=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW)
+            capture_output=True, timeout=8, check=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW)
         names = json.loads(result.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
         return []

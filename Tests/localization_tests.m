@@ -10,11 +10,14 @@ int main(void){@autoreleasepool{
     CHECK([BSLanguageForPreferredLanguages(@[@"fr"]) isEqual:@"en"]);
     BSSetUILanguage(@"en");
     CHECK([BSL(@"启用自动保存") isEqual:@"Enable AutoSave"]);
+    CHECK([BSL(@"立即保存当前工程") isEqual:@"Save current project now"]);
     CHECK([BSL(@"问题及交流：") isEqual:@"Questions & discussion: "]);
     CHECK([BSAutoSaveMenuTitle(@{@"amount":@1,@"unit":@"minutes"}) isEqual:@"AutoSave (every 1 minute)"]);
     CHECK([BSAutoSaveMenuTitle(@{@"amount":@2,@"unit":@"hours"}) isEqual:@"AutoSave (every 2 hours)"]);
     BSSetUILanguage(@"zh-CN");
     CHECK([BSL(@"启用自动保存") isEqual:@"启用自动保存"]);
+    CHECK([BSL(@"立即保存当前工程") isEqual:@"立即保存当前项目"]);
+    CHECK([BSL(@"工程样件.3mf") isEqual:@"工程样件.3mf"]);
     CHECK([BSAutoSaveMenuTitle(@{@"amount":@3,@"unit":@"minutes"}) isEqual:@"自动保存（每 3 分钟）"]);
     NSString *path=[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
     [@"{\"amount\":2,\"unit\":\"hours\",\"enabled\":false}" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];

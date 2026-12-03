@@ -14,7 +14,7 @@ NSString *BSLanguageForPreferredLanguages(NSArray *languages) {
 NSString *BSCurrentUILanguage(void) { return currentLanguage ?: BSLanguageForPreferredLanguages(NSLocale.preferredLanguages); }
 void BSSetUILanguage(NSString *language) { currentLanguage=BSNormalizeLanguage(language) ?: BSLanguageForPreferredLanguages(NSLocale.preferredLanguages); }
 NSString *BSL(NSString *key) {
-    if (!key || [BSCurrentUILanguage() isEqual:@"zh-CN"]) return key;
+    if (!key) return nil;
     static NSDictionary *english;
     static dispatch_once_t once;
     dispatch_once(&once,^{english=@{
@@ -90,7 +90,12 @@ NSString *BSL(NSString *key) {
         @"恢复校验失败，备份已保留。":@"Restore verification failed. Backups have been retained.",
         @"媒体组件已被其他程序修改，已停止恢复。":@"The media component was changed by another program. Restore was stopped."
     };});
-    return english[key] ?: key;
+    // Older extensions can still supply the original localization keys.
+    if (!english[key] && [key containsString:@"工程"]) {
+        NSString *updated = [key stringByReplacingOccurrencesOfString:@"工程" withString:@"项目"];
+        if (english[updated]) key = updated;
+    }
+    return [BSCurrentUILanguage() isEqual:@"zh-CN"] ? key : (english[key] ?: key);
 }
 NSString *BSFriendlyError(NSError *error) {
     if ([error.domain isEqual:@"BambuAutosave"] || [error.domain isEqual:@"BSAutoSaveSettings"]) return error.localizedDescription;
