@@ -5,8 +5,8 @@
 <key>CFBundleName</key><string>PandaKit</string>
 <key>CFBundleIdentifier</key><string>local.pandakit.launcher</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>65</string>
-<key>CFBundleShortVersionString</key><string>0.8.55</string>
+<key>CFBundleVersion</key><string>66</string>
+<key>CFBundleShortVersionString</key><string>0.8.56</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleIconFile</key><string>PandaKit.icns</string>
 <key>SUPublicEDKey</key><string>EGeIbDNi4q+VzT6rDl+HIE1ZvG/xJpmU1t61HUSOnc8=</string>
@@ -26,24 +26,38 @@
 <key>NSServices</key>
 <array>
     <dict>
-        <key>NSMenuItem</key><dict><key>default</key><string>PandaKit-General</string></dict>
+        <key>NSMenuItem</key><dict><key>default</key><string>Pandakit-Home</string></dict>
         <key>NSPortName</key><string>PandaKit</string>
-        <key>NSMessage</key><string>openStudioServiceGroup</string>
-        <key>NSUserData</key><string>general</string>
+        <key>NSMessage</key><string>openStudioTool</string>
+        <key>NSUserData</key><string>home</string>
         <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><array><string>com.bambulab.bambu-studio</string><string>local.pandakit.studio</string></array></dict>
     </dict>
     <dict>
-        <key>NSMenuItem</key><dict><key>default</key><string>PandaKit-Color Management</string></dict>
+        <key>NSMenuItem</key><dict><key>default</key><string>Pandakit-Import and Match Colors</string></dict>
         <key>NSPortName</key><string>PandaKit</string>
-        <key>NSMessage</key><string>openStudioServiceGroup</string>
-        <key>NSUserData</key><string>colors</string>
+        <key>NSMessage</key><string>openStudioTool</string>
+        <key>NSUserData</key><string>import</string>
         <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><array><string>com.bambulab.bambu-studio</string><string>local.pandakit.studio</string></array></dict>
     </dict>
     <dict>
-        <key>NSMenuItem</key><dict><key>default</key><string>PandaKit-Utilities</string></dict>
+        <key>NSMenuItem</key><dict><key>default</key><string>Pandakit-Recolor Selected Object</string></dict>
         <key>NSPortName</key><string>PandaKit</string>
-        <key>NSMessage</key><string>openStudioServiceGroup</string>
-        <key>NSUserData</key><string>utilities</string>
+        <key>NSMessage</key><string>openStudioTool</string>
+        <key>NSUserData</key><string>edit</string>
+        <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><array><string>com.bambulab.bambu-studio</string><string>local.pandakit.studio</string></array></dict>
+    </dict>
+    <dict>
+        <key>NSMenuItem</key><dict><key>default</key><string>Pandakit-Print Check</string></dict>
+        <key>NSPortName</key><string>PandaKit</string>
+        <key>NSMessage</key><string>openStudioTool</string>
+        <key>NSUserData</key><string>check</string>
+        <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><array><string>com.bambulab.bambu-studio</string><string>local.pandakit.studio</string></array></dict>
+    </dict>
+    <dict>
+        <key>NSMenuItem</key><dict><key>default</key><string>Pandakit-AutoSave</string></dict>
+        <key>NSPortName</key><string>PandaKit</string>
+        <key>NSMessage</key><string>openStudioTool</string>
+        <key>NSUserData</key><string>autosave</string>
         <key>NSRequiredContext</key><dict><key>NSApplicationIdentifier</key><array><string>com.bambulab.bambu-studio</string><string>local.pandakit.studio</string></array></dict>
     </dict>
 </array>

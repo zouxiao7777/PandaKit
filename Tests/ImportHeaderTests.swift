@@ -84,6 +84,63 @@ import WebKit
         precondition(messages.received.contains { $0["action"] as? String == "add" && $0["targetID"] as? String == "B" })
         precondition(messages.received.contains { $0["action"] as? String == "model" })
         window.setContentSize(NSSize(width: 1000, height: 650))
+        // Feed a single real triangle through the same mesh and grouping events as native.
+        let behavior = try await web.callAsyncJavaScript("""
+            const buffers = {
+              vertices: new Float32Array([0,0,0,1,0,0,0,1,0]), faces:new Uint32Array([0,1,2]),
+              rgb:new Uint8Array([255,0,0]), labels:new Uint8Array([0]),
+              adjacent:new Int32Array([-1,-1,-1]), area:new Float32Array([1])
+            };
+            read=async (_,name)=>buffers[name].buffer;
+            await receive({type:'reading',name:'test.obj'});
+            await receive({type:'mesh',id:'m',info:{bounds:[0,0,0,1,1,0],height:1,modelObjects:[]}});
+            const grouped=async (id,smooth)=>receive({type:'groups',mesh:'m',id,
+              items:[{hex:'#FF0000',ratio:1,faces:1}],stats:{source:1,colors:1,smooth,gap:0}});
+            await grouped('g1',5);
+            const test=(ok,message)=>{if(!ok)throw Error(message)};
+            test(!!selection && !!stage && $('regroup').disabled && $('cancelParams').hidden, 'initial apply');
+            const change=(id,value)=>{ $(id).value=value; $(id).oninput() };
+            change('smooth',6); test(!$('regroup').disabled && $('regroup').classList.contains('primary'),'dirty');
+            change('smooth',5); test($('regroup').disabled && $('cancelParams').hidden,'return to baseline');
+            change('count',8); change('gap',1); $('auto').checked=true; $('auto').oninput();
+            $('cancelParams').click(); test($('count').value==='4' && $('countRange').value==='4' &&
+              $('gap').value==='0' && !$('auto').checked && $('cancelParams').hidden,'cancel all fields');
+            $('pickMode').click(); $('pickScope').value='local'; $('pickScope').onchange();
+            const values=()=>[$('precisionValue').value,$('boundaryValue').value].join(',');
+            const key=(id,key)=>$(id).dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+            key('precision','Home'); key('boundary','End');
+            test(values()==='0,100','independent axis keyboard endpoints');
+            key('pickPlane','ArrowRight'); key('pickPlane','ArrowUp');
+            test(values()==='1,99','two-dimensional keyboard control');
+            const wheel=(dx,dy,modifiers)=>canvas.dispatchEvent(new WheelEvent('wheel',{
+              bubbles:true,cancelable:true,clientX:100,clientY:100,deltaX:dx,deltaY:dy,...modifiers
+            }));
+            const camera=()=>JSON.stringify([stage.zoom,...stage.pan]);
+            const oldCamera=camera();
+            wheel(64,4,{altKey:true});
+            test(values()==='3,99' && !$('wheelValue').hidden && $('wheelValue').value.includes(t('precision')),
+              'horizontal Option scroll adjusts color tolerance and reports it at the cursor');
+            wheel(2,-96,{altKey:true});
+            test(values()==='3,96' && $('wheelValue').value.includes(t('boundary')) && camera()===oldCamera,
+              'vertical Option scroll adjusts boundary without moving camera');
+            wheel(0,-32,{shiftKey:true});
+            test(values()==='3,96' && camera()!==oldCamera,'Shift scroll passes through to camera');
+            commitFace(0,{button:0});
+            test(draft?.size===1 && stage.selectionVisible && $('next').disabled,'draft started');
+            $('browseMode').click();
+            test(!stage.selectionVisible && !$('next').disabled && !draft,'browse unblocked');
+            $('next').click(); $('back').click(); test(step===1,'steps in browse');
+            change('smooth',7); $('regroup').click();
+            await receive({type:'grouping',count:4}); await grouped('g2',7);
+            test($('regroup').disabled && $('cancelParams').hidden,'committed params');
+            change('smooth',8); $('cancelParams').click(); test($('smooth').value==='7','new baseline');
+            browsePick(0); test(stage.browseFilter===0 && !draft,'browse filter');
+            $('pickMode').click(); test(draft?.size===1 && draft.covered[0] && stage.selectionVisible &&
+              $('next').disabled && stage.browseFilter===-1,'resumed after regroup');
+            $('undoPick').click(); test(!draft.size,'preserved undo');
+            return true;
+            """, arguments: [:], in: nil, contentWorld: .page)
+        precondition(behavior as? Bool == true)
         try await load(object: true)
         try await check("""
             receive({type:'objectProject',name:'First.3mf',path:'/projects/First.3mf'});

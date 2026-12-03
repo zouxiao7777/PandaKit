@@ -1,3 +1,5 @@
-"PandaKit-General" = "PandaKit-通用";
-"PandaKit-Color Management" = "PandaKit-颜色管理";
-"PandaKit-Utilities" = "PandaKit-实用工具";
+"Pandakit-Home" = "Pandakit-首页";
+"Pandakit-Import and Match Colors" = "Pandakit-导入并配色";
+"Pandakit-Recolor Selected Object" = "Pandakit-调整选择对象配色";
+"Pandakit-Print Check" = "Pandakit-打印核对";
+"Pandakit-AutoSave" = "Pandakit-自动保存";

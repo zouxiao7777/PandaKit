@@ -296,6 +296,8 @@ button.primary:hover {
 .steps button { border:0; background:transparent; font-weight:600; }
 .steps .active { color:var(--accent); background:#dbece1; }
 #stats { font-variant-numeric:tabular-nums; color:#425c49; }
+#regroup { padding: 6px 15px; }
+#regroup:disabled { background: #eceeec; border-color: #d7ddd8; color: #68736c; opacity: 1; }
 #simplifyControls { padding:10px 16px 4px; border-bottom:1px solid var(--edge); flex:none; }
 .params { margin:4px 0 10px; }
 .params label { display:inline-flex; align-items:center; gap:6px; }
@@ -368,11 +370,49 @@ footer { flex-wrap:wrap; }
   font-size:12px; background:#fbfcf9f5; box-shadow:0 2px 8px #1d332315;
 }
 .previewToolbar:has(#pickTools[hidden]) {display:none;}
-#precisionControl { display:grid; gap:4px 6px; padding-inline:10px; border-inline:1px solid var(--edge); }
-.pickScale { display:grid; grid-template-columns:auto auto minmax(48px,82px) auto 3ch; align-items:center; gap:5px; font-size:11px; }
-.pickScale strong { font-weight:600; }
-.pickScale input { width:100%; min-height:16px; margin:0; padding:0; accent-color:var(--accent); }
-.pickScale output { text-align:end; font-variant-numeric:tabular-nums; }
+#precisionControl {
+  display:flex; align-items:center; flex-wrap:wrap; gap:5px 14px; max-width:100%;
+  padding-inline:9px; border-inline:1px solid var(--edge); font-size:11px;
+}
+.pickAxes {
+  display:grid; grid-template-columns:auto 104px auto; grid-template-rows:auto 104px auto;
+  gap:3px 6px; align-items:center; justify-items:center;
+}
+.pickTop { grid-area:1/2; }
+.pickLeft { grid-area:2/1; }
+.pickRight { grid-area:2/3; }
+.pickBottom { grid-area:3/2; }
+#pickPlane {
+  grid-area:2/2; width:100%; height:100%; position:relative; touch-action:none;
+  user-select:none; cursor:crosshair; background:white; border-radius:7px;
+  box-shadow:inset 0 0 0 1px #97b8c7; --x:70%; --y:50%;
+}
+.pickAxis { position:absolute; z-index:1; }
+#precision { top:50%; left:0; width:100%; height:16px; transform:translateY(-50%); cursor:ew-resize; }
+#boundary { left:50%; top:0; height:100%; width:16px; transform:translateX(-50%); cursor:ns-resize; }
+.pickAxis::before {
+  content:""; position:absolute; background:#e1edf1; border:1px solid #a5c0cb; border-radius:3px;
+}
+#precision::before { inset:calc(50% - 2px) 0; }
+#boundary::before { inset:0 calc(50% - 2px); }
+.pickAxis i,#pickPoint {
+  position:absolute; transform:translate(-50%,-50%); width:14px; height:14px;
+  border:2px solid #397da1; background:#d0ecfa; border-radius:50%;
+}
+#precision i { left:var(--x); top:50%; }
+#boundary i { left:50%; top:var(--y); }
+#pickPoint { left:var(--x); top:var(--y); width:11px; height:11px; z-index:2; cursor:move;
+  background:#ffd9a5; border-color:#ab5b0d; }
+.pickGuideX,.pickGuideY { position:absolute; pointer-events:none; }
+.pickGuideX { top:var(--y); left:min(50%,var(--x)); right:calc(100% - max(50%,var(--x))); border-top:1px dashed #397da1; }
+.pickGuideY { left:var(--x); top:min(50%,var(--y)); bottom:calc(100% - max(50%,var(--y))); border-left:1px dashed #397da1; }
+#pickPlane:focus-visible,.pickAxis:focus-visible i { outline:2px solid var(--accent); outline-offset:2px; }
+.pickAxis:focus-visible { outline:none; }
+.pickReadouts { display:grid; gap:2px; }
+.pickReadouts div { display:flex; align-items:baseline; justify-content:space-between; gap:7px; }
+.pickReadouts div + small + div { margin-top:7px; }
+.pickReadouts output { font-variant-numeric:tabular-nums; font-weight:600; }
+.pickReadouts small { font-size:10px; color:#53665a; }
 .viewButtons { display:flex; margin-inline-start:auto; gap:6px; align-items:center; }
 #selectionGestures, #wheelValue {
   position:absolute; z-index:3; pointer-events:none; background:#fcfdfaef; color:#284336;
@@ -608,6 +648,10 @@ body > header,body > footer,.steps { flex:none; }
 .objectDialog .dialogActions { margin-top:14px; gap:8px; }
 #chooseObjectsList { max-height:48vh; overflow:auto; }
 #chooseObjectsList label { display:flex; align-items:center; gap:8px; padding:7px 4px; overflow-wrap:anywhere; }
+#chooseObjectsList .projectObjectThumbnail {
+  width:60px; height:60px; flex:none; object-fit:contain;
+  background:#f1f4f2; border:1px solid #d7e0da; border-radius:6px;
+}
 #chooseObjectsList input { flex:none; width:15px; min-width:0; height:15px; margin:0; accent-color:#176953; }
 #chooseObjectsList small { margin-left:auto; color:#53675c; }
 

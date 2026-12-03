@@ -75,35 +75,15 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
         }
     }
 
-    @objc(openStudioServiceGroup:userData:error:)
-    func openStudioServiceGroup(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
-        guard let userData, let group = StudioServiceGroup(rawValue: userData) else { return }
-        let studio = currentStudio()
-        guard studio != nil || group == .general else {
-            error?.pointee = (english ? "Open a project in Bambu Studio first." : "请先在 Bambu Studio 中打开工程。") as NSString
-            return
-        }
-        let point = NSEvent.mouseLocation
-        routedAtLaunch = true
-        // Studio is blocked until its service call returns. Track the menu afterwards
-        // and dispatch against the Studio process that originally invoked it.
-        DispatchQueue.main.async {
-            let picker = StudioServiceMenu(group: group, english: self.english)
-            guard let command = picker.popUp(at: point) else { return }
-            switch command {
-            case .home:
-                self.openHome(from: studio)
-            case .tool(let tool):
-                guard let studio, isStudio(NSRunningApplication(processIdentifier: studio)) else { return }
-                self.open(tool, studio: studio, object: nil)
-            }
-        }
-    }
-
-    // Already-running clients may still have individual commands in their Services cache.
     @objc(openStudioTool:userData:error:)
     func openStudioTool(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>?) {
-        guard let userData, let tool = Tool(rawValue: userData), let studio = currentStudio() else {
+        let caller = currentStudio()
+        if userData == "home" {
+            routedAtLaunch = true
+            DispatchQueue.main.async { self.openHome(from: caller) }
+            return
+        }
+        guard let userData, let tool = Tool(rawValue: userData), let studio = caller else {
             error?.pointee = (english ? "Open a project in Bambu Studio first." : "请先在 Bambu Studio 中打开工程。") as NSString
             return
         }

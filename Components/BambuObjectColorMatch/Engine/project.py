@@ -297,9 +297,16 @@ def split_mesh(xml, part, offset):
     )
 
 
+def chooser_catalog(archive):
+    from object_thumbnails import add_thumbnails
+    objects, palette = catalog(archive)
+    add_thumbnails(archive, objects, affine)
+    return objects, palette
+
+
 def inspect(src, out):
     with ZipFile(src) as z:
-        objects, palette = catalog(z)
+        objects, palette = chooser_catalog(z)
     dump(out / "catalog.json", dict(objects=objects, palette=palette))
 
 
@@ -670,7 +677,7 @@ def write_edited(src, dest, out, edits=None, *, paint=None, entries=None, extrud
                     target.writestr(path, value, compress_type=ZIP_DEFLATED)
 
 
-def apply(src, out, request, destination=None, writer=None):
+def apply(src, out, request, destination=None, writer=None, *, staged=None):
     src = src.resolve(strict=True)
     destination = destination.resolve() if destination else src
     # All assistant windows for a project share the lock. Recheck the actual archive
@@ -692,19 +699,24 @@ def apply(src, out, request, destination=None, writer=None):
                 )
 
         check()
-        with NamedTemporaryFile(
-            prefix=".bambu-color-", suffix=".3mf", dir=destination.parent, delete=False
-        ) as f:
-            tmp = Path(f.name)
+        if staged is None:
+            with NamedTemporaryFile(prefix=".bambu-color-", suffix=".3mf", dir=destination.parent, delete=False) as f:
+                tmp = Path(f.name)
+        else:
+            # The editor already generated and verified this archive using apply().
+            tmp = staged.resolve(strict=True)
+            if tmp == src or tmp.parent != src.parent or destination != src or not tmp.name.startswith(".pandakit-"):
+                raise ValueError("Invalid staged project")
         try:
-            if writer:
-                writer(src, tmp)
-            else:
-                write_edited(src, tmp, out, load(request))
-            with ZipFile(tmp) as z:
-                if z.testzip():
-                    raise ValueError("Archive verification failed")
-            shutil.copystat(src, tmp)
+            if staged is None:
+                if writer:
+                    writer(src, tmp)
+                else:
+                    write_edited(src, tmp, out, load(request))
+                with ZipFile(tmp) as z:
+                    if z.testzip():
+                        raise ValueError("Archive verification failed")
+                shutil.copystat(src, tmp)
             with tmp.open("rb") as f:
                 os.fsync(f.fileno())
             backup = None
@@ -720,12 +732,28 @@ def apply(src, out, request, destination=None, writer=None):
             tmp.unlink(missing_ok=True)
 
 
+def verify_reload(src, receipt):
+    expected = load(receipt)
+    with ZipFile(src) as archive:
+        try:
+            actual = json.loads(archive.read(expected["path"]))
+        except KeyError:
+            actual = {}
+    if actual.get("batch") != expected["batch"]:
+        fail("工程已被改写，请重新载入。", "The saved project changed. Reload it in the editor.")
+
+
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:]
     if cmd == "list":
         inspect(*map(Path, args))
     elif cmd == "extract":
         extract(Path(args[0]), args[1], Path(args[2]))
+    elif cmd == "verify-reload":
+        verify_reload(*map(Path, args))
+    elif cmd == "commit-staged":
+        src, out, staged = map(Path, args)
+        apply(src, out, None, staged=staged)
     elif cmd == "apply":
         apply(*map(Path, args))
     else:

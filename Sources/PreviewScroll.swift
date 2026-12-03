@@ -6,12 +6,12 @@ extension PandaKitWindow {
     /// gestures (including momentum) from mouse wheels, even high-resolution ones.
     func configurePreviewScroll(_ web: WKWebView) {
         let script = """
-        window.pandaKitPreviewScroll = (x, y, dx, dy, pan, shiftKey, altKey) => {
+        window.pandaKitPreviewScroll = (x, y, dx, dy, pan, shiftKey, altKey, ctrlKey, metaKey) => {
           const clientX = x * innerWidth, clientY = y * innerHeight;
           const target = document.elementFromPoint(clientX, clientY);
           if (!target?.closest('[data-preview-scroll]') || target.closest('button, input, select')) return;
           const wheel = new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX, clientY,
-            deltaX: dx, deltaY: dy, shiftKey, altKey});
+            deltaX: dx, deltaY: dy, shiftKey, altKey, ctrlKey, metaKey});
           Object.defineProperty(wheel, 'pandaKitPan', {value: pan});
           target.dispatchEvent(wheel);
         };
@@ -27,10 +27,11 @@ extension PandaKitWindow {
             let scale: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 16
             let pan = event.hasPreciseScrollingDeltas && (!event.phase.isEmpty || !event.momentumPhase.isEmpty)
                 && !event.modifierFlags.contains(.control)
-            web.callAsyncJavaScript("window.pandaKitPreviewScroll?.(x, y, dx, dy, pan, shiftKey, altKey)", arguments: [
+            web.callAsyncJavaScript("window.pandaKitPreviewScroll?.(x, y, dx, dy, pan, shiftKey, altKey, ctrlKey, metaKey)", arguments: [
                 "x": x, "y": web.isFlipped ? fractionY : 1 - fractionY,
                 "dx": -event.scrollingDeltaX * scale, "dy": -event.scrollingDeltaY * scale, "pan": pan,
-                "shiftKey": event.modifierFlags.contains(.shift), "altKey": event.modifierFlags.contains(.option)
+                "shiftKey": event.modifierFlags.contains(.shift), "altKey": event.modifierFlags.contains(.option),
+                "ctrlKey": event.modifierFlags.contains(.control), "metaKey": event.modifierFlags.contains(.command)
             ], in: nil, in: .page, completionHandler: nil)
         }
     }

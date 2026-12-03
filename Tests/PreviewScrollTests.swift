@@ -6,7 +6,8 @@ private final class PreviewScrollInput: NSEvent {
   var scrollPhase = NSEvent.Phase()
   var momentum = NSEvent.Phase()
   var flags = NSEvent.ModifierFlags()
-  override var scrollingDeltaX: CGFloat { 0 }
+  var horizontal: CGFloat = 0
+  override var scrollingDeltaX: CGFloat { horizontal }
   override var scrollingDeltaY: CGFloat { 2 }
   override var locationInWindow: NSPoint { NSPoint(x: 200, y: 200) }
   override var hasPreciseScrollingDeltas: Bool { precise }
@@ -64,7 +65,7 @@ private final class PreviewScrollInput: NSEvent {
                 enabled: () => true, hover: () => {},
                 adjustWheel(event, dx, dy) {
                   if (!event.shiftKey && !event.altKey) return false
-                  adjustments.push([event.shiftKey, event.altKey, dx, dy])
+                  adjustments.push([event.shiftKey, event.altKey, event.ctrlKey, event.metaKey, dx, dy])
                   return true
                 }
               }
@@ -117,15 +118,16 @@ private final class PreviewScrollInput: NSEvent {
       let smooth = try await state()
       precondition(smooth[0] > coast[0], "phase-less high-resolution wheel must zoom")
       if isMesh {
-        for flags: NSEvent.ModifierFlags in [.shift, .option, [.shift, .option]] {
+        e.horizontal = 6
+        for flags: NSEvent.ModifierFlags in [.shift, .option, [.shift, .option], [.option, .control], [.option, .command]] {
           e.flags = flags
           window.onPreviewScroll!(e)
           let modified = try await state()
           precondition(modified == smooth, "picker-consumed wheel must keep the camera still")
         }
         let forwarded = try await web.evaluateJavaScript("JSON.stringify(adjustments)") as! String
-        precondition(forwarded == "[[true,false,0,-2],[false,true,0,-2],[true,true,0,-2]]",
-                     "native Shift and Option flags must reach the picker with wheel deltas")
+        precondition(forwarded == "[[true,false,false,false,-6,-2],[false,true,false,false,-6,-2],[true,true,false,false,-6,-2],[false,true,true,false,-6,-2],[false,true,false,true,-6,-2]]",
+                     "native wheel axes and modifiers must reach the picker")
       }
       let target = isMesh ? "document.querySelector('canvas')" : "stage"
       _ = try await web.evaluateJavaScript(

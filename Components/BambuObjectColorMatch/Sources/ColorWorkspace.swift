@@ -199,7 +199,7 @@ final class ColorWorkspace {
       }
     }
   }
-  func loadObjects(_ project: URL, ids: [String], saved: URL?) {
+  func loadObjects(_ project: URL, ids: [String], saved: URL?, applied: Bool = false) {
     model = project
     followsTarget = false
     send("selection", ["ids": ids])
@@ -220,6 +220,8 @@ final class ColorWorkspace {
           self.send("mesh", ["id": loaded.mesh.lastPathComponent, "info": loaded.info])
           var message = loaded.message
           message["savedName"] = saved?.lastPathComponent
+          message["applied"] = applied
+          message["pendingReload"] = self.app.pendingObjectReload != nil
           self.send("groups", message)
         }
       } catch { DispatchQueue.main.async { self.error(error, "model") } }
@@ -566,16 +568,39 @@ final class ColorWorkspace {
     }
   }
   private func saveObject(_ source: URL, mesh: URL, groups: URL, palette: URL, settings: [String: Any], copy: Bool) {
+    let bound = app.objectTarget
     func write(to destination: URL) {
       app.saving = true
       send("saving")
       app.queue.async {
+        var pending: PendingStudioReload?
         do {
           let request = try self.app.folder().appendingPathComponent("settings.json")
           try JSONSerialization.data(withJSONObject: settings).write(to: request)
           let engine = try Engine()
-          _ = try run(engine.python, [engine.scripts.appendingPathComponent("object_workspace.py").path, "save",
-                                       source.path, mesh.path, groups.path, palette.path, request.path, destination.path])
+          func generate(_ url: URL) throws {
+            _ = try run(engine.python, [engine.scripts.appendingPathComponent("object_workspace.py").path, "save",
+                                         source.path, mesh.path, groups.path, palette.path, request.path, url.path])
+          }
+          var reloaded: StudioProject?
+          if copy {
+            try generate(destination)
+          } else {
+            let staged = StudioProjectReload.canonical(source).deletingLastPathComponent().appendingPathComponent(".pandakit-" + UUID().uuidString + ".3mf")
+            defer { try? files.removeItem(at: staged) }
+            try generate(staged)
+            func commit() throws { try engine.perform(["commit-staged", source.path, mesh.path, staged.path]) }
+            if let studio = try StudioProjectReload.target(source, bound: bound) {
+              let attempt = PendingStudioReload(project: studio, receipt: mesh.appendingPathComponent("reload.json"))
+              reloaded = try StudioProjectReload.apply(source, to: studio, receipt: attempt.receipt) {
+                try commit()
+                pending = attempt
+              }
+            } else {
+              try commit()
+            }
+          }
+          let confirmed = reloaded
           DispatchQueue.main.async {
             self.app.saving = false
             self.app.dirty = false
@@ -584,11 +609,22 @@ final class ColorWorkspace {
               self.result = destination
               self.send("saved", ["name": destination.lastPathComponent])
             } else {
-              self.app.selectObjects(self.app.selectedIDs, saved: destination)
+              self.app.pendingObjectReload = nil
+              if let confirmed {
+                self.app.objectTarget = EditTarget(pid: confirmed.pid, projectIdentity: confirmed.identity, names: [])
+              }
+              self.app.selectObjects(self.app.selectedIDs, saved: destination, applied: confirmed != nil)
             }
           }
         } catch {
-          DispatchQueue.main.async { self.app.saving = false; self.error(error, "export") }
+          let written = pending
+          DispatchQueue.main.async {
+            self.app.saving = false
+            if let written {
+              self.app.pendingObjectReload = written
+              self.app.selectObjects(self.app.selectedIDs, saved: source)
+            } else { self.error(error, "export") }
+          }
         }
       }
     }
@@ -606,14 +642,24 @@ final class ColorWorkspace {
         write(to: url)
       }
     } else {
-      let alert = NSAlert()
-      alert.messageText = app.t("将所选对象的配色保存回工程？", "Save this object’s colors to the project?")
-      alert.informativeText = source.path + "\n" + app.t(
-        "会在工程旁保留备份。请先在 Studio 保存最新编辑，写入后重新打开工程。",
-        "A backup will be kept alongside the project. Save pending Studio edits first, then reopen the project after applying.")
-      alert.addButton(withTitle: app.t("保存回工程", "Save to project"))
-      alert.addButton(withTitle: app.t("取消", "Cancel"))
-      alert.beginSheetModal(for: app.window) { if $0 == .alertFirstButtonReturn { write(to: source) } }
+      write(to: source)
+    }
+  }
+
+  func retryObjectReload() {
+    guard !app.saving, let source = app.project, let pending = app.pendingObjectReload else { return }
+    app.saving = true
+    send("saving")
+    app.queue.async {
+      do {
+        let current = try pending.retry(source)
+        DispatchQueue.main.async {
+          self.app.saving = false
+          self.app.objectTarget = EditTarget(pid: current.pid, projectIdentity: current.identity, names: [])
+          self.app.pendingObjectReload = nil
+          self.send("appliedObject")
+        }
+      } catch { DispatchQueue.main.async { self.app.saving = false; self.error(error, "export") } }
     }
   }
 

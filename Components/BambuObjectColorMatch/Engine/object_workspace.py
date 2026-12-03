@@ -461,6 +461,8 @@ def model_extruders(objects, groups, mapping):
 
 
 def save(src, mesh, grouping, palette, request, destination):
+    receipt = {}
+
     def write(checked, temp):
         session = project.load(mesh / "session.json")
         settings = project.load(request)
@@ -470,6 +472,8 @@ def save(src, mesh, grouping, palette, request, destination):
         mapping, config = project_filaments(original, source, choices)
         paint = np.array(mapping, dtype="u1")[labels]
         entries = record_entries(session["objects"], mesh, grouping, groups, mapping, labels, base, target, settings)
+        record_path = session["objects"][0]["prefix"] + "color_match.json"
+        receipt.update(path=record_path, batch=json.loads(entries[record_path])["batch"])
         # Studio projects often declare only model, rels and png in their OPC manifest.
         # Declare the newly embedded editor records without changing existing overrides.
         with ZipFile(checked) as archive:
@@ -486,6 +490,7 @@ def save(src, mesh, grouping, palette, request, destination):
         extruders = model_extruders(session["objects"], groups, mapping)
         project.write_edited(checked, temp, mesh, paint=paint, entries=entries, extruders=extruders)
     project.apply(src, mesh, request, destination, writer=write)
+    project.dump(mesh / "reload.json", receipt)
 
 
 if __name__ == "__main__":

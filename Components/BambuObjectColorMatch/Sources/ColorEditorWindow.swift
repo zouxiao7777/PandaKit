@@ -119,8 +119,10 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
   var root = files.temporaryDirectory.appendingPathComponent(
     "bambu-object-color-" + UUID().uuidString)
   let queue = DispatchQueue(label: "local.bambu.object.colors", qos: .userInitiated)
-  var web: WKWebView!, window: PandaKitWindow!, ready = false, dirty = false, drafting = false, saving = false
+  var web: WKWebView!, window: PandaKitWindow!, ready = false, dirty = false, drafting = false, pausedDraft = false, saving = false
   var project: URL?, selectedIDs: [String] = [], lastWritten: URL?, ticket = UUID()
+  var pendingObjectReload: PendingStudioReload?
+  var objectTarget: EditTarget?
   var objects = [[String: Any]]()
   var pendingEntry: Entry?, importing = true
   lazy var colors = ColorWorkspace(self)
@@ -311,7 +313,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
   }
   func canLeave() -> Bool {
     if saving { return false }
-    guard dirty || drafting else { return true }
+    guard dirty || drafting || pausedDraft else { return true }
     let a = NSAlert()
     a.messageText = t("放弃还没保存的配色？", "Discard unsaved color changes?")
     a.addButton(withTitle: t("继续编辑", "Keep editing"))
@@ -319,6 +321,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     if a.runModal() == .alertSecondButtonReturn {
       dirty = false
       drafting = false
+      pausedDraft = false
       return true
     }
     return false
@@ -375,6 +378,9 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     ticket = key
     colors = ColorWorkspace(self)
     project = u
+    pendingObjectReload = nil
+    let live = StudioProjectReload.matches(u)
+    objectTarget = target ?? (live.count == 1 ? EditTarget(pid: live[0].pid, projectIdentity: live[0].identity, names: []) : nil)
     selectedIDs = []
     lastWritten = nil
     dirty = false
@@ -398,7 +404,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     }
   }
   private func resolveObjects(target: EditTarget?, key: UUID) {
-    send("objects", ["objects": objects.map { $0.filter { ["id", "name", "instances"].contains($0.key) } }])
+    send("objects", ["objects": objects.map { $0.filter { ["id", "name", "instances", "thumbnail"].contains($0.key) } }])
     guard !objects.isEmpty else { return }
 
     let ids = target?.matchedIDs(in: objects)
@@ -417,7 +423,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
       if ids.isEmpty { self.send("chooseProjectObjects") } else { self.selectObjects(ids) }
     }
   }
-  func selectObjects(_ ids: [String], saved: URL? = nil) {
+  func selectObjects(_ ids: [String], saved: URL? = nil, applied: Bool = false) {
     let wanted = Set(ids)
     let ordered = objects.compactMap { $0["id"] as? String }.filter(wanted.contains)
     guard !saving, let src = project, !ordered.isEmpty, ordered.count == wanted.count else { return }
@@ -426,7 +432,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     dirty = false
     lastWritten = saved
     colors = ColorWorkspace(self)
-    colors.loadObjects(src, ids: ordered, saved: saved)
+    colors.loadObjects(src, ids: ordered, saved: saved, applied: applied)
   }
   func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
     guard let msg = m.body as? [String: Any], let action = msg["action"] as? String else { return }
@@ -455,8 +461,11 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
       } else {
         send("selection", ["ids": selectedIDs])
       }
-    case "drafting": drafting = msg["value"] as? Bool ?? false
+    case "drafting":
+      drafting = msg["value"] as? Bool ?? false
+      pausedDraft = msg["paused"] as? Bool ?? false
     case "dirty": dirty = msg["value"] as? Bool ?? false
+    case "retryObjectReload": colors.retryObjectReload()
     case "reopen", "openResult":
       if let url = lastWritten { openInNewStudio(url) }
     default: colors.handle(action, msg)
