@@ -165,6 +165,50 @@ import WebKit
             $('pickMode').click(); test(draft?.size===1 && draft.covered[0] && stage.selectionVisible &&
               $('next').disabled && stage.browseFilter===-1,'resumed after regroup');
             $('undoPick').click(); test(!draft.size,'preserved undo');
+            $('cancelDraft').click();
+            // Two adjacent triangles form a square; the third is a disconnected island.
+            buffers.vertices = new Float32Array([0,0,0,1,0,0,1,1,0,0,1,0,2,0,0,3,0,0,2,1,0]);
+            buffers.faces = new Uint32Array([0,1,2,0,2,3,4,5,6]);
+            buffers.adjacent = new Int32Array([-1,-1,1,0,-1,-1,-1,-1,-1]);
+            buffers.labels = new Uint8Array([0,1,0]);
+            await receive({type:'reading',name:'Patches.obj'});
+            await receive({type:'mesh',id:'patch',info:{bounds:[0,0,0,3,1,0],height:3,modelObjects:[]}});
+            await receive({type:'groups',mesh:'patch',id:'patch-groups',items:[
+              {hex:'#FF0000',ratio:2/3,faces:2},{hex:'#AA0000',ratio:1/3,faces:1}],stats:{source:2,colors:2,smooth:5,gap:0}});
+            $('pickMode').click(); $('pickScope').value='local'; $('pickScope').onchange();
+            $('colorRangeMode').click(); change('precision',0);
+            test(visible('sameColorControl') && $('precisionPanel').contains($('sameColorControl')) &&
+              localCandidate(0).faces.length===1,'same color limits color range');
+            $('boundaryRangeMode').click(); change('boundary',0);
+            test(!visible('sameColorControl') && localCandidate(0).faces.length===2,'surface boundary crosses simplified colors');
+            $('brushMode').click(); change('brushDiameter',1);
+            test(visible('brushDiameter') && !visible('sameColorControl') && !visible('boundary') &&
+              $('regionCount').value.startsWith('0 '),'brush controls and empty count');
+            wheel(0,64,{altKey:true}); test($('brushDiameter').value==='3','brush Option scroll');
+            stage.az=-Math.PI/2; stage.el=Math.PI/2; stage.zoom=1; stage.pan=[0,0]; stage.render(false);
+            const hit=(x,y)=>{
+              const box=canvas.getBoundingClientRect(), pw=box.width/stage.panes.length;
+              const k=stage.zoom*Math.min(pw,box.height)/(2*stage.radius);
+              return {clientX:box.left+pw/2+(x-1.5)*k,clientY:box.top+box.height/2-(y-.5)*k,button:0};
+            };
+            const left=hit(.7,.3), right=hit(2.3,.3);
+            test(stage.pick(left)===0 && stage.pick(right)===2,'live model surface hits');
+            hover(0,left);
+            test(stage.brushCursor?.radius===selection.brushRadius(3) &&
+              [...stage.highlight.faces].join(',')==='0','sphere and contact preview');
+            const beforeStroke = canvas.getBoundingClientRect();
+            brushStart(0,left);
+            const duringStroke = canvas.getBoundingClientRect();
+            test(beforeStroke.height===duringStroke.height && beforeStroke.y===duringStroke.y,'first stroke keeps the model under the brush');
+            brushMove(2,right); brushMove(2,right); brushEnd(false);
+            test(draft?.size===2 && draft.parts.length===1 && $('regionCount').value.startsWith('2 '),'one stroke with two islands');
+            $('undoPick').click(); test(!draft.size && $('regionCount').value.startsWith('0 '),'undo whole stroke');
+            $('redoPick').click(); test(draft.size===2 && $('regionCount').value.startsWith('2 '),'redo islands');
+            brushStart(0,{...left,button:2}); brushEnd(false);
+            test(draft.size===1 && draft.covered[2] && $('regionCount').value.startsWith('1 '),'erase contact only');
+            $('browseMode').click(); test(!stage.brushCursor && !visible('selectedRegions'),'browse hides brush');
+            $('pickMode').click(); test(draft.size===1 && visible('selectedRegions'),'resume brush selection');
+            $('cancelDraft').click(); test($('regionCount').value.startsWith('0 '),'cleared count');
             return true;
             """, arguments: [:], in: nil, contentWorld: .page)
         precondition(behavior as? Bool == true)
@@ -182,7 +226,9 @@ import WebKit
         try await check("""
             const chooser=$('chooseObjectsDialog'), checkboxes=() => [...$('chooseObjectsList').querySelectorAll('input')];
             receive({type:'chooseProjectObjects'});
-            chooser.open && document.activeElement===chooser && checkboxes().length===2 &&
+            chooser.open && Math.abs(chooser.offsetWidth-innerWidth/2)<=1 &&
+            Math.abs(chooser.offsetHeight-innerHeight/2)<=1 &&
+            document.activeElement===chooser && checkboxes().length===2 &&
             checkboxes().every(input => {
               const box=input.getBoundingClientRect();
               return input.checked && box.width===15 && box.height===15;
@@ -208,6 +254,6 @@ import WebKit
             """)
         precondition(messages.received.contains { $0["action"] as? String == "open" })
         precondition(messages.received.contains { $0["action"] as? String == "applyObject" && $0["projectPath"] as? String == "/other/Second.3mf" })
-        print("PASS import and object headers, local color and boundary modes, scroll feedback, draft restoration, save targets, layout and shared language")
+        print("PASS import and object headers, three local selection methods, spherical brush, connected region counts, scroll feedback, draft restoration, save targets, layout and shared language")
     }
 }

@@ -11,8 +11,10 @@ class RegionDraft {
     this.size = this.covered.reduce((sum, value) => sum + value, 0)
     this.anchor = -1
     this.revision = 0
+    this.stroke = null
   }
   add(seed, candidate, mode = 'add') {
+    this.endStroke()
     if (!candidate?.faces.length) return
     const picked = candidate.faces
     const added = mode === 'subtract' ? new Uint32Array() : picked.filter(face => !this.covered[face])
@@ -28,22 +30,61 @@ class RegionDraft {
     this.parts.push(part)
     this.redoParts.length = 0
   }
+  beginStroke(operation = 'add') {
+    this.endStroke()
+    this.stroke = {operation, seen:new Set(), added:[], removed:[], before:this.anchor}
+  }
+  extendStroke(faces, seed = faces[0]) {
+    const stroke = this.stroke
+    if (!stroke) return false
+    const previous = stroke.added.length + stroke.removed.length
+    for (const face of faces) {
+      if (!Number.isInteger(face) || face < 0 || face >= this.covered.length || stroke.seen.has(face)) continue
+      stroke.seen.add(face)
+      const selected = this.covered[face] === 1
+      const select = stroke.operation === 'toggle' ? !selected : stroke.operation !== 'subtract'
+      if (select === selected) continue
+      this.setFace(face,select)
+      const changes = select ? stroke.added : stroke.removed
+      changes.push(face)
+    }
+    if (stroke.added.length + stroke.removed.length === previous) return false
+    if (this.anchor < 0 && this.covered[seed]) this.anchor = seed
+    if (!this.covered[this.anchor]) this.anchor = this.size ? this.covered.indexOf(1) : -1
+    this.revision++
+    return true
+  }
+  endStroke() {
+    const stroke = this.stroke
+    this.stroke = null
+    if (!stroke || (!stroke.added.length && !stroke.removed.length)) return false
+    this.parts.push({added:Uint32Array.from(stroke.added), removed:Uint32Array.from(stroke.removed),
+      before:stroke.before, after:this.anchor})
+    this.redoParts.length = 0
+    return true
+  }
+  cancelStroke() {
+    const stroke = this.stroke
+    this.stroke = null
+    if (!stroke || (!stroke.added.length && !stroke.removed.length)) return false
+    this.apply(stroke,false)
+    return true
+  }
+  setFace(face,selected) {
+    this.covered[face] = Number(selected)
+    this.changedFaces += Boolean(this.initial?.[face]) === selected ? -1 : 1
+    this.size += selected ? 1 : -1
+  }
   apply(part, forward) {
     const added = forward ? part.added : part.removed
     const removed = forward ? part.removed : part.added
-    for (const face of removed) {
-      this.covered[face] = 0
-      this.changedFaces += this.initial?.[face] ? 1 : -1
-    }
-    for (const face of added) {
-      this.covered[face] = 1
-      this.changedFaces += this.initial?.[face] ? -1 : 1
-    }
-    this.size += added.length - removed.length
+    for (const face of removed) this.setFace(face,false)
+    for (const face of added) this.setFace(face,true)
     this.anchor = forward ? part.after : part.before
     this.revision++
   }
   reset() {
+    this.endStroke()
     if (!this.changedFaces) return
     const added = [], removed = []
     for (let i = 0; i < this.covered.length; i++) {
@@ -56,10 +97,12 @@ class RegionDraft {
     this.redoParts.length = 0
   }
   undo() {
+    this.endStroke()
     const part = this.parts.pop()
     if (part) { this.apply(part,false); this.redoParts.push(part) }
   }
   redo() {
+    this.endStroke()
     const part = this.redoParts.pop()
     if (part) { this.apply(part,true); this.parts.push(part) }
   }
@@ -119,6 +162,130 @@ function faceNormals(geometry) {
 function colorDistanceSquared(rgb, a, b) {
   return .30 * (rgb[a]-rgb[b])**2 + .59 * (rgb[a+1]-rgb[b+1])**2 + .11 * (rgb[a+2]-rgb[b+2])**2
 }
+function segmentDistanceSquared(px, py, pz, ux, uy, uz) {
+  // The segment starts at the origin and ends at u. Repeated vertices are valid.
+  const length = ux*ux + uy*uy + uz*uz
+  const t = length ? Math.max(0,Math.min(1,(px*ux + py*uy + pz*uz) / length)) : 0
+  return (px-t*ux)**2 + (py-t*uy)**2 + (pz-t*uz)**2
+}
+function sphereTouchesTriangle(v, a, b, c, x, y, z, radiusSquared) {
+  const px = x-v[a], py = y-v[a+1], pz = z-v[a+2]
+  const ux = v[b]-v[a], uy = v[b+1]-v[a+1], uz = v[b+2]-v[a+2]
+  const vx = v[c]-v[a], vy = v[c+1]-v[a+1], vz = v[c+2]-v[a+2]
+  const nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx
+  const normalSquared = nx*nx + ny*ny + nz*nz
+  if (normalSquared) {
+    const plane = px*nx + py*ny + pz*nz
+    if (plane*plane > radiusSquared*normalSquared) return false
+    // Projected barycentric numerators. The normal component of p drops out.
+    const s = (py*vz-pz*vy)*nx + (pz*vx-px*vz)*ny + (px*vy-py*vx)*nz
+    const t = (uy*pz-uz*py)*nx + (uz*px-ux*pz)*ny + (ux*py-uy*px)*nz
+    if (s >= 0 && t >= 0 && s+t <= normalSquared) return true
+  }
+  return segmentDistanceSquared(px,py,pz,ux,uy,uz) <= radiusSquared ||
+    segmentDistanceSquared(px,py,pz,vx,vy,vz) <= radiusSquared ||
+    segmentDistanceSquared(px-ux,py-uy,pz-uz,vx-ux,vy-uy,vz-uz) <= radiusSquared
+}
+// Raw model geometry is shared between simplifications. Build the hierarchy once,
+// on the first brush query, and look up each face's current lock at query time.
+const brushLeafSize = 16
+class BrushGeometry {
+  constructor(geometry) {
+    this.v = ArrayBuffer.isView(geometry.v) ? geometry.v : new Float32Array(geometry.v)
+    this.f = ArrayBuffer.isView(geometry.f) ? geometry.f : new Uint32Array(geometry.f)
+    const low = [Infinity,Infinity,Infinity], high = [-Infinity,-Infinity,-Infinity]
+    const v = this.v
+    for (let i = 0; i < v.length; i += 3) {
+      for (let axis = 0; axis < 3; axis++) {
+        low[axis] = Math.min(low[axis],v[i+axis])
+        high[axis] = Math.max(high[axis],v[i+axis])
+      }
+    }
+    const center = low.map((min,axis) => (min+high[axis])/2)
+    let maxSquared = 0
+    for (let i = 0; i < v.length; i += 3)
+      maxSquared = Math.max(maxSquared,(v[i]-center[0])**2 + (v[i+1]-center[1])**2 + (v[i+2]-center[2])**2)
+    this.radius = Math.sqrt(maxSquared)
+    this.low = low
+    this.high = high
+  }
+  buildIndex() {
+    const {v,f,low,high} = this
+    const count = f.length/3
+    const order = new Uint32Array(count)
+    for (let i = 0; i < count; i++) order[i] = i
+    if (count > brushLeafSize) {
+      // Morton order groups nearby triangle centers without duplicating large
+      // triangles across cells. The bounds below include the entire triangle.
+      const spread = new Uint32Array(1024), keys = new Uint32Array(count)
+      for (let i = 1; i < spread.length; i++) spread[i] = (spread[i >> 1] << 3) | (i & 1)
+      const scale = low.map((min,axis) => high[axis] > min ? 1023/(high[axis]-min) : 0)
+      for (let face = 0; face < count; face++) {
+        const a = f[face*3]*3, b = f[face*3+1]*3, c = f[face*3+2]*3
+        for (let axis = 0; axis < 3; axis++) {
+          const center = (v[a+axis]+v[b+axis]+v[c+axis])/3
+          keys[face] |= spread[Math.min(1023,Math.max(0,Math.floor((center-low[axis])*scale[axis])))] << axis
+        }
+      }
+      order.sort((a,b) => keys[a]-keys[b])
+    }
+    const leaves = Math.ceil(count/brushLeafSize)
+    const boxes = new Float64Array(leaves*2*6)
+    for (let leaf = 0; leaf < leaves; leaf++) {
+      const box = (leaves+leaf)*6
+      boxes.fill(Infinity,box,box+3)
+      boxes.fill(-Infinity,box+3,box+6)
+      const end = Math.min(count,(leaf+1)*brushLeafSize)
+      for (let i = leaf*brushLeafSize; i < end; i++) {
+        const face = order[i]*3
+        for (let corner = face; corner < face+3; corner++) {
+          const vertex = f[corner]*3
+          for (let axis = 0; axis < 3; axis++) {
+            const value = v[vertex+axis]
+            boxes[box+axis] = Math.min(boxes[box+axis],value)
+            boxes[box+axis+3] = Math.max(boxes[box+axis+3],value)
+          }
+        }
+      }
+    }
+    for (let node = leaves-1; node > 0; node--) {
+      const box = node*6, left = 2*box, right = left+6
+      for (let axis = 0; axis < 3; axis++) {
+        boxes[box+axis] = Math.min(boxes[left+axis],boxes[right+axis])
+        boxes[box+axis+3] = Math.max(boxes[left+axis+3],boxes[right+axis+3])
+      }
+    }
+    this.index = {order,leaves,boxes}
+  }
+  faces(center, radius, groups, owner) {
+    if (!this.f.length || !center || !Number.isFinite(radius) || radius < 0) return []
+    const [x,y,z] = center
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return []
+    if (!this.index) this.buildIndex()
+    const {order,leaves,boxes} = this.index
+    const {v,f} = this, hits = [], r2 = radius*radius
+    const visit = node => {
+      const box = node*6
+      const dx = Math.max(0,boxes[box]-x,x-boxes[box+3])
+      const dy = Math.max(0,boxes[box+1]-y,y-boxes[box+4])
+      const dz = Math.max(0,boxes[box+2]-z,z-boxes[box+5])
+      if (dx*dx + dy*dy + dz*dz > r2) return
+      if (node < leaves) {
+        visit(node*2)
+        visit(node*2+1)
+        return
+      }
+      const start = (node-leaves)*brushLeafSize, end = Math.min(order.length,start+brushLeafSize)
+      for (let i = start; i < end; i++) {
+        const face = order[i], k = face*3
+        if (!groups[owner[face]].locked && sphereTouchesTriangle(v,f[k]*3,f[k+1]*3,f[k+2]*3,x,y,z,r2))
+          hits.push(face)
+      }
+    }
+    visit(1)
+    return hits
+  }
+}
 // Keep face order identical to Blender and the 3MF triangle stream.
 class LocalSelection {
   constructor(labels, neighbors, areas, groups, base, rgb, splitNeighbors = [], modelObjects = [], savedTarget = null, geometry = null) {
@@ -161,6 +328,51 @@ class LocalSelection {
     this.queue = new Uint32Array(labels.length)
     this.visited = new Uint32Array(labels.length)
     this.generation = 0
+    this.regionCounts = new WeakMap()
+  }
+  brushRadius(permille) {
+    if (!this.geometry || !Number.isFinite(permille) || permille <= 0) return 0
+    const brush = this.geometry.brush ??= new BrushGeometry(this.geometry)
+    return brush.radius*permille/1000
+  }
+  brushFaces(center, radius) {
+    if (!this.geometry) return []
+    const brush = this.geometry.brush ??= new BrushGeometry(this.geometry)
+    return brush.faces(center,radius,this.groups,this.owner)
+  }
+  countRegions(draft) {
+    if (!draft || draft.size < 2) return draft?.size || 0
+    const cached = this.regionCounts.get(draft)
+    if (cached?.revision === draft.revision) return cached.count
+    // Reuse the flood-fill scratch space. A previous candidate's visited marks
+    // cannot be used to look it up after this traversal.
+    this.last = null
+    const mark = ++this.generation, covered = draft.covered
+    let count = 0, read = 0, size = 0
+    const enqueue = face => {
+      if (covered[face] && this.visited[face] !== mark) {
+        this.visited[face] = mark
+        this.queue[size++] = face
+      }
+    }
+    for (let seed = 0; seed < covered.length && size < draft.size; seed++) {
+      if (!covered[seed] || this.visited[seed] === mark) continue
+      count++
+      enqueue(seed)
+      while (read < size) {
+        const start = this.queue[read++]*3
+        for (let edge = start; edge < start+3; edge++) {
+          const neighbor = this.neighbors[edge]
+          if (neighbor >= 0) enqueue(neighbor)
+          else {
+            const peers = this.splitNeighbors.get(edge)
+            if (peers) for (const peer of peers) enqueue(peer)
+          }
+        }
+      }
+    }
+    this.regionCounts.set(draft,{revision:draft.revision,count})
+    return count
   }
   refreshTarget() {
     this.regionColors = null

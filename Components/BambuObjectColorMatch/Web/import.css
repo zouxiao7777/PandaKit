@@ -344,6 +344,10 @@ footer { flex-wrap:wrap; }
   border-top:1px solid var(--edge); background:#f8faf8;
 }
 #pickTools, #draftControls { display:contents; }
+/* Reserve room for stroke actions so the model stays under the brush on press. */
+#pickTools:has(#brushPanel:not([hidden])):has(#precisionControl:not([hidden])) #draftControls[hidden] {
+  display:contents !important; visibility:hidden;
+}
 .scopeTools,.toolGroup {
   display:flex; align-items:center; gap:5px; min-height:var(--tool-height);
 }
@@ -374,8 +378,14 @@ footer { flex-wrap:wrap; }
   display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px;
   max-width:100%; padding-inline:9px; border-inline:1px solid var(--edge); font-size:11px;
 }
-.pickRangeChoice { display:grid; gap:2px; }
-.pickRangeModes { display:inline-flex; padding:2px; border:1px solid var(--edge); border-radius:7px; }
+.pickRangeChoice,#selectedRegions { display:grid; gap:3px; }
+.pickRangeChoice { min-width:0; max-width:100%; grid-template-columns:minmax(0,1fr); }
+.pickRangeChoice strong,#selectedRegions strong { font-size:12px; }
+#selectedRegions { align-self:center; padding-inline-end:10px; border-inline-end:1px solid var(--edge); }
+#regionCount { font-size:12px; font-variant-numeric:tabular-nums; }
+#precisionPanel { display:flex; flex-wrap:wrap; align-items:center; gap:2px 10px; max-width:100%; }
+#brushUnits { color:#53665a; }
+.pickRangeModes { display:inline-flex; flex-wrap:wrap; justify-self:start; max-width:100%; padding:2px; border:1px solid var(--edge); border-radius:7px; }
 .pickRangeModes label { position:relative; cursor:pointer; }
 .pickRangeModes input { position:absolute; opacity:0; width:1px; height:1px; min-height:0; padding:0; margin:0; }
 .pickRangeModes span { display:block; padding:4px 6px; border-radius:4px; }
@@ -619,15 +629,18 @@ body > header,body > footer,.steps { flex:none; }
 .objectDialog::backdrop { background:rgba(29,48,37,.25); }
 .objectDialog h2 { font-size:16px; margin:0 0 12px; }
 .objectDialog .dialogActions { margin-top:14px; gap:8px; }
+#chooseObjectsDialog { width:50vw; height:50vh; margin:auto; overflow:hidden; }
 #chooseObjectsDialog:focus { outline:none; }
-#chooseObjectsList { max-height:48vh; overflow:auto; }
-#chooseObjectsList label { display:flex; align-items:center; gap:8px; padding:7px 4px; overflow-wrap:anywhere; }
+#chooseObjectsDialog form { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr); }
+#chooseObjectsList { overflow-x:hidden; overflow-y:auto; }
+#chooseObjectsList label { display:flex; align-items:center; gap:8px; padding:7px 4px; white-space:normal; }
+#chooseObjectsList .objectName { flex:1; min-width:0; overflow-wrap:anywhere; }
 #chooseObjectsList .projectObjectThumbnail {
   width:60px; height:60px; flex:none; object-fit:contain;
   background:#f1f4f2; border:1px solid #d7e0da; border-radius:6px;
 }
 #chooseObjectsList input { flex:none; width:15px; min-width:0; height:15px; min-height:0; margin:0; accent-color:#176953; }
-#chooseObjectsList small { margin-left:auto; color:#53675c; }
+#chooseObjectsList small { max-width:30%; overflow-wrap:anywhere; color:#53675c; }
 
 .modelSource,.regionSource { display:inline-flex; align-items:center; gap:9px; max-width:100%; }
 :is(.modelSource,.regionSource) .rowbtn { width:auto; min-width:0; }

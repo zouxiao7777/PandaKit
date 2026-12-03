@@ -8,11 +8,8 @@ class MeshPreview {
     this.canvas = canvas
     const gl = (this.gl = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true }))
     if (!gl) throw Error('WebGL 2 is unavailable')
-    this.program = gl.createProgram()
-    for (const [type, source] of [
-      [
-        gl.VERTEX_SHADER,
-        `#version 300 es
+    this.program = this.makeProgram(
+      `#version 300 es
       layout(location=0) in vec3 position;
       layout(location=1) in float region;
       layout(location=2) in vec3 faceColor;
@@ -32,10 +29,7 @@ class MeshPreview {
         vec2 p=vec2(dot(point,right),dot(point,up))-pan;
         gl_Position=vec4(p*scale,-dot(point,eye)*.49,1.);
       }`,
-      ],
-      [
-        gl.FRAGMENT_SHADER,
-        `#version 300 es
+      `#version 300 es
       precision highp float;
       precision highp int;
       in vec3 point;
@@ -109,18 +103,7 @@ class MeshPreview {
           painted=mix(vec3(.82,1.,.91),painted,smoothstep(.4,1.8,d));
         }
         frag=vec4(painted,1.);
-      }`,
-      ],
-    ]) {
-      const s = gl.createShader(type)
-      gl.shaderSource(s, source)
-      gl.compileShader(s)
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s))
-      gl.attachShader(this.program, s)
-    }
-    gl.linkProgram(this.program)
-    if (!gl.getProgramParameter(this.program, gl.LINK_STATUS))
-      throw Error(gl.getProgramInfoLog(this.program))
+      }`)
     gl.useProgram(this.program)
     this.u = {}
     for (const k of [
@@ -173,8 +156,44 @@ class MeshPreview {
     new ResizeObserver(() => this.draw()).observe(canvas)
     if (!onPick) return
     let drag = null
+    const endBrush = cancelled => {
+      const stroke = drag
+      drag = null
+      if (stroke.started) picker.brushEnd(cancelled)
+      if (canvas.hasPointerCapture(stroke.pointer)) canvas.releasePointerCapture(stroke.pointer)
+    }
+    this.cancelBrushStroke = () => { if (drag?.brush) endBrush(true) }
+    const sampleBrush = event => {
+      const face = this.pick(event)
+      if (face < 0) return
+      if (drag.started) picker.brushMove(face,event)
+      else {
+        drag.started = true
+        picker.brushStart(face,event)
+      }
+    }
+    const moveBrush = event => {
+      if (!picker.brushEnabled()) { endBrush(true); return }
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y
+      if (!dx && !dy) return
+      const box = canvas.getBoundingClientRect()
+      const pixelsPerUnit = this.zoom * Math.min(box.width / this.panes.length, box.height) / (2*this.radius)
+      const spacing = Math.min(12, Math.max(.5, (this.brushCursor?.radius || 0) * pixelsPerUnit * .5))
+      const steps = Math.ceil(Math.hypot(dx,dy) / spacing)
+      const x = drag.x, y = drag.y
+      for (let i = 1; i <= steps && drag?.brush; i++) {
+        sampleBrush({clientX:x+dx*i/steps, clientY:y+dy*i/steps, button:drag.button,
+          pointerId:event.pointerId, pointerType:event.pointerType, buttons:event.buttons,
+          shiftKey:event.shiftKey, altKey:event.altKey, metaKey:event.metaKey, ctrlKey:event.ctrlKey})
+      }
+      if (drag) { drag.x = event.clientX; drag.y = event.clientY }
+    }
     canvas.onpointerdown = (e) => {
+      if (drag) return
+      this.pointer = {clientX:e.clientX, clientY:e.clientY}
       drag = {
+        pointer: e.pointerId,
+        brush: (e.button === 0 || e.button === 2) && !!picker?.brushEnabled?.(),
         x: e.clientX,
         y: e.clientY,
         x0: e.clientX,
@@ -184,10 +203,20 @@ class MeshPreview {
         pan: e.shiftKey || e.button !== 0,
       }
       canvas.setPointerCapture(e.pointerId)
+      if (drag.brush) {
+        sampleBrush(e)
+        this.queueHover()
+      }
     }
     canvas.onpointermove = (e) => {
+      if (drag && drag.pointer !== e.pointerId) return
       this.pointer = {clientX:e.clientX, clientY:e.clientY}
       if (!drag) { this.queueHover(); return }
+      if (drag.brush) {
+        moveBrush(e)
+        this.queueHover()
+        return
+      }
       const dx = e.clientX - drag.x,
         dy = e.clientY - drag.y
       if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 4) drag.moved = true
@@ -204,7 +233,15 @@ class MeshPreview {
       this.draw()
     }
     canvas.onpointerup = (e) => {
-      if (drag && drag.button === e.button && !drag.moved &&
+      if (!drag || drag.pointer !== e.pointerId) return
+      if (drag.brush) {
+        this.pointer = {clientX:e.clientX, clientY:e.clientY}
+        moveBrush(e)
+        if (drag) endBrush(false)
+        this.queueHover()
+        return
+      }
+      if (drag.button === e.button && !drag.moved &&
           Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) <= 4 && this.ranges.length) {
         if (picker && !picker.enabled()) {
           if (e.button === 0) picker.browsePick?.(this.pick(e), e)
@@ -215,7 +252,14 @@ class MeshPreview {
       if (drag?.moved) this.queueHover()
       drag = null
     }
-    canvas.onpointercancel = () => { drag = null; this.clearHover() }
+    canvas.onpointercancel = canvas.onlostpointercapture = e => {
+      if (!drag || drag.pointer !== e.pointerId) return
+      this.cancelBrushStroke()
+      drag = null
+      this.clearHover()
+    }
+    window.addEventListener('blur', () => { this.cancelBrushStroke(); this.clearHover() })
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.cancelBrushStroke() })
     canvas.onpointerleave = () => this.clearHover()
     canvas.oncontextmenu = (e) => e.preventDefault()
     let pinchScale = null
@@ -233,6 +277,7 @@ class MeshPreview {
     })
     canvas.addEventListener('gesturestart', (e) => {
       e.preventDefault()
+      this.cancelBrushStroke()
       pinchScale = 1
     }, {passive:false})
     canvas.addEventListener('gesturechange', (e) => {
@@ -246,9 +291,24 @@ class MeshPreview {
       pinchScale = null
     }, {passive:false})
   }
+  makeProgram(vertex, fragment) {
+    const gl = this.gl, program = gl.createProgram()
+    for (const [type, source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]) {
+      const shader = gl.createShader(type)
+      gl.shaderSource(shader,source)
+      gl.compileShader(shader)
+      if (!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader))
+      gl.attachShader(program,shader)
+      gl.deleteShader(shader)
+    }
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program))
+    return program
+  }
   setSelectionVisible(visible) {
     if (this.selectionVisible === visible) return
     this.selectionVisible = visible
+    if (!visible) { this.cancelBrushStroke?.(); this.setBrushCursor(null) }
     this.draw()
   }
   setBrowseFilter(row = -1, ownerOnly = false) {
@@ -273,6 +333,7 @@ class MeshPreview {
   }
   clearHover(forget = true) {
     if (forget) this.pointer = null
+    this.setBrushCursor(null)
     this.picker?.hover(-1)
     if (this.hoverFrame) cancelAnimationFrame(this.hoverFrame)
     this.hoverFrame = 0
@@ -362,6 +423,10 @@ class MeshPreview {
     this.draw()
   }
   clear() {
+    this.cancelBrushStroke?.()
+    this.setBrushCursor(null)
+    this.vertices = this.faces = null
+    this.pickTile = null
     this.slot = 0
     this.ranges = []
     this.markedIndexCount = 0
@@ -371,11 +436,14 @@ class MeshPreview {
     this.draw()
   }
   geometry(vertices, faces, labels, bounds, raw = null, keepCamera = false, base = labels, groups = [], targets = labels) {
+    this.cancelBrushStroke?.()
+    this.setBrushCursor(null)
     this.pickKey = null
-    const v = new Float32Array(vertices),
+    const v = vertices instanceof Float32Array ? vertices : new Float32Array(vertices),
       f = faces instanceof Uint32Array ? faces : new Uint32Array(faces),
       ids = ArrayBuffer.isView(labels) ? labels : raw ? new Uint8Array(labels) : new Uint32Array(labels)
     if (f.length !== ids.length * 3) throw Error('Face count mismatch')
+    if (this.picker) { this.vertices = v; this.faces = f }
     const data = new Float32Array(f.length * 5)
     const packed = new Uint8Array(data.buffer)
     if (raw && raw.length !== f.length) throw Error("Face color count mismatch")
@@ -463,6 +531,166 @@ class MeshPreview {
       if (animate) this.flowTimer = setTimeout(() => this.draw(true), 40)
     })
   }
+  cameraAxes() {
+    const ca = Math.cos(this.az), sa = Math.sin(this.az), ce = Math.cos(this.el), se = Math.sin(this.el)
+    return {eye:[ca*ce,sa*ce,se],right:[-sa,ca,0],up:[-ca*se,-sa*se,ce]}
+  }
+  paneBounds(pane) {
+    const w = this.canvas.width, count = this.panes.length
+    const left = Math.floor(w*pane/count)
+    return {left,width:Math.floor(w*(pane+1)/count)-left,height:this.canvas.height}
+  }
+  pointerPixel(event) {
+    if (!event) return null
+    const c = this.canvas, box = c.getBoundingClientRect()
+    const x = Math.floor((event.clientX-box.left)*c.width/box.width)
+    const y = c.height-1-Math.floor((event.clientY-box.top)*c.height/box.height)
+    if (!(x >= 0 && x < c.width && y >= 0 && y < c.height)) return null
+    const pane = Math.ceil((x+1)*this.panes.length/c.width)-1
+    return {x,y,pane}
+  }
+  surfacePoint(face, event) {
+    const pixel = this.pointerPixel(event)
+    if (!pixel || !this.faces || !Number.isInteger(face) || face < 0 || face*3 >= this.faces.length) return null
+    const {left,width,height} = this.paneBounds(pixel.pane)
+    const {right,up} = this.cameraAxes()
+    const scale = 2*this.radius/(Math.min(width,height)*this.zoom)
+    // The pick buffer tests the center of this device pixel. Invert the same
+    // orthographic projection and interpolate the hit on the selected triangle.
+    const x = (pixel.x+.5-left-width/2)*scale + this.pan[0]*this.radius
+    const y = (pixel.y+.5-height/2)*scale + this.pan[1]*this.radius
+    const a = this.faces[face*3]*3, b = this.faces[face*3+1]*3, c = this.faces[face*3+2]*3
+    const v = this.vertices
+    let abX = 0, abY = 0, acX = 0, acY = 0, ax = 0, ay = 0
+    for (let i = 0; i < 3; i++) {
+      const ab = v[b+i]-v[a+i], ac = v[c+i]-v[a+i], offset = v[a+i]-this.center[i]
+      abX += ab*right[i]; abY += ab*up[i]
+      acX += ac*right[i]; acY += ac*up[i]
+      ax += offset*right[i]; ay += offset*up[i]
+    }
+    const det = abX*acY-abY*acX
+    if (!det) return null
+    // Rasterization snaps projected edges to a subpixel grid. Keep a sample
+    // on the triangle when the pixel center lies just outside its exact edge.
+    let u = Math.max(0,((x-ax)*acY-(y-ay)*acX)/det)
+    let w = Math.max(0,(abX*(y-ay)-abY*(x-ax))/det)
+    const sum = u+w
+    if (sum > 1) { u /= sum; w /= sum }
+    return [0,1,2].map(i => v[a+i]+u*(v[b+i]-v[a+i])+w*(v[c+i]-v[a+i]))
+  }
+  setBrushCursor(point, radius, event) {
+    const pixel = point && radius > 0 && this.pointerPixel(event)
+    if (!pixel && !this.brushCursor) return
+    this.brushCursor = pixel ? {point,radius,pane:pixel.pane} : null
+    if (this.brushFrame) return
+    this.brushFrame = requestAnimationFrame(() => {
+      this.brushFrame = 0
+      if (this.frame) return
+      this.restoreBrush()
+      this.paintBrush()
+    })
+  }
+  initBrush() {
+    const gl = this.gl
+    this.brushProgram = this.makeProgram(`#version 300 es
+      void main() {
+        vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.);
+        gl_Position = vec4(p,0.,1.);
+      }`, `#version 300 es
+      precision highp float;
+      uniform sampler2D background;
+      uniform bool restore;
+      uniform ivec2 origin;
+      uniform vec3 disk;
+      uniform vec2 depth;
+      out vec4 frag;
+      void main() {
+        if (restore) {
+          frag = texelFetch(background,ivec2(gl_FragCoord.xy)-origin,0);
+          gl_FragDepth = 0.;
+          return;
+        }
+        vec2 p = (gl_FragCoord.xy-disk.xy)/disk.z;
+        float r2 = dot(p,p);
+        if (r2 >= 1.) discard;
+        float z = sqrt(1.-r2);
+        // Front hemisphere in eye space, using the model's depth transform.
+        gl_FragDepth = clamp(depth.x - depth.y*z,0.,1.);
+        float shine = max(0.,dot(vec3(p,z),vec3(-.40,.55,.73)));
+        vec3 blue = mix(vec3(.08,.39,.94),vec3(.48,.84,1.),shine);
+        float coverage = clamp((1.-sqrt(r2))*disk.z+.5,0.,1.);
+        frag = vec4(blue,coverage*(.28+.38*pow(1.-z,2.)));
+      }`)
+    this.brushUniform = {}
+    for (const k of ['restore','origin','disk','depth'])
+      this.brushUniform[k] = gl.getUniformLocation(this.brushProgram,k)
+    this.brushVao = gl.createVertexArray()
+    this.brushTexture = gl.createTexture()
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D,this.brushTexture)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST)
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST)
+  }
+  restoreBrush() {
+    const patch = this.brushPatch
+    if (!patch) return
+    this.brushPatch = null
+    const gl = this.gl
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    gl.useProgram(this.brushProgram)
+    gl.bindVertexArray(this.brushVao)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D,this.brushTexture)
+    gl.disable(gl.DEPTH_TEST)
+    gl.viewport(patch.x,patch.y,patch.width,patch.height)
+    gl.uniform1i(this.brushUniform.restore,1)
+    gl.uniform2i(this.brushUniform.origin,patch.x,patch.y)
+    gl.drawArrays(gl.TRIANGLES,0,3)
+    gl.enable(gl.DEPTH_TEST)
+    gl.bindVertexArray(null)
+  }
+  paintBrush() {
+    const cursor = this.brushCursor
+    if (!cursor || !this.ranges.length || !this.selectionVisible || cursor.pane >= this.panes.length) return
+    const gl = this.gl, {left,width,height} = this.paneBounds(cursor.pane)
+    const {right,up,eye} = this.cameraAxes()
+    const offset = cursor.point.map((v,i) => (v-this.center[i])/this.radius)
+    const dot = axis => axis.reduce((n,v,i) => n+v*offset[i],0)
+    const scale = Math.min(width,height)*this.zoom/2
+    const x = left+width/2 + (dot(right)-this.pan[0])*scale
+    const y = height/2 + (dot(up)-this.pan[1])*scale
+    const radius = cursor.radius/this.radius*scale
+    const x0 = Math.max(left,Math.floor(x-radius)), y0 = Math.max(0,Math.floor(y-radius))
+    const w = Math.min(left+width,Math.ceil(x+radius))-x0, h = Math.min(height,Math.ceil(y+radius))-y0
+    if (w <= 0 || h <= 0) return
+    if (!this.brushProgram) this.initBrush()
+    // Retain just the pixels under the cursor. Moving it doesn't redraw the mesh.
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D,this.brushTexture)
+    if (!(w <= this.brushTextureWidth && h <= this.brushTextureHeight)) {
+      this.brushTextureWidth = Math.max(w,this.brushTextureWidth || 0)
+      this.brushTextureHeight = Math.max(h,this.brushTextureHeight || 0)
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,this.brushTextureWidth,this.brushTextureHeight,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+    }
+    gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,x0,y0,w,h)
+    this.brushPatch = {x:x0,y:y0,width:w,height:h}
+    gl.useProgram(this.brushProgram)
+    gl.bindVertexArray(this.brushVao)
+    gl.uniform1i(this.brushUniform.restore,0)
+    gl.uniform3f(this.brushUniform.disk,x,y,radius)
+    gl.uniform2f(this.brushUniform.depth,.5-.245*dot(eye),.245*cursor.radius/this.radius)
+    gl.viewport(x0,y0,w,h)
+    gl.depthMask(false)
+    gl.depthFunc(gl.LEQUAL)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+    gl.drawArrays(gl.TRIANGLES,0,3)
+    gl.disable(gl.BLEND)
+    gl.depthMask(true)
+    gl.depthFunc(gl.LESS)
+    gl.bindVertexArray(null)
+  }
   render(picking, flowPhase = 0, marksOnly = false) {
     const g = this.gl,
       c = this.canvas,
@@ -472,9 +700,14 @@ class MeshPreview {
     if (c.width !== w || c.height !== h) {
       c.width = w
       c.height = h
+      this.brushPatch = null
       marksOnly = false
     }
 
+    if (!picking) {
+      if (marksOnly) this.restoreBrush()
+      else this.brushPatch = null
+    }
     const showMarks = !picking && this.selectionVisible && this.markedIndexCount > 0
     if (showMarks) this.updatePickBuffer()
     g.activeTexture(g.TEXTURE2)
@@ -499,13 +732,7 @@ class MeshPreview {
     g.clearColor(0, 0, 0, 0)
     if (!marksOnly) g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT)
     if (!this.ranges.length) return
-    const ca = Math.cos(this.az),
-      sa = Math.sin(this.az),
-      ce = Math.cos(this.el),
-      se = Math.sin(this.el)
-    const eye = [ca * ce, sa * ce, se],
-      right = [-sa, ca, 0],
-      up = [-ca * se, -sa * se, ce]
+    const {eye,right,up} = this.cameraAxes()
     g.uniform3fv(this.u.center, this.center)
     g.uniform1f(this.u.radius, this.radius)
     g.uniform2fv(this.u.pan, this.pan)
@@ -529,8 +756,7 @@ class MeshPreview {
     // Reuse the depth of the full scene for the indexed animation pass.
     g.depthFunc(marksOnly ? g.EQUAL : g.LESS)
     for (let pane = 0; pane < this.panes.length; pane++) {
-      const left = Math.floor(w * pane / this.panes.length)
-      const width = Math.floor(w * (pane + 1) / this.panes.length) - left
+      const {left,width} = this.paneBounds(pane)
       g.viewport(left, 0, width, h)
       g.uniform1f(this.u.paneOrigin,left)
       g.uniform1i(this.u.paneEnd,left+width)
@@ -543,31 +769,33 @@ class MeshPreview {
       if (marksOnly) g.drawElements(g.TRIANGLES,this.markedIndexCount,g.UNSIGNED_INT,0)
       else g.drawArrays(g.TRIANGLES, 0, this.ranges[0])
     }
+    if (!picking) this.paintBrush()
   }
   updatePickBuffer() {
     const key = [this.canvas.clientWidth,this.canvas.clientHeight,devicePixelRatio,this.az,this.el,...this.pan,this.zoom,this.panes.length].join('/')
     if (this.pickKey !== key) {
       this.render(true)
       this.pickKey = key
+      this.pickTile = null
     }
   }
   pick(e) {
+    if (!this.ranges.length) return -1
     this.updatePickBuffer()
-    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER,this.pickBuffer)
-    const g = this.gl,
-      c = this.canvas,
-      b = c.getBoundingClientRect(),
-      p = new Uint8Array(4)
-    g.readPixels(
-      Math.max(0, Math.min(c.width - 1, Math.floor(((e.clientX - b.left) * c.width) / b.width))),
-      Math.max(0, Math.min(c.height - 1, c.height - 1 - Math.floor(((e.clientY - b.top) * c.height) / b.height))),
-      1,
-      1,
-      g.RGBA,
-      g.UNSIGNED_BYTE,
-      p,
-    )
-    g.bindFramebuffer(g.FRAMEBUFFER, null)
-    return (p[0] + (p[1] << 8) + (p[2] << 16) + p[3] * 16777216) - 1
+    const pixel = this.pointerPixel(e)
+    if (!pixel) return -1
+    // Nearby brush samples share one GPU readback until the view moves.
+    const x = pixel.x & ~63, y = pixel.y & ~63
+    let tile = this.pickTile
+    if (!tile || tile.x !== x || tile.y !== y) {
+      const gl = this.gl, width = Math.min(64,this.pw-x), height = Math.min(64,this.ph-y)
+      this.pickBytes ??= new Uint8Array(64*64*4)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.pickBuffer)
+      gl.readPixels(x,y,width,height,gl.RGBA,gl.UNSIGNED_BYTE,this.pickBytes)
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null)
+      tile = this.pickTile = {x,y,width}
+    }
+    const i = ((pixel.y-y)*tile.width+pixel.x-x)*4, p = this.pickBytes
+    return p[i]+(p[i+1]<<8)+(p[i+2]<<16)+p[i+3]*16777216-1
   }
 }
