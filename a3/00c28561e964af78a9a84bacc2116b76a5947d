@@ -1,0 +1,59 @@
+Assets/en.lproj/ServicesMenu.strings
+  s_7c75be6f3b0967::t_dbbae3eb3c6e22 1-5
+Assets/zh-Hans.lproj/ServicesMenu.strings
+  s_7c75be6f3b0967::t_9485f6080983fa 1-5
+Components/BambuObjectColorMatch/Engine/object_thumbnails.py
+  s_7c75be6f3b0967::t_f9189815563172 1-145
+Components/BambuObjectColorMatch/Engine/object_workspace.py
+  s_7c75be6f3b0967::t_b51f7157b2f824 464-465,475-476,493
+Components/BambuObjectColorMatch/Engine/project.py
+  s_7c75be6f3b0967::t_a40c63d5550677 300-306,309,680,702-709,711-719,735-745,752-756
+Components/BambuObjectColorMatch/Sources/ColorEditorWindow.swift
+  s_7c75be6f3b0967::t_e9cec95b97cd24 122,124-125,316,324,381-383,407,426,435,464-466,468
+Components/BambuObjectColorMatch/Sources/ColorWorkspace.swift
+  s_7c75be6f3b0967::t_8016f2fcd20a6f 202,223-224,571,576,581-603,612-616,620-627,645-662
+Components/BambuObjectColorMatch/Sources/StudioProjectReload.swift
+  s_7c75be6f3b0967::t_234830ae1ff69a 1-149
+Components/BambuObjectColorMatch/Tests/test_studio_objects.py
+  s_7c75be6f3b0967::t_1b5ab2483c8f54 143-160,239-265
+Components/BambuObjectColorMatch/Web/import.css
+  s_7c75be6f3b0967::t_9db1cdcdbdf090 299-300,373-415,651-654
+Components/BambuObjectColorMatch/Web/import.html
+  s_7c75be6f3b0967::t_2455aa3bf811c1 80-97,120-122
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_43f48f51c979d8 13-16,30,35-38,113-114,176,188,197-203,262-290,293-294,298,474,1081-1082,1084-1085,1135-1138,1174-1175,1367-1375,1410-1414,1484,1496,1535,1560-1562,1570-1574,1576,1595-1596,1670-1674,1676,1714-1726,1729-1731,1770-1835,1837-1840,1868-1870,1936-1942,1944,2059
+Info.plist
+  s_7c75be6f3b0967::t_0f805517d489cf 8-9,29,31-32,36,38-39,43,45-60
+README.en.md
+  s_7c75be6f3b0967::t_e93c385a83a1ef 3,5,20,28,44,75,79-80,82,100,102
+README.md
+  s_7c75be6f3b0967::t_04eaa7d58dc676 3,5,20,28,44,75,79-80,82,100,102
+Sources/PreviewScroll.swift
+  s_7c75be6f3b0967::t_b48821fdeac87d 9,14,30,33-34
+Sources/main.swift
+  s_7c75be6f3b0967::t_1ff3cec3f28031 80-86
+Tests/ImportHeaderTests.swift
+  s_7c75be6f3b0967::t_37bf0317eb70ef 87-143
+Tests/PreviewScrollTests.swift
+  s_7c75be6f3b0967::t_ebeb1a6e6f7798 9-10,68,121-122,129-130
+Tests/StudioServiceTests.swift
+  s_7c75be6f3b0967::t_e90d8c80950c32 11-12,15-17,19-20,22,25
+Tests/test.sh
+  s_7c75be6f3b0967::t_a2f72c8f90925c 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612012045.42",
+  "base_commit_sha": "a300c28561e964af78a9a84bacc2116b76a5947d",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
