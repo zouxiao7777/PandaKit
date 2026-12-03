@@ -198,13 +198,15 @@ private final class PreviewScrollInput: NSEvent {
         // Synthetic pointers have no device capture token. Dispatch through the canvas listeners.
         canvas.setPointerCapture = () => {}
         const rect = canvas.getBoundingClientRect()
-        function gesture(button, modifiers = {}, distance = 0) {
-          const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2
-          const fire = (type, clientX) => canvas.dispatchEvent(new PointerEvent(type,
+        const center = rect.left + rect.width / 2, y = rect.top + rect.height / 2
+        function fire(type, clientX, button, modifiers = {}) {
+          canvas.dispatchEvent(new PointerEvent(type,
             {button, clientX, clientY:y, pointerId:1, pointerType:'mouse', ...modifiers}))
-          fire('pointerdown', x)
-          if (distance) fire('pointermove', x + distance)
-          fire('pointerup', x + distance)
+        }
+        function gesture(button, modifiers = {}, distance = 0, x = center) {
+          fire('pointerdown', x, button, modifiers)
+          if (distance) fire('pointermove', x + distance, button, modifiers)
+          fire('pointerup', x + distance, button, modifiers)
         }
         gesture(0, {shiftKey:true})
         gesture(2, {altKey:true})
@@ -227,6 +229,47 @@ private final class PreviewScrollInput: NSEvent {
             JSON.stringify(picks.map(pick => pick.slice(1))) !== '[[0,true,false],[2,false,true]]')
           throw Error('unexpected click picks ' + JSON.stringify(picks))
         if (az === subject.az || panX === subject.pan[0]) throw Error('drag did not orbit and pan')
+
+        // In brush mode the initial surface hit owns the gesture, including across the silhouette.
+        picker.enabled = picker.brushEnabled = () => true
+        const strokes = []
+        picker.brushStart = (face, event) => strokes.push(['start', face, event.button, event.metaKey])
+        picker.brushMove = face => strokes.push(['move', face])
+        picker.brushEnd = cancelled => strokes.push(['end', cancelled])
+        const blank = rect.left + 1
+        const faceAt = x => subject.pick({clientX:x, clientY:y})
+        for (const [button, modifiers, shouldPan] of [[0, {}, false], [2, {}, true], [0, {shiftKey:true}, true]]) {
+          subject.reset()
+          if (faceAt(blank) >= 0 || faceAt(center) < 0) throw Error('bad silhouette fixture')
+          const az = subject.az, panX = subject.pan[0]
+          gesture(button, modifiers, center - blank, blank)
+          const orbited = az !== subject.az, panned = panX !== subject.pan[0]
+          if (orbited !== !shouldPan || panned !== shouldPan || strokes.length)
+            throw Error('background drag crossed onto mesh without retaining its camera gesture')
+        }
+        subject.reset()
+        const pickCount = picks.length
+        let edge = blank
+        while (edge < center && faceAt(edge) < 0) edge++
+        gesture(0, {}, 1, edge - 1)
+        if (picks.length !== pickCount || strokes.length) throw Error('short background drag selected a face')
+
+        const brushAz = subject.az, brushPanX = subject.pan[0]
+        for (const button of [0, 2]) {
+          fire('pointerdown', center, button, {metaKey:true})
+          fire('pointermove', blank, button)
+          fire('pointermove', center, button)
+          fire('pointerup', center, button)
+          const moves = strokes.slice(1,-1)
+          if (strokes[0]?.[0] !== 'start' || strokes[0][2] !== button || !strokes[0][3] ||
+              !moves.length || !moves.every(([type,face]) => type === 'move' && face >= 0) ||
+              JSON.stringify(strokes.at(-1)) !== '["end",false]')
+            throw Error('interrupted or invalid on-mesh brush stroke')
+          strokes.length = 0
+        }
+        if (subject.az !== brushAz || subject.pan[0] !== brushPanX) throw Error('brush stroke moved camera')
+        gesture(1, {}, 16)
+        if (subject.pan[0] === brushPanX || strokes.length) throw Error('middle drag must pan on mesh')
       })()
       """)
     print("PASS Color editor modifier input, drag navigation, browse filtering and selection restoration")

@@ -52,7 +52,7 @@ import WebKit
             $('modelName').textContent==='彩色模型.STEP' && $('modelPath').title===path &&
             $('modelPath').textContent===path && $('open').textContent==='更换模型…' &&
             $('destination').options[0].text==='Panda.3mf · 已保存' &&
-            $('destination').options[1].text==='未命名工程 · 未保存' &&
+            $('destination').options[1].text==='未命名项目 · 未保存' &&
             !$('lang') && !$('current') && !$('destinationField').hidden
             """)
         try await check("""
@@ -110,21 +110,42 @@ import WebKit
             const values=()=>[$('precisionValue').value,$('boundaryValue').value].join(',');
             const visible=id=>$(id).getClientRects().length>0;
             const faces=()=>{hover(0);return [...stage.highlight.faces].join(',')};
-            test($('colorRangeMode').checked && visible('precision') && !visible('boundary') &&
-              visible('pickRangeShortcut') && $('pickRangeShortcut').textContent.includes('Option') &&
-              $('precision').type==='range' && $('boundary').type==='range','default color mode and shortcut');
-            change('precision',100);
+            const method=$('pickRangeMode');
+            const selectMethod=value=>{method.value=value; method.dispatchEvent(new Event('change'))};
+            const scale=id=>[$(id).previousElementSibling.textContent,$(id).nextElementSibling.textContent].join('/');
+            const shortcutBelow=id=>{
+              const range=$(id).getBoundingClientRect(), hint=$('pickRangeShortcut').getBoundingClientRect();
+              return visible(id) && visible('pickRangeShortcut') && hint.top>=range.bottom &&
+                hint.left<=range.right && hint.right>=range.left;
+            };
+            test(method.tagName==='SELECT' && method.value==='color' &&
+              [...method.options].map(o=>o.value).join(',')==='color,boundary,brush' &&
+              method.labels[0].textContent==='Selection method' && shortcutBelow('precision') &&
+              !visible('boundary') && !visible('brushDiameter') && $('pickRangeShortcut').textContent.includes('Option') &&
+              scale('precision')==='Fine/Broad' && scale('boundary')==='Strict/Smooth' &&
+              scale('brushDiameter')==='Small/Large','English selection methods, scales and shortcut');
+            await receive({type:'language',en:false});
+            test(method.labels[0].textContent==='选取方式' && scale('precision')==='精细/宽泛' &&
+              scale('boundary')==='严格/平滑' && scale('brushDiameter')==='小/大' &&
+              $('boundary').labels[0].textContent==='边界判定' && $('brushDiameter').labels[0].textContent==='球体大小' &&
+              $('pickRangeShortcut').textContent.includes('向上增大'),'Chinese selection labels and shortcut');
+            for (const [id,max] of [['precision','100'],['boundary','100'],['brushDiameter','500']])
+              test($(id).type==='range' && $(id).min==='1' && $(id).max===max,'range limits '+id);
+            change('precision',1);
             test(faces()==='0','finest color mode selects one face');
-            $('boundaryRangeMode').click();
-            test(!visible('precision') && visible('boundary') && visible('pickRangeShortcut') &&
-              faces()==='0,1','boundary mode crosses the flat surface despite stored maximum color precision');
-            change('boundary',0);
-            test(faces()==='0,1,2','smooth boundary mode crosses the fold');
+            change('precision',3);
+            test(faces()==='0,1','slightly wider tolerance selects only matching original colors');
+            selectMethod('boundary');
+            test(!visible('precision') && shortcutBelow('boundary') && !visible('sameColorControl') &&
+              faces()==='0,1','boundary mode crosses the flat surface');
             change('boundary',100);
-            $('colorRangeMode').click();
-            test(values()==='100,100' && faces()==='0','mode switch restores color value');
-            change('precision',70);
-            test(faces()==='0,1,2','color mode crosses a fold despite stored maximum boundary precision');
+            test(faces()==='0,1,2','smooth boundary mode crosses the fold');
+            change('boundary',1);
+            test(faces()==='0,1','strict boundary mode stops at the fold');
+            selectMethod('color');
+            test(values()==='3,1' && faces()==='0,1','mode switch restores color tolerance');
+            change('precision',31);
+            test(faces()==='0,1,2','broader color tolerance crosses a tint change and a fold');
             const box=canvas.getBoundingClientRect(), x=box.left+box.width/2, y=box.top+box.height/2;
             const wheel=(dx,dy,modifiers)=>canvas.dispatchEvent(new WheelEvent('wheel',{
               bubbles:true,cancelable:true,clientX:x,clientY:y,deltaX:dx,deltaY:dy,...modifiers
@@ -137,21 +158,32 @@ import WebKit
                 Math.abs(r.x-x)<20 && Math.abs(r.y-y)<12;
             };
             wheel(64,0,{altKey:true});
-            test(values()==='70,100' && !visible('wheelValue'),'horizontal scroll leaves color mode alone');
-            wheel(0,64,{altKey:true});
-            test(values()==='72,100' && feedback('precision','72') && camera()===oldCamera,
-              'vertical Option scroll adjusts color at the cursor');
-            $('boundaryRangeMode').click();
+            test(values()==='31,1' && !visible('wheelValue'),'horizontal scroll leaves color mode alone');
+            wheel(0,-64,{altKey:true});
+            test(values()==='33,1' && feedback('precision','33') && camera()===oldCamera,
+              'Option scroll up increases color tolerance at the cursor');
+            wheel(0,32,{altKey:true});
+            test(values()==='32,1' && feedback('precision','32'),'Option scroll down reduces color tolerance');
+            const clampWheel=(id,max)=>{
+              change(id,2); wheel(0,160,{altKey:true}); test($(id).value==='1','lower limit '+id);
+              change(id,max-1); wheel(0,-160,{altKey:true}); test($(id).valueAsNumber===max,'upper limit '+id);
+            };
+            clampWheel('precision',100);
+            selectMethod('boundary');
             wheel(-64,0,{altKey:true});
-            test(values()==='72,100' && !visible('wheelValue'),'horizontal scroll leaves boundary mode alone');
+            test(values()==='100,1' && !visible('wheelValue'),'horizontal scroll leaves boundary mode alone');
             wheel(2,-96,{altKey:true});
-            test(values()==='72,97' && feedback('boundary','97') && camera()===oldCamera,
-              'vertical Option scroll adjusts boundary at the cursor');
+            test(values()==='100,4' && feedback('boundary','4') && camera()===oldCamera,
+              'Option scroll up smooths boundary at the cursor');
+            wheel(0,32,{altKey:true});
+            test(values()==='100,3' && feedback('boundary','3'),'Option scroll down tightens boundary');
+            clampWheel('boundary',100);
+            change('boundary',1);
             wheel(0,-32,{shiftKey:true});
-            test(values()==='72,97' && camera()!==oldCamera,'Shift scroll passes through to camera');
-            $('colorRangeMode').click(); change('precision',100);
+            test(values()==='100,1' && camera()!==oldCamera,'Shift scroll passes through to camera');
+            selectMethod('color'); change('precision',1);
             commitFace(0,{button:0});
-            $('boundaryRangeMode').click();
+            selectMethod('boundary');
             test(draft?.size===1 && faces()==='0,1','selecting another mode preserves the existing draft');
             test(draft?.size===1 && stage.selectionVisible && $('next').disabled,'draft started');
             $('browseMode').click();
@@ -176,15 +208,21 @@ import WebKit
             await receive({type:'groups',mesh:'patch',id:'patch-groups',items:[
               {hex:'#FF0000',ratio:2/3,faces:2},{hex:'#AA0000',ratio:1/3,faces:1}],stats:{source:2,colors:2,smooth:5,gap:0}});
             $('pickMode').click(); $('pickScope').value='local'; $('pickScope').onchange();
-            $('colorRangeMode').click(); change('precision',0);
-            test(visible('sameColorControl') && $('precisionPanel').contains($('sameColorControl')) &&
-              localCandidate(0).faces.length===1,'same color limits color range');
-            $('boundaryRangeMode').click(); change('boundary',0);
+            selectMethod('color'); change('precision',100);
+            test(visible('sameColorControl') && localCandidate(0).faces.length===1,'same color limits color range');
+            $('sameColor').click();
+            test(localCandidate(0).faces.length===2,'broadest color range can cross simplified colors');
+            $('sameColor').click();
+            selectMethod('boundary'); change('boundary',100);
             test(!visible('sameColorControl') && localCandidate(0).faces.length===2,'surface boundary crosses simplified colors');
-            $('brushMode').click(); change('brushDiameter',1);
-            test(visible('brushDiameter') && !visible('sameColorControl') && !visible('boundary') &&
+            selectMethod('brush');
+            test(shortcutBelow('brushDiameter') && !visible('sameColorControl') && !visible('boundary') &&
+              visible('brushUnits') && $('brushUnits').textContent.includes('千分比') &&
               $('regionCount').value.startsWith('0 '),'brush controls and empty count');
-            wheel(0,64,{altKey:true}); test($('brushDiameter').value==='3','brush Option scroll');
+            clampWheel('brushDiameter',500);
+            change('brushDiameter',2);
+            wheel(0,-64,{altKey:true}); test($('brushDiameter').value==='4','Option scroll up grows brush');
+            wheel(0,32,{altKey:true}); test($('brushDiameter').value==='3','Option scroll down shrinks brush');
             stage.az=-Math.PI/2; stage.el=Math.PI/2; stage.zoom=1; stage.pan=[0,0]; stage.render(false);
             const hit=(x,y)=>{
               const box=canvas.getBoundingClientRect(), pw=box.width/stage.panes.length;
@@ -194,7 +232,7 @@ import WebKit
             const left=hit(.7,.3), right=hit(2.3,.3);
             test(stage.pick(left)===0 && stage.pick(right)===2,'live model surface hits');
             hover(0,left);
-            test(stage.brushCursor?.radius===selection.brushRadius(3) &&
+            test(Math.abs(stage.brushCursor?.radius-Math.sqrt(2.5)*3/1000)<1e-10 &&
               [...stage.highlight.faces].join(',')==='0','sphere and contact preview');
             const beforeStroke = canvas.getBoundingClientRect();
             brushStart(0,left);
@@ -216,6 +254,33 @@ import WebKit
         try await check("""
             receive({type:'objectProject',name:'First.3mf',path:'/projects/First.3mf'});
             receive({type:'objects',objects:[{id:'1',name:'Cup'},{id:'2',name:'Base'}]});
+            const checks=() => [...$('chooseObjectsList').querySelectorAll('input')].map(input => input.checked);
+            receive({type:'chooseProjectObjects',ids:['2']});
+            $('chooseObjectsDialog').open && String(checks())==='false,true' &&
+            currentObjects.length===0 && !$('acceptObjects').disabled
+            """)
+        try await check("""
+            $('chooseObjectsDialog').close('cancel'); $('objectList').click();
+            const remembered=String(checks())==='false,true' && currentObjects.length===0;
+            $('chooseObjectsDialog').close('cancel'); remembered
+            """)
+        precondition(!messages.received.contains { $0["action"] as? String == "select" })
+        try await check("""
+            receive({type:'chooseProjectObjects',ids:[]});
+            const ambiguous=$('acceptObjects').disabled && String(checks())==='false,false';
+            $('chooseObjectsDialog').close('cancel');
+            receive({type:'chooseProjectObjects',ids:['1','2']});
+            const suggested=String(checks())==='true,true' && currentObjects.length===0;
+            $('acceptObjects').click();
+            ambiguous && suggested && !$('chooseObjectsDialog').open
+            """)
+        // The dialog close event crosses the WK message bridge on a later run-loop turn.
+        for _ in 0..<50 where !messages.received.contains(where: { $0["action"] as? String == "select" }) {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        precondition(messages.received.contains { $0["action"] as? String == "select" &&
+            $0["ids"] as? [String] == ["1", "2"] && $0["projectPath"] as? String == "/projects/First.3mf" })
+        try await check("""
             receive({type:'selection',ids:['1','2']});
             const rect=id=>$(id).getBoundingClientRect();
             $('modelName').textContent==='First.3mf' && $('open').textContent==='更换项目…' &&

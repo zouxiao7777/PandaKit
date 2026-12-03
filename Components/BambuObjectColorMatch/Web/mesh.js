@@ -159,19 +159,10 @@ class MeshPreview {
     const endBrush = cancelled => {
       const stroke = drag
       drag = null
-      if (stroke.started) picker.brushEnd(cancelled)
+      picker.brushEnd(cancelled)
       if (canvas.hasPointerCapture(stroke.pointer)) canvas.releasePointerCapture(stroke.pointer)
     }
     this.cancelBrushStroke = () => { if (drag?.brush) endBrush(true) }
-    const sampleBrush = event => {
-      const face = this.pick(event)
-      if (face < 0) return
-      if (drag.started) picker.brushMove(face,event)
-      else {
-        drag.started = true
-        picker.brushStart(face,event)
-      }
-    }
     const moveBrush = event => {
       if (!picker.brushEnabled()) { endBrush(true); return }
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y
@@ -182,18 +173,23 @@ class MeshPreview {
       const steps = Math.ceil(Math.hypot(dx,dy) / spacing)
       const x = drag.x, y = drag.y
       for (let i = 1; i <= steps && drag?.brush; i++) {
-        sampleBrush({clientX:x+dx*i/steps, clientY:y+dy*i/steps, button:drag.button,
+        const sample = {clientX:x+dx*i/steps, clientY:y+dy*i/steps, button:drag.button,
           pointerId:event.pointerId, pointerType:event.pointerType, buttons:event.buttons,
-          shiftKey:event.shiftKey, altKey:event.altKey, metaKey:event.metaKey, ctrlKey:event.ctrlKey})
+          shiftKey:event.shiftKey, altKey:event.altKey, metaKey:event.metaKey, ctrlKey:event.ctrlKey}
+        const face = this.pick(sample)
+        if (face >= 0) picker.brushMove(face,sample)
       }
       if (drag) { drag.x = event.clientX; drag.y = event.clientY }
     }
     canvas.onpointerdown = (e) => {
       if (drag) return
       this.pointer = {clientX:e.clientX, clientY:e.clientY}
+      const brushInput = (e.button === 0 || e.button === 2) && picker?.brushEnabled?.()
+      const firstFace = brushInput ? this.pick(e) : -1
       drag = {
         pointer: e.pointerId,
-        brush: (e.button === 0 || e.button === 2) && !!picker?.brushEnabled?.(),
+        brush: firstFace >= 0,
+        clickPick: !brushInput,
         x: e.clientX,
         y: e.clientY,
         x0: e.clientX,
@@ -204,7 +200,7 @@ class MeshPreview {
       }
       canvas.setPointerCapture(e.pointerId)
       if (drag.brush) {
-        sampleBrush(e)
+        picker.brushStart(firstFace,e)
         this.queueHover()
       }
     }
@@ -241,7 +237,7 @@ class MeshPreview {
         this.queueHover()
         return
       }
-      if (drag.button === e.button && !drag.moved &&
+      if (drag.clickPick && drag.button === e.button && !drag.moved &&
           Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) <= 4 && this.ranges.length) {
         if (picker && !picker.enabled()) {
           if (e.button === 0) picker.browsePick?.(this.pick(e), e)

@@ -51,7 +51,7 @@ struct StudioProject {
     }
     return matches.count == 1 ? matches[0] : nil
   }
-  static func running(lastActive: pid_t?, all: Bool = false, forImport: Bool = false) -> [StudioProject] {
+  static func running(lastActive: pid_t?, all: Bool = false, forImport: Bool = false, metadataOnly: Bool = false) -> [StudioProject] {
     if forImport { SessionPresets.capture() }
     let ids = Set(studioProcesses())
     let windows =
@@ -69,6 +69,11 @@ struct StudioProject {
         else { continue }
         let origin = contents(dir.appendingPathComponent("origin.txt")).flatMap {
           $0.isEmpty ? nil : URL(fileURLWithPath: $0)
+        }
+        let name = origin?.deletingPathExtension().lastPathComponent ?? "Studio · \(pid)"
+        if metadataOnly {
+          list.append(StudioProject(config: nil, origin: origin, title: name, pid: pid, session: dir))
+          continue
         }
         let snapshots = ["Metadata/project_settings.config", "_temp_1.config", "_temp_3.config"].map { dir.appendingPathComponent($0) }
           .sorted { modified($0) > modified($1) }
@@ -88,7 +93,6 @@ struct StudioProject {
         } else {
           continue
         }
-        let name = origin?.deletingPathExtension().lastPathComponent ?? "Studio · \(pid)"
         var project = StudioProject(config: config, origin: origin, title: name, pid: pid, session: dir)
         if forImport {
           let cached = SessionPresets.cacheURL(dir)
@@ -116,36 +120,30 @@ func axValue(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
   var result: CFTypeRef?
   return AXUIElementCopyAttributeValue(element, key as CFString, &result) == .success ? result : nil
 }
-func selectedObjectRows(_ pid: pid_t) -> [Set<String>] {
-  guard AXIsProcessTrusted() else { return [] }
-  let app = AXUIElementCreateApplication(pid)
-  AXUIElementSetMessagingTimeout(app, 0.15)
-  guard let window = axValue(app, kAXFocusedWindowAttribute) else { return [] }
+private func selectedObjectRows(in window: AXUIElement) -> (outline: AXUIElement, rows: [AXUIElement])? {
+  var pending = [window], index = 0
   let deadline = Date().addingTimeInterval(1.2)
-  var visited = 0
-  var rows = [AXUIElement: Set<String>]()
-  var complete = true
-  func visit(_ node: AXUIElement, _ level: Int, _ selected: AXUIElement?) {
-    guard level < 24, visited < 3000, Date() < deadline else { complete = false; return }
-    visited += 1
-    let role = axValue(node, kAXRoleAttribute) as? String ?? ""
-    let isRow = role == "AXRow" && (axValue(node, kAXSelectedAttribute) as? Bool == true)
-    let on = isRow ? node : selected
-    if let on {
-      if rows[on] == nil { rows[on] = [] }
-      for attr in [kAXTitleAttribute, kAXValueAttribute, kAXDescriptionAttribute] {
-        if let s = axValue(node, attr) as? String, !s.isEmpty { rows[on, default: []].insert(s) }
+  while index < pending.count, index < 3000, Date() < deadline {
+    let node = pending[index]
+    index += 1
+    if axValue(node, kAXRoleAttribute) as? String == kAXOutlineRole {
+      if let selected = axValue(node, kAXSelectedRowsAttribute) as? [AXUIElement], !selected.isEmpty {
+        return (node, selected)
       }
-    }
-    let selectedRows = axValue(node, kAXSelectedRowsAttribute) as? [AXUIElement] ?? []
-    if !selectedRows.isEmpty {
-      for r in selectedRows { visit(r, level + 1, r) }
     } else if let children = axValue(node, kAXChildrenAttribute) as? [AXUIElement] {
-      for child in children { visit(child, level + 1, on) }
+      pending.append(contentsOf: children)
     }
   }
-  visit(window as! AXUIElement, 0, nil)
-  return complete ? Array(rows.values) : []
+  return nil
+}
+
+private func axFrame(_ node: AXUIElement) -> CGRect? {
+  guard let pos = axValue(node, kAXPositionAttribute), CFGetTypeID(pos) == AXValueGetTypeID(),
+        let size = axValue(node, kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID() else { return nil }
+  var origin = CGPoint.zero, dimensions = CGSize.zero
+  guard AXValueGetValue(pos as! AXValue, .cgPoint, &origin),
+        AXValueGetValue(size as! AXValue, .cgSize, &dimensions) else { return nil }
+  return CGRect(origin: origin, size: dimensions)
 }
 
 struct EditTarget: Codable {
@@ -153,24 +151,82 @@ struct EditTarget: Codable {
   let projectIdentity: String?
   let names: Set<String>
   var selectedRows: [Set<String>]? = nil
+  // Window-relative name cell bounds are local UI state, never taken from an incoming URL.
+  var nameCells: [CGRect?]? = nil
+  private enum CodingKeys: String, CodingKey { case pid, projectIdentity, names, selectedRows }
+
+  static func capture(pid: pid_t, projectIdentity: String?) -> EditTarget {
+    var target = EditTarget(pid: pid, projectIdentity: projectIdentity, names: [])
+    guard AXIsProcessTrusted() else { return target }
+    let app = AXUIElementCreateApplication(pid)
+    AXUIElementSetMessagingTimeout(app, 0.15)
+    guard let focused = axValue(app, kAXFocusedWindowAttribute) ?? axValue(app, kAXMainWindowAttribute) else { return target }
+    let window = focused as! AXUIElement
+    guard let (outline, selectedRows) = selectedObjectRows(in: window) else { return target }
+    let origin = axFrame(window)?.origin
+    let scroll = axValue(outline, kAXParentAttribute).map { $0 as! AXUIElement }
+    let viewport = scroll.flatMap(axFrame)
+    let visibleRows = Set(axValue(outline, kAXVisibleRowsAttribute) as? [AXUIElement] ?? [])
+    var labels = [Set<String>](), frames = [CGRect?]()
+    var seen = Set<AXUIElement>()
+    for selected in selectedRows {
+      var row = selected
+      // The Studio outline nests objects under plates, and parts/instances under objects.
+      while (axValue(row, kAXDisclosureLevelAttribute) as? Int ?? 1) > 1,
+            let parent = axValue(row, kAXDisclosedByRowAttribute) {
+        row = parent as! AXUIElement
+      }
+      guard seen.insert(row).inserted else { continue }
+      guard (axValue(row, kAXDisclosureLevelAttribute) as? Int ?? 1) == 1 else { continue }
+
+      // Studio's first outline column is the object name. Other columns include numeric filament IDs.
+      let first = (axValue(row, kAXChildrenAttribute) as? [AXUIElement])?.first
+      let cell = first.flatMap { node -> AXUIElement? in
+        guard axValue(node, kAXRoleAttribute) as? String == kAXGroupRole else { return node }
+        return (axValue(node, kAXChildrenAttribute) as? [AXUIElement])?.first {
+          [kAXTextFieldRole, kAXStaticTextRole].contains(axValue($0, kAXRoleAttribute) as? String ?? "")
+        }
+      }
+      let texts = [row, cell].compactMap { $0 }.flatMap { node in
+        [kAXTitleAttribute, kAXValueAttribute, kAXDescriptionAttribute].compactMap { axValue(node, $0) as? String }
+      }
+      labels.append(Set(texts.filter { !$0.isEmpty && !$0.hasPrefix("<wxCustomRendererObject:") }))
+      // Offscreen rows can overlap unrelated controls. Only capture fully visible name cells.
+      if let origin, let cell, let rect = axFrame(cell), let viewport,
+         visibleRows.contains(row), !rect.isEmpty, viewport.contains(rect) {
+        frames.append(rect.offsetBy(dx: -origin.x, dy: -origin.y))
+      } else { frames.append(nil) }
+    }
+    target.selectedRows = labels
+    target.nameCells = frames
+    return target
+  }
 
   var hasReportedSelection: Bool { !names.isEmpty || !(selectedRows ?? []).isEmpty }
 
   // Each selected Studio row must resolve to exactly one catalog object.
   // OCR alternatives from a single canvas caption are treated as one row.
   func matchedIDs(in catalog: [[String: Any]]) -> [String] {
-    if !hasReportedSelection {
+    let reported = selectedRows ?? []
+    let rows = reported.isEmpty ? [names] : reported
+    if rows.count == 1, rows[0].isEmpty, names.isEmpty {
       guard catalog.count == 1, let id = catalog.first?["id"] as? String else { return [] }
       return [id]
     }
-    let reported = selectedRows ?? []
-    let rows = reported.isEmpty ? [names] : reported
     var ids = Set<String>()
     for row in rows {
-      let candidates = Set(row.map { $0.filter { !$0.isWhitespace } })
-      let matches = catalog.filter {
-        guard let name = $0["name"] as? String else { return false }
-        return candidates.contains(name.filter { !$0.isWhitespace })
+      let candidates = Set(row.map { $0.filter { !$0.isWhitespace } }.filter { !$0.isEmpty })
+      let matches = catalog.filter { object in
+        guard let name = object["name"] as? String else { return false }
+        let full = name.filter { !$0.isWhitespace }
+        return candidates.contains { label in
+          if label == full { return true }
+          // wx may shorten the middle or end of a name in the object list.
+          let parts = label.replacingOccurrences(of: "…", with: "...").components(separatedBy: "...")
+          guard parts.count == 2, !parts[0].isEmpty || !parts[1].isEmpty,
+                full.count > parts[0].count + parts[1].count else { return false }
+          return full.hasPrefix(parts[0]) && full.hasSuffix(parts[1])
+        }
       }
       guard matches.count == 1, let id = matches[0]["id"] as? String, ids.insert(id).inserted else { return [] }
     }

@@ -330,7 +330,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     guard !saving else { return }
     let p = NSOpenPanel()
     p.allowedContentTypes = [UTType(filenameExtension: "3mf")!]
-    p.title = t("打开已保存的 Bambu 工程", "Open a saved Bambu project")
+    p.title = t("打开已保存的 Bambu 项目", "Open a saved Bambu project")
     p.beginSheetModal(for: window) { r in
       if r == .OK, let u = p.url, self.canLeave() {
         self.load(u)
@@ -360,15 +360,15 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
       present()
       if selected != nil {
         let alert = NSAlert()
-        alert.messageText = t("请先保存并选中目标工程", "Save and select the target project")
-        alert.informativeText = t("在 Studio 将当前工程保存为可编辑的 3MF，然后选中模型，再次打开「调整所选对象配色」。",
+        alert.messageText = t("请先保存并选中目标项目", "Save and select the target project")
+        alert.informativeText = t("在 Studio 将当前项目保存为可编辑的 3MF，然后选中模型，再次打开「调整所选对象配色」。",
                                   "Save the current Studio project as an editable 3MF, select the model and open Recolor Selected Object again.")
         alert.beginSheetModal(for: window)
       } else { openPanel() }
       return
     }
     guard canLeave() else { return }
-    let target = selected ?? EditTarget(pid: p.pid, projectIdentity: p.identity, names: [], selectedRows: selectedObjectRows(p.pid))
+    let target = selected ?? EditTarget.capture(pid: p.pid, projectIdentity: p.identity)
     present()
     load(src, target: target)
   }
@@ -407,20 +407,43 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     send("objects", ["objects": objects.map { $0.filter { ["id", "name", "instances", "thumbnail"].contains($0.key) } }])
     guard !objects.isEmpty else { return }
 
-    let ids = target?.matchedIDs(in: objects)
-      ?? (objects.count == 1 ? objects.compactMap { $0["id"] as? String } : [])
-    if !ids.isEmpty { selectObjects(ids); return }
-    guard let target, !target.hasReportedSelection, let studioWindow = StudioWindow.visible(for: target.pid) else {
-      send("chooseProjectObjects")
+    guard let target else {
+      if objects.count == 1, let id = objects[0]["id"] as? String { selectObjects([id]) }
+      else { send("chooseProjectObjects") }
       return
     }
-
+    let ids = target.matchedIDs(in: objects)
+    let cells = target.nameCells ?? []
+    guard ids.isEmpty, cells.contains(where: { $0 != nil }) || !target.hasReportedSelection,
+          let studioWindow = StudioWindow.visible(for: target.pid) else {
+      send("chooseProjectObjects", ["ids": ids])
+      return
+    }
     canvasLookup = Task { @MainActor in
-      let names = await CanvasSelection.read(pid: target.pid, windowID: studioWindow.id)
+      var rows = target.selectedRows ?? []
+      var resolved = ids
+      if cells.contains(where: { $0 != nil }), rows.count == cells.count {
+        let live = EditTarget.capture(pid: target.pid, projectIdentity: target.projectIdentity)
+        guard live.nameCells == cells && live.selectedRows == rows else {
+          if !Task.isCancelled, self.ticket == key { self.send("chooseProjectObjects") }
+          return
+        }
+        let labels = await CanvasSelection.readNameCells(cells, pid: target.pid, windowID: studioWindow.id)
+        for i in rows.indices { rows[i].formUnion(labels[i]) }
+        resolved = EditTarget(pid: target.pid, projectIdentity: target.projectIdentity, names: [], selectedRows: rows)
+          .matchedIDs(in: self.objects)
+      }
+      // Keep all alternatives when verifying a single caption. It cannot identify a multi-selection.
+      if resolved.isEmpty, rows.count <= 1, !Task.isCancelled, self.ticket == key {
+        let caption = await CanvasSelection.read(pid: target.pid, windowID: studioWindow.id)
+        if !caption.isEmpty {
+          resolved = EditTarget(pid: target.pid, projectIdentity: target.projectIdentity,
+                                names: caption.union(rows.first ?? []))
+            .matchedIDs(in: self.objects)
+        }
+      }
       guard !Task.isCancelled, self.ticket == key else { return }
-      let ids = EditTarget(pid: target.pid, projectIdentity: target.projectIdentity, names: names)
-        .matchedIDs(in: self.objects)
-      if ids.isEmpty { self.send("chooseProjectObjects") } else { self.selectObjects(ids) }
+      self.send("chooseProjectObjects", ["ids": resolved])
     }
   }
   func selectObjects(_ ids: [String], saved: URL? = nil, applied: Bool = false) {

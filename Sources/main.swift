@@ -40,7 +40,7 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
         status.button?.imagePosition = .imageLeading
         status.button?.setAccessibilityLabel("PandaKit")
         status.autosaveName = "PandaKit"
-        autoSave.intervalChanged = { [weak self] minutes in self?.floating.setAutoSaveMinutes(minutes) }
+        floating.projectAutoSaveMinutes = { [weak self] pid in self?.autoSave.intervalMinutes(for: pid) }
         autoSave.start()
         if !args.contains("--export") {
             startUpdates()
@@ -175,8 +175,8 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
         product.addItem(withTitle:english ? "Quit PandaKit" : "退出 PandaKit",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
         attach(product)
         let file=NSMenu(title:english ? "File" : "文件")
-        file.addItem(withTitle:english ? "Open Studio Project…" : "打开 Studio 工程…",action:#selector(openStudioFile),keyEquivalent:"o").target=self
-        file.addItem(withTitle:english ? "Recolor a Saved Project…" : "打开已有工程配色…",action:#selector(openColorFile),keyEquivalent:"").target=self
+        file.addItem(withTitle:english ? "Open Studio Project…" : "打开 Studio 项目…",action:#selector(openStudioFile),keyEquivalent:"o").target=self
+        file.addItem(withTitle:english ? "Recolor a Saved Project…" : "打开已有项目配色…",action:#selector(openColorFile),keyEquivalent:"").target=self
         file.addItem(.separator())
         file.addItem(withTitle:english ? "Close Window" : "关闭窗口",action:#selector(NSWindow.performClose(_:)),keyEquivalent:"w")
         attach(file)
@@ -346,7 +346,7 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
     private func open(_ tool: Tool, studio: pid_t?, object: String?, target: EditTarget? = nil, identity: String? = nil) {
         if let studio { home.bind(studio: studio, identity: identity ?? target?.projectIdentity) }
         if tool == .autosave {
-            autoSave.show(studio: studio, english: english)
+            autoSave.show(studio: studio, identity: identity, english: english)
             return
         }
         if tool == .check {
@@ -361,8 +361,9 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
         if entry == nil, let studio {
             let matches=StudioProject.running(lastActive:studio,all:true).filter { $0.pid==studio }
             let name=object.flatMap { Data(base64Encoded:$0) }.flatMap { String(data:$0,encoding:.utf8) }
-            entry=EditTarget(pid:studio,projectIdentity:identity ?? (matches.count==1 ? matches[0].identity : nil),
-                             names:name.map { [$0] } ?? [],selectedRows:name==nil ? selectedObjectRows(studio) : nil)
+            let projectID = identity ?? (matches.count == 1 ? matches[0].identity : nil)
+            entry = name.map { EditTarget(pid: studio, projectIdentity: projectID, names: [$0]) }
+                ?? EditTarget.capture(pid: studio, projectIdentity: projectID)
         }
         editor.show(.edit(entry),studio:studio)
     }

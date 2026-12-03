@@ -55,7 +55,7 @@ def standard_3mf(src):
                     p = int(tri.get("p1", node.get("pindex", "0")))
                     colors.append(np.mean([palette[key][int(tri.get(k, p))] for k in ("p1","p2","p3")], axis=0))
                 else:
-                    raise ValueError("此 3MF 的纹理或复合材质需先在 Studio 导入并保存工程 / Import textured or composite 3MF in Studio and save the project")
+                    raise ValueError("此 3MF 的纹理或复合材质需先在 Studio 导入并保存项目 / Import textured or composite 3MF in Studio and save the project")
             if not faces:
                 return
             if np.linalg.det(matrix[:3,:3]) < 0:

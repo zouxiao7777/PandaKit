@@ -91,6 +91,7 @@ final class FloatingTools: NSObject {
     private var english = false
     private var mainToolbarEnabled = true
     private var autoSaveMinutes: Double?
+    var projectAutoSaveMinutes: ((pid_t) -> Double?)?
     private var collapsed = UserDefaults.standard.bool(forKey: "toolbarCollapsed")
     // Fractions of the host window, measured from its top left.
     private var anchor: NSPoint? {
@@ -181,13 +182,6 @@ final class FloatingTools: NSObject {
         }
     }
 
-    func setAutoSaveMinutes(_ minutes: Double?) {
-        guard minutes != autoSaveMinutes else { return }
-        autoSaveMinutes = minutes
-        updateLabels()
-        if timer != nil { sync(force: true) }
-    }
-
     func update(enabled: Bool, english: Bool) {
         mainToolbarEnabled = enabled
         self.english = english
@@ -263,7 +257,13 @@ final class FloatingTools: NSObject {
             shown = nil
             return
         }
-        guard force || shown != window || !panel.isVisible else { return }
+        let minutes = projectAutoSaveMinutes?(window.pid)
+        let intervalChanged = minutes != autoSaveMinutes
+        if intervalChanged {
+            autoSaveMinutes = minutes
+            updateLabels()
+        }
+        guard force || intervalChanged || shown != window || !panel.isVisible else { return }
         shown = window
         let host = hostFrame(window)
         // Studio initially presents Send Print Job at the modal panel level.

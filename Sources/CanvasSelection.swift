@@ -54,24 +54,55 @@ enum CanvasSelection {
         return candidates.count == 1 ? candidates[0] : []
     }
 
-    static func read(pid: pid_t, windowID: CGWindowID) async -> Set<String> {
-        // ScreenCaptureKit enforces access for the running app when listing windows.
+    private static func capture(pid: pid_t, windowID: CGWindowID, region: (CGSize) -> CGRect?) async -> (CGImage, CGRect)? {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
             guard let window = content.windows.first(where: {
                 $0.windowID == windowID && $0.owningApplication?.processID == pid
-            }) else { return [] }
+            }) else { return nil }
             let filter = SCContentFilter(desktopIndependentWindow: window)
+            let size = filter.contentRect.size
+            guard let rect = region(size), !rect.isEmpty, CGRect(origin: .zero, size: size).contains(rect) else { return nil }
             let config = SCStreamConfiguration()
             config.ignoreShadowsSingleWindow = true
             config.showsCursor = false
-            let bounds = filter.contentRect.size
-            let width = min(475, bounds.width), height = min(690, bounds.height)
-            config.sourceRect = CGRect(x: bounds.width - width, y: bounds.height - height, width: width, height: height)
-            config.width = Int(width * CGFloat(filter.pointPixelScale))
-            config.height = Int(height * CGFloat(filter.pointPixelScale))
+            config.sourceRect = rect
+            config.width = Int(rect.width * CGFloat(filter.pointPixelScale))
+            config.height = Int(rect.height * CGFloat(filter.pointPixelScale))
             let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-            return objectNames(in: image)
-        } catch { return [] }
+            return (image, rect)
+        } catch { return nil }
+    }
+
+    static func read(pid: pid_t, windowID: CGWindowID) async -> Set<String> {
+        let captured = await capture(pid: pid, windowID: windowID) { size in
+            let width = min(475, size.width), height = min(690, size.height)
+            return CGRect(x: size.width - width, y: size.height - height, width: width, height: height)
+        }
+        return captured.map { objectNames(in: $0.0) } ?? []
+    }
+
+    static func readNameCells(_ cells: [CGRect?], pid: pid_t, windowID: CGWindowID) async -> [Set<String>] {
+        let bounds = cells.compactMap { $0 }.reduce(CGRect.null) { $0.union($1) }
+        guard !bounds.isNull, let (image, region) = await capture(pid: pid, windowID: windowID, region: { _ in bounds }) else {
+            return Array(repeating: [], count: cells.count)
+        }
+        let scale = CGFloat(image.width) / region.width
+        return cells.map { cell in
+            guard let cell, let crop = image.cropping(to: cell.offsetBy(dx: -region.minX, dy: -region.minY)
+                .applying(CGAffineTransform(scaleX: scale, y: scale))) else { return [] }
+            var names = Set<String>()
+            for languages in [["zh-Hans", "en-US"], ["en-US"]] {
+                let request = VNRecognizeTextRequest()
+                request.usesLanguageCorrection = false
+                request.recognitionLanguages = languages
+                guard (try? VNImageRequestHandler(cgImage: crop).perform([request])) != nil else { continue }
+                // Each crop contains one name, sometimes split by Vision at punctuation or mixed scripts.
+                let words = (request.results ?? []).sorted { $0.boundingBox.minX < $1.boundingBox.minX }
+                    .compactMap { $0.topCandidates(1).first?.string }
+                if !words.isEmpty { names.insert(words.joined(separator: " ")) }
+            }
+            return names
+        }
     }
 }

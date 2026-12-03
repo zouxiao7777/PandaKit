@@ -10,7 +10,7 @@ done
 for unit in AutosaveCore Localization; do
     xcrun clang -fobjc-arc -c "Components/AutoSave/$unit.m" -o "$tmp/$unit.o"
 done
-xcrun swiftc -import-objc-header Components/AutoSave/AutosaveCore.h Sources/{AutoSave,PandaKitWindow,StudioSave}.swift Tests/AutoSaveSettingsTests.swift "$tmp"/{AutosaveCore,Localization}.o -o "$tmp/autosave-settings"
+xcrun swiftc -import-objc-header Components/AutoSave/AutosaveCore.h Sources/{AutoSave,PandaKitWindow,StudioSave}.swift Components/BambuObjectColorMatch/Sources/{StudioContext,SessionPresets}.swift Tests/AutoSaveSettingsTests.swift "$tmp"/{AutosaveCore,Localization}.o -o "$tmp/autosave-settings"
 "$tmp/autosave-settings"
 xcrun clang++ -std=c++17 -fobjc-arc -framework AppKit Integrations/AppKit/Tests/placement.mm -o "$tmp/menu"
 "$tmp/menu"

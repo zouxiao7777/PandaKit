@@ -6,21 +6,21 @@ const copy = {
   objectTitle: ['对象配色', 'Object Color Match'], selectedObjects: ['当前所选对象', 'Selected objects'],
   currentProject: ['当前项目', 'Current project'], noCurrentProject: ['尚未选择项目', 'No project selected'],
   changeProject: ['更换项目…', 'Change project…'],
-  openProject: ['打开工程…', 'Open project…'], projectPalette: ['使用此工程的耗材', 'Use this project’s filaments'],
-  chooseObject: ['请点「选择工程对象…」，勾选要配色的对象。', 'Use Choose project objects to select the objects to recolor.'],
+  openProject: ['打开项目…', 'Open project…'], projectPalette: ['使用此项目的耗材', 'Use this project’s filaments'],
+  chooseObject: ['请点「选择项目对象…」，勾选要配色的对象。', 'Use Choose project objects to select the objects to recolor.'],
   sharedInstances: ['个实例共用配色', 'instances share this paint'],
-  applyObject: ['保存回工程', 'Save to project'], saveCopy: ['另存工程副本…', 'Save project copy…'],
-  savedObject: ['已保存到工程。','Saved to the project.'],
+  applyObject: ['保存回项目', 'Save to project'], saveCopy: ['另存项目副本…', 'Save project copy…'],
+  savedObject: ['已保存到项目。','Saved to the project.'],
   retryObjectReload: ['在原窗口重试载入','Retry in original window'],
   pendingObjectReload: ['已写入 3MF。请处理 Studio 中的提示，然后重试载入。','Saved to the 3MF. Resolve any Studio dialog, then retry loading.'],
   appliedObject: ['已保存，配色已在原 Studio 窗口生效。','Saved and applied in the original Studio window.'],
-  objectEmpty: ['打开已保存的 3MF 工程或从 Studio 选择对象。','Open a saved 3MF project or select an object in Studio.'],
+  objectEmpty: ['打开已保存的 3MF 项目或从 Studio 选择对象。','Open a saved 3MF project or select an object in Studio.'],
   stacked:['上下布局','Stacked'], sideBySide:['左右布局','Side by side'],
   splitWidth:['调整预览区与颜色列表的宽度','Resize preview and color list width'],
   viewColor: ['查看颜色','Inspect color'], pick: ['选取颜色','Pick color'], globalPick: ['全局选取','Global selection'], localPick: ['局部选取','Local selection'],
   objectPick:['对象选取','Object selection'], chooseByName:['按名称选择…','Choose by name…'],
   modelGroup:['模型对象','Model objects'], modelPrefix:['模型对象：','Model object: '],
-  chooseModelsTitle:['选择模型对象','Select model objects'], chooseProjectObjects:['选择工程对象…','Choose project objects…'],
+  chooseModelsTitle:['选择模型对象','Select model objects'], chooseProjectObjects:['选择项目对象…','Choose project objects…'],
   objectsCount:['已选 {n} 个对象','{n} objects selected'], clearSelection:['清空选区','Clear selection'], confirm:['确定','Confirm'],
   objectPickHint:['可连续选取模型对象。保存时每个对象各占一行。','Select model objects, then save. Each object gets its own row.'],
   replaceTitle:['替换对象表面的配色？','Replace surface assignments?'], applyWhole:['应用到整对象','Apply to whole object'],
@@ -32,16 +32,17 @@ const copy = {
   modeShortcut: ['轻按 {key} 切换','Tap {key} to switch'],
   pickMethod:['选取方式','Selection method'],
   colorRange:['按颜色范围','By color range'], boundaryRange:['按表面边界','By surface boundary'],
-  manualBrush:['按手动涂抹','Manual brush'], brushDiameter:['球形直径','Brush diameter'],
-  brushUnits:['以模型外接球直径为基准','Relative to the model’s bounding sphere diameter'],
+  manualBrush:['按手动涂抹','Manual brush'], brushDiameter:['球体大小','Sphere size'],
+  smallBrush:['小','Small'], largeBrush:['大','Large'],
+  brushUnits:['球径按模型外接球直径的千分比计算','Diameter in ‰ of the model’s bounding sphere diameter'],
   selectedRegions:['已选区域','Selected regions'], regionBlocks:['{n} 个独立区块','{n} connected regions'],
   singleBlock:['1 个独立区块','1 connected region'],
   brushHint:['拖动蓝色球体，选取它接触的模型表面。','Drag the blue sphere to select the faces it touches.'],
   brushGestures:['左键涂抹 · {key} + 左键反选 · 右键擦除','Drag to paint · {key} + drag to toggle · Right drag to erase'],
   broad: ['宽泛','Broad'], fine: ['精细','Fine'],
-  boundary: ['边界判断','Boundary sensitivity'], smoothEdge:['平滑','Smooth'], clearEdge:['清晰','Sharp'],
-  boundaryTip: ['越清晰，越容易在相邻面的颜色变化或折角处停止扩展。','Sharper settings stop growth at smaller color changes or folds between adjacent faces.'],
-  pickRangeShortcut: ['{key} + 纵向滚动','{key} + vertical scroll'],
+  boundary: ['边界判定','Boundary sensitivity'], strictEdge:['严格','Strict'], smoothEdge:['平滑','Smooth'],
+  boundaryTip: ['越严格，越容易在相邻面的颜色变化或折角处停止扩展。','Stricter settings stop growth at smaller color changes or folds between adjacent faces.'],
+  pickRangeShortcut: ['{key} + 滚轮 · 向上增大，向下减小','{key} + scroll · Up to increase, down to decrease'],
   gestures: ['左键增加 · {key} + 左键反选 · 右键减少','Left click to add · {key} + click to toggle · Right click to subtract'],
   stepSimplify: ['简化颜色','Simplify colors'], colorMatch: ['颜色匹配','Color matching'],
   objectSnapshot:['查看对象快照','Preview model object'],
@@ -86,7 +87,7 @@ const copy = {
   title: ['导入并配色', 'Import and Match Colors'],
   refine: ['按独立区域细调','Refine individual regions'],
   changeModel: ['更换模型…','Change model…'],
-  projectSaved: ['已保存','Saved'], projectUnsaved: ['未保存','Unsaved'], untitledProject: ['未命名工程','Untitled project'],
+  projectSaved: ['已保存','Saved'], projectUnsaved: ['未保存','Unsaved'], untitledProject: ['未命名项目','Untitled project'],
   step1: ['1　简化颜色','1　Simplify colors'], step2: ['2　耗材匹配','2　Match filaments'],
   raw: ['原模型颜色','Original model colors'], reduced: ['目标打印颜色','Target print colors'],
   next: ['下一步 · 匹配耗材','Next · Match filaments'], auto: ['自动色数','Auto count'],
@@ -97,14 +98,14 @@ const copy = {
   simplifyHint: ['编辑列表中的目标颜色，或从原模型选取要补充的区域。','Edit a target color in the list, or pick a region on the original model.'],
   reapply: ['参数已调整，点「应用简化」查看结果。','Parameters changed. Apply simplification to update the preview.'],
   open: ['打开模型…', 'Open Model…'],
-  current: ['取当前工程模型', 'Use Project Model'],
+  current: ['取当前项目模型', 'Use Project Model'],
   library: ['耗材来源…', 'Filament source…'],
   other: ['从 3MF 读取耗材…', 'Load filaments from 3MF…'],
-  refresh: ['刷新', 'Refresh'], running: ['运行中的工程', 'Running projects'],
+  refresh: ['刷新', 'Refresh'], running: ['运行中的项目', 'Running projects'],
   devices: ['从设备读取实际耗材', 'Filaments on a printer'],
   searching: ['正在查找已连接的打印机…', 'Finding connected printers…'],
   noDevices: ['没有发现在线且已连接的打印机', 'No connected printers online'],
-  noProjects: ['没有打开的工程', 'No open projects'],
+  noProjects: ['没有打开的项目', 'No open projects'],
   login: ['请先在 Studio 登录拓竹账号，再刷新设备。', 'Sign in to your Bambu account in Studio, then refresh.'],
   directoryDenied: ['无法获取云端设备列表。请在 Studio 的设备页选中打印机，再刷新。', 'The cloud printer list is unavailable. Select a printer in Studio’s Device tab, then refresh.'],
   studioDevice: ['Studio 当前设备', 'Current Studio printer'],
@@ -123,10 +124,10 @@ const copy = {
   area: ['表面积占比', 'Surface area'],
   filament: ['匹配的项目耗材', 'Assigned filament'],
   triple: ['三图对照','Compare all three'], views: ['视图','Views'],
-  back: ['上一步','Back'], add: ['添加到当前工程','Add to current project'],
+  back: ['上一步','Back'], add: ['添加到当前项目','Add to current project'],
   adding: ['正在将配好色的模型添加到 Studio…','Adding the matched model to Studio…'],
-  sent: ['已发送到 Studio 工程','Sent to Studio project'], checkStudio: ['Studio 尚未返回，请先检查对象列表','Studio has not replied. Check its object list'],
-  target: ['目标工程','Destination'], noTarget: ['请先打开目标 Studio 工程','Open the destination Studio project'],
+  sent: ['已发送到 Studio 项目','Sent to Studio project'], checkStudio: ['Studio 尚未返回，请先检查对象列表','Studio has not replied. Check its object list'],
+  target: ['目标项目','Destination'], noTarget: ['请先打开目标 Studio 项目','Open the destination Studio project'],
   height: ['模型高度', 'Model height'],
   studio: ['在 Studio 中打开', 'Open in Studio'],
   save: ['另存 3MF…', 'Save 3MF as…'],
@@ -139,7 +140,7 @@ const copy = {
     'Drag to orbit. Pan with two fingers and pinch to zoom. Click a color entry to highlight its region.',
   ],
   unavailable: ['尚未读到此 Studio 窗口的耗材。请在「耗材来源」里刷新。','This Studio window’s filament list is unavailable. Refresh under Filament source.'],
-  noPalette: ['请选择一个 Bambu 工程作为耗材来源。', 'Choose a Bambu project for its filament list.'],
+  noPalette: ['请选择一个 Bambu 项目作为耗材来源。', 'Choose a Bambu project for its filament list.'],
   reading: ['正在读取模型和贴图…', 'Reading model and textures…'],
   grouping: ['正在分析表面原色…', 'Grouping surface colors…'],
   loadingPalette: ['正在读取项目耗材…', 'Reading project filaments…'],
@@ -165,7 +166,7 @@ const copy = {
   regroupHint: ['重新分组会重新计算耗材建议。', 'Regrouping recalculates suggested assignments.'],
 }
 const objectEntry = new URLSearchParams(location.search).get('entry') === 'object'
-let projectFile = '', projectPath = '', projectObjects = [], currentObjects = [], sourceFileName = '', sourceFilePath = ''
+let projectFile = '', projectPath = '', projectObjects = [], currentObjects = [], suggestedObjects = [], sourceFileName = '', sourceFilePath = ''
 let en = false,
   modelID = '',
   groupID = '',
@@ -220,7 +221,7 @@ const modeShortcut = bindPreviewModes($('model'), modeAvailable, () => setPrevie
 function modeAvailable() { return !!selection && !mixBusy && !phase && !exporting && !mergeRows }
 function pickEnabled() { return modeAvailable() && picking }
 function localEnabled() { return pickEnabled() && $('pickScope').value === 'local' }
-function brushEnabled() { return localEnabled() && $('brushMode').checked }
+function brushEnabled() { return localEnabled() && $('pickRangeMode').value === 'brush' }
 function modelScope() { return $('pickScope').value === 'object' }
 function countObjects(n) { return t('objectsCount').replace('{n}',n) }
 function pickControls() {
@@ -241,7 +242,11 @@ function pickControls() {
   $('chooseModels').disabled = mixBusy || exporting
   $('pickScope').setAttribute('aria-label', t('scope'))
   const local = localEnabled()
-  $('sameColorControl').hidden = !local || !$('colorRangeMode').checked
+  const method = $('pickRangeMode').value
+  $('sameColorControl').hidden = !local || method !== 'color'
+  $('precisionPanel').hidden = method !== 'color'
+  $('boundaryPanel').hidden = method !== 'boundary'
+  $('brushPanel').hidden = $('brushUnits').hidden = method !== 'brush'
   $('precisionControl').hidden = $('selectedRegions').hidden = !local
   if (local) {
     const count = draft ? selection.countRegions(draft) : 0
@@ -309,9 +314,12 @@ function setPreviewMode(pick) {
   if (pickEnabled()) stage?.queueHover()
 }
 function localCandidate(face, operation = 'add') {
-  const colorRange = $('colorRangeMode').checked
-  return selection.candidate(face, colorRange ? $('precision').valueAsNumber : 0, draft, operation,
-    colorRange && $('sameColor').checked, colorRange ? 0 : $('boundary').valueAsNumber)
+  const colorRange = $('pickRangeMode').value === 'color'
+  const value = $(colorRange ? 'precision' : 'boundary').valueAsNumber
+  // Both sliders run from strictest (1) to broadest (100). The flood fill uses 100 to 0.
+  const precision = Math.round((100 - value) * 100 / 99)
+  return selection.candidate(face, colorRange ? precision : 0, draft, operation,
+    colorRange && $('sameColor').checked, colorRange ? 0 : precision)
 }
 function brushContact(face, pointer) {
   if (!brushEnabled() || face < 0 || !pointer) return null
@@ -1468,7 +1476,7 @@ function objectMenu() {
 }
 $('objectList').onclick = () => {
   const path = projectPath
-  chooseObjects(projectObjects,currentObjects,'chooseProjectObjects',false,ids => {
+  chooseObjects(projectObjects,currentObjects.length ? currentObjects : suggestedObjects,'chooseProjectObjects',false,ids => {
     if (path === projectPath && (ids.length !== currentObjects.length || ids.some(id => !currentObjects.includes(id))))
       native('select',{ids,projectPath:path})
   })
@@ -1537,7 +1545,7 @@ async function receive(m) {
       }
       return
     case 'objectProject':
-      projectFile = m.name; projectPath = m.path; projectObjects = []; currentObjects = []
+      projectFile = m.name; projectPath = m.path; projectObjects = []; currentObjects = []; suggestedObjects = []
       filaments = []; library = sourceID = paletteID = ''; paletteBusy = paletteUnavailable = false
       objectMenu()
       return receive({type:'reading'})
@@ -1547,6 +1555,7 @@ async function receive(m) {
       objectMenu()
       break
     case 'chooseProjectObjects':
+      if (Array.isArray(m.ids)) suggestedObjects = projectObjects.filter(o => m.ids.includes(o.id)).map(o => o.id)
       if (!$('chooseObjectsDialog').open && projectObjects.length) $('objectList').click()
       return
     case 'selection':
@@ -1840,13 +1849,9 @@ window.addEventListener('blur',hideSameColorTip)
 window.addEventListener('resize',hideSameColorTip)
 document.addEventListener('scroll',hideSameColorTip,true)
 $('sameColor').onchange = () => { selection.last = null; stage?.queueHover() }
-$('pickRangeModes').onchange = () => {
+$('pickRangeMode').onchange = () => {
   stage?.cancelBrushStroke()
   stage?.clearHover(false)
-  const colorRange = $('colorRangeMode').checked
-  $('precisionPanel').hidden = !colorRange
-  $('boundaryPanel').hidden = !$('boundaryRangeMode').checked
-  $('brushPanel').hidden = !$('brushMode').checked
   pickControls()
   $('wheelValue').hidden = true
   stage?.queueHover()
@@ -1910,7 +1915,7 @@ $('commitDraft').onclick = () => {
 }
 function saveRegionDraft(preservedRows) {
   const before = objectState()
-  const sampleOriginal = !objectEntry && (($('colorRangeMode').checked && $('sameColor').checked) || draft.parts.length === 1)
+  const sampleOriginal = !objectEntry && (($('pickRangeMode').value === 'color' && $('sameColor').checked) || draft.parts.length === 1)
   const saved = selection.saveDraft(draft,preservedRows,sampleOriginal)
   selected = draft.target
   draft = null
@@ -1959,9 +1964,9 @@ let wheelTipTimer
 function adjustWheel(event, dx, dy) {
   if (!localEnabled() || !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || (!dx && !dy)) return false
   if (!dy || Math.abs(dx) > Math.abs(dy)) return true
-  const id = brushEnabled() ? 'brushDiameter' : $('colorRangeMode').checked ? 'precision' : 'boundary'
+  const id = {color:'precision', boundary:'boundary', brush:'brushDiameter'}[$('pickRangeMode').value]
   const slider = $(id)
-  const steps = Math.sign(dy) * Math.max(1,Math.min(5,Math.round(Math.abs(dy)/32)))
+  const steps = -Math.sign(dy) * Math.max(1,Math.min(5,Math.round(Math.abs(dy)/32)))
   slider.valueAsNumber += steps
   slider.dispatchEvent(new Event('input', {bubbles:true}))
   const tip = $('wheelValue'), box = canvas.getBoundingClientRect()

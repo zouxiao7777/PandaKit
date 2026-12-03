@@ -42,11 +42,17 @@ final class SystemPermissions: NSObject {
         alert.addButton(withTitle:t("完成","Done"))
         let axButton=NSButton(title:t("辅助功能设置…","Accessibility settings…"),target:self,action:#selector(openAccessibility))
         let screenButton=NSButton(title:t("录屏设置…","Screen Recording settings…"),target:self,action:#selector(openRecording))
-        let grid=NSGridView(views:[[accessibility,axButton],[recording,screenButton]])
+        let reloadTitle=t("刷新","Refresh")
+        let reload=NSButton(title:reloadTitle,target:self,action:#selector(refreshPermissions))
+        reload.image=NSImage(systemSymbolName:"arrow.clockwise",accessibilityDescription:nil)
+        reload.imagePosition = .imageLeading
+        reload.toolTip=t("重新检查辅助功能和录屏权限","Check Accessibility and Screen Recording again")
+        let grid=NSGridView(views:[[accessibility,reload,axButton],[recording,NSGridCell.emptyContentView,screenButton]])
+        grid.column(at:1).mergeCells(in:NSRange(location:0,length:2))
         grid.rowSpacing=8
         grid.columnSpacing=16
         grid.column(at:0).xPlacement = .leading
-        grid.column(at:1).xPlacement = .trailing
+        grid.column(at:2).xPlacement = .trailing
         let axTitle=t("辅助功能","Accessibility")
         let screenTitle=t("录屏与系统录音","Screen & System Audio Recording")
         let help=t("如果 PandaKit 已开启，应用仍显示未授权，权限列表可能保留了旧版本。在对应列表中选中 PandaKit，点「−」移除，再点「+」添加当前的 PandaKit 并开启。若系统提示，请重新打开应用。",
@@ -88,6 +94,13 @@ final class SystemPermissions: NSObject {
             if !previous && lastScreenPreflight { requestRecording(openIfDenied:false) }
         }
         statusChanged?()
+    }
+    @objc private func refreshPermissions() {
+        recordingCheck?.cancel()
+        recordingCheck=nil
+        effectiveRecording=nil
+        refresh()
+        if lastScreenPreflight { requestRecording(openIfDenied:false) }
     }
     private func openPane(_ name: String) {
         if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_"+name) {settings.open(url)}

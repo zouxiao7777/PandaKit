@@ -66,7 +66,7 @@ def catalog(z):
         raise ValueError("Duplicate archive entries")
     if any(n.lower().endswith((".gcode", ".bgcode")) for n in z.namelist()):
         fail(
-            "请在 Studio 保存可编辑工程 3MF 后打开",
+            "请在 Studio 保存可编辑项目 3MF 后打开",
             "Open an editable project saved by Studio before slicing",
         )
     cfg = json.loads(z.read("Metadata/project_settings.config"))
@@ -151,7 +151,7 @@ def catalog(z):
                 )
             )
     if not result:
-        fail("工程没有可编辑实体", "No editable objects in this project")
+        fail("项目没有可编辑实体", "No editable objects in this project")
     return result, palette
 
 
@@ -380,7 +380,7 @@ def extract(src, object_id, out, *, regions=True):
     )
     if fingerprint(src) != stamp:
         fail(
-            "工程在读取时发生更改，请重新打开",
+            "项目在读取时发生更改，请重新打开",
             "The project changed while loading. Reopen it",
         )
     session = dict(hash=stamp, objects=selected)
@@ -694,7 +694,7 @@ def apply(src, out, request, destination=None, writer=None, *, staged=None):
         def check():
             if fingerprint(src) != stamp:
                 fail(
-                    "工程已被改写，请重新载入后再调色",
+                    "项目已被改写，请重新载入后再调色",
                     "Project changed on disk. Reopen it before editing",
                 )
 
@@ -724,7 +724,7 @@ def apply(src, out, request, destination=None, writer=None, *, staged=None):
                 backup = src.with_name(src.stem + "-调色前-" + uuid.uuid4().hex[:8] + src.suffix)
                 shutil.copy2(src, backup)
                 if fingerprint(backup) != stamp:
-                    fail("保存时工程发生更改", "Project changed during save")
+                    fail("保存时项目发生更改", "Project changed during save")
             check()
             os.replace(tmp, destination)
             dump(out / "saved.json", dict(backup=str(backup) if backup else None))
@@ -740,7 +740,7 @@ def verify_reload(src, receipt):
         except KeyError:
             actual = {}
     if actual.get("batch") != expected["batch"]:
-        fail("工程已被改写，请重新载入。", "The saved project changed. Reload it in the editor.")
+        fail("项目已被改写，请重新载入。", "The saved project changed. Reload it in the editor.")
 
 
 if __name__ == "__main__":

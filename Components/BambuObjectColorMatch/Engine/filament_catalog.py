@@ -77,7 +77,7 @@ def add_physical(cfg, rows, studio, out, request):
         colors = [color.upper() for color in chosen["colors"]]
     position = next((i for i, r in enumerate(rows) if r["mixed"]), len(rows))
     if sum(not r["mixed"] for r in rows) >= 32 or len(rows) >= 96:
-        raise ValueError("工程已达耗材数量上限 / Project filament limit reached")
+        raise ValueError("项目已达耗材数量上限 / Project filament limit reached")
     snapshot = out / "add.studio-presets"
     snapshot.write_text(json.dumps(dict(folder=folder, presets=dict(machine=catalog["machine"],
         process=printer["default_print_profile"], filaments=[preset["name"]], filament_colors=colors[0]))))

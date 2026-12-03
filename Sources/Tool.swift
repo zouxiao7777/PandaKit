@@ -27,7 +27,7 @@ enum Tool: String, CaseIterable {
         case .importModel: return english ? "Import a model and match its colors" : "导入模型并进行配色"
         case .edit: return english ? "Adjust the selected model object’s colors" : "调整当前选择模型对象的配色"
         case .autosave: return english ? "Set the AutoSave interval" : "设置自动保存间隔"
-        case .check: return english ? "Compare project and AMS colors" : "核对工程与 AMS 配色"
+        case .check: return english ? "Compare project and AMS colors" : "核对项目与 AMS 配色"
         }
     }
 

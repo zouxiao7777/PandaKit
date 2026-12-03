@@ -295,7 +295,7 @@ def add_kit(cfg, rows, studio, out):
     if not missing:
         return cfg,remap,False
     if first_mix+len(missing)>32 or size+len(missing)>96:
-        raise ValueError("工程已达 Studio 基料数量上限。 / Physical filament limit reached.")
+        raise ValueError("项目已达 Studio 基料数量上限。 / Physical filament limit reached.")
     template=kit_template(cfg,studio,out)
     slots=[(cfg,i,i) for i in range(size)]
     slots[first_mix:first_mix]=[(template,0,None)]*len(missing)
@@ -350,7 +350,7 @@ def run(source, request, out, studio=DEFAULT_STUDIO):
                         break
             if "slot" not in reply:
                 if sum(r["mixed"] for r in rows)>=64 or len(rows)>=96:
-                    raise ValueError("工程已达 Studio 混色数量上限。 / Mixed filament limit reached.")
+                    raise ValueError("项目已达 Studio 混色数量上限。 / Mixed filament limit reached.")
                 cfg=expand(cfg,[(cfg,i,i) for i in range(len(rows))]+[(cfg,slots[0]-1,None)])
                 set_recipe(cfg, -1, slots, ratios, h)
                 reply.update(slot=len(rows)+1, changed=True, remap=remap)
