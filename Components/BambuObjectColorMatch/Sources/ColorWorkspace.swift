@@ -4,8 +4,8 @@ import UniformTypeIdentifiers
 var modelExtensions: [String] { ModelEngine.current.formats }
 
 extension Engine {
-  func match(_ args: [String]) throws {
-    _ = try run(python, [scripts.appendingPathComponent("match.py").path] + args)
+  func match(_ args: [String], cancellation: BlenderCancellation? = nil) throws {
+    _ = try run(python, [scripts.appendingPathComponent("match.py").path] + args, cancellation: cancellation)
   }
 
   func readModel(_ source: URL, _ out: URL, cancellation: BlenderCancellation) throws {
@@ -13,14 +13,14 @@ extension Engine {
     let ext = source.pathExtension.lowercased()
     if ["3mf", "amf"].contains(ext) {
       _ = try run(
-        python, [scripts.appendingPathComponent("container_model.py").path, source.path, out.path])
+        python, [scripts.appendingPathComponent("container_model.py").path, source.path, out.path], cancellation: cancellation)
       return
     }
     guard let blender else {
       guard ModelEngine.commonFormats.contains(ext) else {
         throw Failure("此格式需要 Blender 引擎。 / Select the Blender engine for this format.")
       }
-      _ = try run(python, [scripts.appendingPathComponent("builtin_model.py").path, source.path, out.path])
+      _ = try run(python, [scripts.appendingPathComponent("builtin_model.py").path, source.path, out.path], cancellation: cancellation)
       return
     }
     if ["step", "stp"].contains(ext) {
@@ -274,6 +274,7 @@ final class ColorWorkspace {
     let key = UUID()
     groupKey = key
     let previous = groups
+    let cancellation = activeRead
     result = nil
     send("grouping", ["count": count])
     app.queue.async {
@@ -287,7 +288,7 @@ final class ColorWorkspace {
           try JSONSerialization.data(withJSONObject: edits).write(to: journal)
           arguments += [previous.path, journal.path]
         }
-        try Engine(self.choice).match(arguments)
+        try Engine(self.choice).match(arguments, cancellation: cancellation)
         let items = try json(out.appendingPathComponent("groups.json"))
         let stats = try json(out.appendingPathComponent("stats.json"))
         let retainedFile = out.appendingPathComponent("retained.json")

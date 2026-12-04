@@ -12,6 +12,9 @@ import numpy as np
 import trimesh
 
 
+DENSE_OBJ_BYTES = 8 * 1024 * 1024
+
+
 def gltf_scene(source):
     # Trimesh retains the texture image and UVs but drops the glTF sampler.
     # Tag materials before import so unnamed materials and shared images stay distinct.
@@ -57,12 +60,73 @@ def gltf_scene(source):
     return scene
 
 
+def vertex_color_obj(source):
+    """Read the common single-object, vertex-colored triangle export in bounded batches."""
+    vertices, colors, faces = [], [], []
+    name = None
+    indexed_normals = None
+    with source.open("rb") as stream:
+        while lines := stream.readlines(2 * 1024 * 1024):
+            positions, triangles = [], []
+            for line in lines:
+                if line.startswith(b"v "):
+                    if line.count(b" ") != 6:
+                        return None
+                    positions.append(line[2:])
+                elif line.startswith(b"f "):
+                    if indexed_normals is None:
+                        indexed_normals = b"//" in line
+                    if line.count(b" ") != 3 or line.count(b"/") != (6 if indexed_normals else 0):
+                        return None
+                    triangles.append(line[2:])
+                elif line.startswith(b"o "):
+                    if name is not None or faces or triangles:
+                        return None
+                    name = line[2:].strip().decode("utf-8", "replace")
+                elif not (line.startswith((b"vn ", b"s ", b"#")) or not line.strip()):
+                    # Materials, UVs, groups and other OBJ variants use the general reader.
+                    return None
+            try:
+                if positions:
+                    rows = np.fromstring(b"".join(positions), dtype=np.float64, sep=" ").reshape(len(positions), 6)
+                    vertices.append(rows[:, :3].copy())
+                    colors.append(np.rint(np.clip(rows[:, 3:], 0, 1) * 255).astype(np.uint8))
+                if triangles:
+                    data = b"".join(triangles)
+                    if indexed_normals:
+                        data = data.replace(b"//", b" ")
+                    cols = 6 if indexed_normals else 3
+                    rows = np.fromstring(data, dtype=np.int64, sep=" ").reshape(len(triangles), cols)
+                    indices = rows[:, ::2] if indexed_normals else rows
+                    if indices.min() < 1:
+                        return None
+                    faces.append(indices - 1)
+            except ValueError:
+                return None
+    if not faces or not vertices:
+        return None
+    v, f, rgb = np.concatenate(vertices), np.concatenate(faces), np.concatenate(colors)
+    if f.max() >= len(v):
+        return None
+    used = np.zeros(len(v), dtype=bool)
+    used[f] = True
+    if not used.all():
+        f = (np.cumsum(used) - 1)[f]
+        v, rgb = v[used], rgb[used]
+    mesh = trimesh.Trimesh(vertices=v, faces=f, vertex_colors=rgb, process=False)
+    return [(name or source.stem, [(mesh, np.eye(4))])]
+
+
 def object_parts(source):
     options = {}
     names = {}
     file = source
     suffix = source.suffix.lower()
     if suffix == ".obj":
+        if source.stat().st_size >= DENSE_OBJ_BYTES:
+            simple = vertex_color_obj(source)
+            if simple is not None:
+                return simple
         # Trimesh splits by material as well as object. Give each object an
         # unambiguous prefix so we can reassemble its material chunks after baking.
         def rename(match):
@@ -132,7 +196,10 @@ def linear(rgb):
 
 
 def bake(mesh, matrix, suffix, total):
-    verts = (mesh.vertices @ matrix[:3, :3].T + matrix[:3, 3]).astype(np.float32)
+    if np.array_equal(matrix, np.eye(4)):
+        verts = np.asarray(mesh.vertices, dtype=np.float32)
+    else:
+        verts = (mesh.vertices @ matrix[:3, :3].T + matrix[:3, 3]).astype(np.float32)
     if suffix in (".obj", ".glb", ".gltf"):
         verts = verts[:, [0, 2, 1]].copy()
         verts[:, 1] *= -1

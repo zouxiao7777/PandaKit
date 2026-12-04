@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image
@@ -22,6 +23,26 @@ class PortableReader(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.root = Path(scratch.name)
         self.mesh = self.root / "mesh"
+
+    def test_dense_vertex_obj_matches_general_reader(self):
+        source = self.root / "colored.obj"
+        source.write_text("o Tiger\nv 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 2 0 0 0 1\n"
+                          "v 9 9 9 1 1 1\nvn 0 0 1\nvn 0 1 0\ns 1\nf 1//2 2//1 3//2\n")
+        reference = self.root / "general"
+        builtin_model.extract(source, reference)
+        with patch.object(builtin_model, "DENSE_OBJ_BYTES", 0), patch.object(trimesh, "load_scene",
+                                                                           side_effect=AssertionError):
+            builtin_model.extract(source, self.mesh)
+        for file in reference.iterdir():
+            self.assertEqual(file.read_bytes(), (self.mesh / file.name).read_bytes(), file.name)
+
+    def test_dense_reader_defers_obj_features_it_cannot_preserve(self):
+        source = self.root / "model.obj"
+        vertices = "v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\n"
+        for extra in ("vt 0 0\nf 1/1 2/1 3/1", "f -3 -2 -1", "f 1 2 3 1",
+                      "f 1 2 3\no second\nf 3 2 1", "mtllib paint.mtl\nf 1 2 3"):
+            source.write_text(vertices + extra + "\n")
+            self.assertIsNone(builtin_model.vertex_color_obj(source), extra)
 
     def test_texture_round_trip(self):
         import match
