@@ -1,0 +1,63 @@
+.github/workflows/windows.yml
+  s_7c75be6f3b0967::t_9ae7b3f60b528e 30-31,45-47,49,69-84,122-126
+Components/BambuObjectColorMatch/Engine/auto_mix.py
+  s_7c75be6f3b0967::t_0b7bc9c30fde5c 46-49,77-93,117-118,122,153-155
+Components/BambuObjectColorMatch/Engine/mixing.py
+  s_7c75be6f3b0967::t_b4dc829df2565e 291,298,310-313
+Components/BambuObjectColorMatch/Tests/test_mixing.py
+  s_7c75be6f3b0967::t_03f217783654da 8,165-193,205
+Components/BambuObjectColorMatch/Web/filament-picker.js
+  s_7c75be6f3b0967::t_e661daee8d633b 165,190-191,195-198
+Components/BambuObjectColorMatch/Web/import.css
+  s_7c75be6f3b0967::t_740c51af474e15 430-455
+Components/BambuObjectColorMatch/Web/import.html
+  s_7c75be6f3b0967::t_95c30619e4a26f 219-224,253-267
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_b126d168b3e18e 502,734-737,760-764,1033,1060-1063,1182,1693,1942-1944
+Components/BambuObjectColorMatch/Web/mix.js
+  s_7c75be6f3b0967::t_97d3c5b2e1948e 3-5,24,37,39-46,49,71-78,80,84-86,89-92,94-106,109-113,122,125-127,132,139-143,148-226,228-233,235-236,238-245,247,251-259,278-294,296-301,304,312,325,340-341,344,346,350-356,376
+README.en.md
+  s_7c75be6f3b0967::t_80abdc1ffff24d 3,5,28-31,44,96-98
+README.md
+  s_7c75be6f3b0967::t_52f96e4eb8c6a0 3,5,28-31,44,96-98
+Windows/PandaKit.spec
+  s_7c75be6f3b0967::t_ba7640869caa8c 16-17
+Windows/README.md
+  s_7c75be6f3b0967::t_b543e5fc71a2a5 3,7,9,17,19,25-28
+Windows/blender_dialog.py
+  s_7c75be6f3b0967::t_3cc2047f0ed66d 1-152
+Windows/blender_probe.cpp
+  s_7c75be6f3b0967::t_5487d8a3f8cdfe 1-78
+Windows/blender_runtime.py
+  s_7c75be6f3b0967::t_c575e3d6eb3a72 1-100
+Windows/build.ps1
+  s_7c75be6f3b0967::t_d23fe1ff78db63 11-12
+Windows/installer.iss
+  s_7c75be6f3b0967::t_ec9b5921178106 4,14,21-22,25-31,33,35,38,41-95
+Windows/main.py
+  s_7c75be6f3b0967::t_e2d6abf7d5fd75 21-22,28,119-122,127-140,214-216,261,415-436
+Windows/self_test.py
+  s_7c75be6f3b0967::t_38399d2aa7fd09 10-11,29-47,54
+Windows/test_blender.py
+  s_7c75be6f3b0967::t_5c45196f23f14f 1-179
+Windows/test_blender_probe.py
+  s_7c75be6f3b0967::t_0f75673ce523f2 1-55
+Windows/workspace.py
+  s_7c75be6f3b0967::t_68dfeabed085c0 21,40-44,50,75-81,134,147-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "47bf080edce35c0dc4900ba412091869c0412bfa",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
