@@ -1,0 +1,23 @@
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_2fef52f486f02d 32-33,42,47,215,252,410,474,1500,1503-1504,1586,1971-1972,1990-2000,2008,2011-2012
+Windows/README.md
+  s_7c75be6f3b0967::t_81dd2ceab967ff 3,5,11,21
+Windows/self_test.py
+  s_7c75be6f3b0967::t_3c631bc4818063 93-96,102,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "d91a39481513c2c3b369344b7d3de834ed0b0c02",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
