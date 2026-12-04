@@ -1,0 +1,21 @@
+Components/BambuObjectColorMatch/Engine/builtin_model.py
+  s_7c75be6f3b0967::t_dca3681d84ab5b 119-120,127
+Components/BambuObjectColorMatch/Tests/test_builtin_model.py
+  s_7c75be6f3b0967::t_9f8fd413f30cbf 2,14,67-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "7764aa40e3d84d878109b3b9a2e1ffa02fa6bfc8",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
