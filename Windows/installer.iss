@@ -71,12 +71,13 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Services, Processes: Variant;
+  Locator, Services, Processes: Variant;
 begin
   Result := '';
   if not FileExists(ExpandConstant('{app}\PandaKit.exe')) then Exit;
   try
-    Services := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\CIMV2');
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Services := Locator.ConnectServer('.', 'root\CIMV2');
     Processes := Services.ExecQuery('SELECT Name FROM Win32_Process WHERE Name="PandaKit.exe"');
     if Processes.Count > 0 then
       Result := 'Save your work and quit PandaKit before updating. / 请先保存工作并退出 PandaKit，再重试更新。';
