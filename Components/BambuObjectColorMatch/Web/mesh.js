@@ -183,6 +183,7 @@ class MeshPreview {
     }
     canvas.onpointerdown = (e) => {
       if (drag || e.button < 0 || e.button > 2) return
+      this.scrollOrbit = null
       canvas.focus({preventScroll:true})
       this.pointer = {clientX:e.clientX, clientY:e.clientY}
       const brushInput = e.button === 0 && picker?.brushEnabled?.()
@@ -198,6 +199,7 @@ class MeshPreview {
         button: e.button,
         moved: false,
         pan: e.button === 1 || (e.button === 2 && e.shiftKey),
+        pivot: e.button === 2 && !e.shiftKey ? this.orbitPivotAt(e) : null,
       }
       canvas.setPointerCapture(e.pointerId)
       if (drag.brush) {
@@ -224,7 +226,7 @@ class MeshPreview {
       if (drag.pan) {
         this.panByPixels(dx, dy)
       } else {
-        this.orbitByPixels(dx, dy)
+        this.orbitByPixels(dx, dy, drag.pivot)
       }
       this.draw()
     }
@@ -262,19 +264,34 @@ class MeshPreview {
     bindPreviewScroll(canvas, (event, trackpad, dx, dy) => {
       if (pinchScale !== null) return
       this.pointer = {clientX: event.clientX, clientY: event.clientY}
-      if (picker?.adjustWheel?.(event, dx, dy)) return
+      if (picker?.adjustWheel?.(event, dx, dy)) {
+        this.scrollOrbit = null
+        return
+      }
       if (!trackpad) {
         this.changeZoom(Math.exp(-Math.max(-100, Math.min(100, dy)) * 0.008), event)
         return
       }
-      if (event.shiftKey) this.panByPixels(-dx, -dy)
-      else this.orbitByPixels(-dx, -dy)
+      if (event.shiftKey) {
+        this.scrollOrbit = null
+        this.panByPixels(-dx, -dy)
+      } else {
+        const id = event.pandaKitGestureID, last = this.scrollOrbit
+        // AppKit identifies each gesture, including its momentum. DOM-only
+        // wheels have no phases, so a pause starts a fresh hit test.
+        if (!last || last.id !== id || (id == null && event.timeStamp - last.time > 200)) {
+          this.scrollOrbit = {id, pivot:this.orbitPivotAt(event)}
+        }
+        this.scrollOrbit.time = event.timeStamp
+        this.orbitByPixels(-dx, -dy, this.scrollOrbit.pivot)
+      }
       this.queueHover()
       this.draw()
     })
     canvas.addEventListener('gesturestart', (e) => {
       e.preventDefault()
       this.cancelBrushStroke()
+      this.scrollOrbit = null
       pinchScale = 1
     }, {passive:false})
     canvas.addEventListener('gesturechange', (e) => {
@@ -314,9 +331,22 @@ class MeshPreview {
     this.browseOwnerOnly = ownerOnly
     this.draw()
   }
-  orbitByPixels(dx, dy) {
+  orbitPivotAt(event) {
+    const hit = this.surfacePoint(this.pick(event), event)
+    return hit && hit.map((value, i) => (value - this.center[i]) / this.radius)
+  }
+  orbitByPixels(dx, dy, pivot) {
+    const previous = pivot && this.cameraAxes()
     this.az -= dx * 0.009
     this.el = Math.max(-1.55, Math.min(1.55, this.el + dy * 0.009))
+    if (pivot) {
+      // Cancel the hit point's projected displacement as the camera turns.
+      const next = this.cameraAxes()
+      for (let i = 0; i < 3; i++) {
+        this.pan[0] += pivot[i] * (next.right[i] - previous.right[i])
+        this.pan[1] += pivot[i] * (next.up[i] - previous.up[i])
+      }
+    }
   }
   panByPixels(dx, dy) {
     const size = Math.min(this.canvas.clientWidth / this.panes.length, this.canvas.clientHeight)
@@ -402,6 +432,7 @@ class MeshPreview {
     this.draw()
   }
   changeZoom(by, event) {
+    this.scrollOrbit = null
     const next = Math.min(32, Math.max(0.12, this.zoom * by))
     if (event && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
       const box = this.canvas.getBoundingClientRect(),
@@ -417,6 +448,7 @@ class MeshPreview {
     this.draw()
   }
   reset() {
+    this.scrollOrbit = null
     this.az = this.initialAz ?? -1.4
     this.el = 0.14
     this.pan = [0, 0]
@@ -424,6 +456,7 @@ class MeshPreview {
     this.draw()
   }
   clear() {
+    this.scrollOrbit = null
     this.cancelBrushStroke?.()
     this.setBrushCursor(null)
     this.vertices = this.faces = null
@@ -437,6 +470,7 @@ class MeshPreview {
     this.draw()
   }
   geometry(vertices, faces, labels, bounds, raw = null, keepCamera = false, base = labels, groups = [], targets = labels) {
+    this.scrollOrbit = null
     this.cancelBrushStroke?.()
     this.setBrushCursor(null)
     this.pickKey = null

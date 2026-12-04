@@ -138,13 +138,26 @@ def exercise(home, report):
             if (draft.size || !$('regionCount').value.startsWith('0 ')) return false
             $('cancelDraft').click()
             $('browseMode').click()
-            return !stage.brushCursor
+            if (stage.brushCursor) return false
+            const orbit = new WheelEvent('wheel', {clientX:hit.clientX, clientY:hit.clientY,
+                deltaX:12, deltaY:8, cancelable:true})
+            const pivot = stage.surfacePoint(stage.pick(orbit), orbit)
+            if (!pivot) return false
+            function projection() {
+                const {right, up} = stage.cameraAxes()
+                return [right, up].map((axis,j) => axis.reduce((n,v,i) =>
+                    n+v*(pivot[i]-stage.center[i])/stage.radius, 0) - stage.pan[j])
+            }
+            const before = projection(), az = stage.az
+            canvas.dispatchEvent(orbit)
+            const after = projection()
+            return stage.az !== az && Math.hypot(before[0]-after[0], before[1]-after[1]) < 0.000001
         })()""", checked_ranges)
     def checked_ranges(ok):
         if not ok:
-            finish("The installed editor failed the local selection mode and Ctrl-scroll check")
+            finish("The installed editor failed the local selection, Ctrl-scroll or cursor-centered orbit check")
             return
-        checks.append("load mesh and palette, render WebGL and exercise all three selection methods and undo a brush stroke")
+        checks.append("load mesh and palette, render WebGL and exercise all three selection methods and verify brush undo and cursor-centered orbit")
         editor.page.runJavaScript("document.getElementById('step2').click();document.getElementById('save').click()")
         later()
     def restored(ok):

@@ -30,7 +30,7 @@ const copy = {
   scope: ['选取范围','Selection scope'], precisionTip: ['越精细，允许的原色差异越小。','Finer allows less variation from the picked color.'],
   browseMode: ['3D 浏览','3D navigation'], previewModes: ['预览操作模式','Preview interaction mode'],
   modeShortcut: ['按 Tab 切换','Press Tab to switch'],
-  cameraGestures: ['右键拖动或触控板双指滑动旋转，Shift + 右键拖动或中键拖动平移','Right-drag or slide two fingers to orbit. Shift + right-drag or middle-drag to pan.'],
+  cameraGestures: ['右键拖动或双指滑动，绕光标下的模型表面点旋转。Shift + 右键拖动或中键拖动平移','Right-drag or slide two fingers to orbit around the surface point under the pointer. Shift + right-drag or middle-drag to pan.'],
   pickMethod:['选取方式','Selection method'],
   colorRange:['按颜色范围','By color range'], boundaryRange:['按表面边界','By surface boundary'],
   manualBrush:['按手动涂抹','Manual brush'], brushDiameter:['球体大小','Sphere size'],
