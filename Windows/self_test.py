@@ -90,13 +90,16 @@ def exercise(home, report):
             later()
             return
         editor.page.runJavaScript("""(() => {
-            $('pickMode').click()
+            const canvas = $('model')
+            canvas.focus()
+            const tab = () => canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true}))
+            if (tab() || !picking || !$('pickShortcut').textContent.includes('Tab')) return false
             $('pickScope').value = 'local'
             $('pickScope').dispatchEvent(new Event('change'))
             const color = $('precision'), edge = $('boundary')
             const colorStart = color.valueAsNumber, edgeStart = edge.valueAsNumber
             const wheel = (dx, dy) => $('model').dispatchEvent(new WheelEvent('wheel', {
-                deltaX: dx, deltaY: dy, altKey: true, cancelable: true
+                deltaX: dx, deltaY: dy, ctrlKey: true, cancelable: true
             }))
             const method = $('pickRangeMode')
             const choose = mode => { method.value = mode; method.dispatchEvent(new Event('change')) }
@@ -139,7 +142,7 @@ def exercise(home, report):
         })()""", checked_ranges)
     def checked_ranges(ok):
         if not ok:
-            finish("The installed editor failed the local selection mode and Alt-scroll check")
+            finish("The installed editor failed the local selection mode and Ctrl-scroll check")
             return
         checks.append("load mesh and palette, render WebGL and exercise all three selection methods and undo a brush stroke")
         editor.page.runJavaScript("document.getElementById('step2').click();document.getElementById('save').click()")

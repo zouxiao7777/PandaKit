@@ -29,7 +29,8 @@ const copy = {
   precision: ['色差判定','Color tolerance'], region: ['区域','Region'],
   scope: ['选取范围','Selection scope'], precisionTip: ['越精细，允许的原色差异越小。','Finer allows less variation from the picked color.'],
   browseMode: ['3D 浏览','3D navigation'], previewModes: ['预览操作模式','Preview interaction mode'],
-  modeShortcut: ['轻按 {key} 切换','Tap {key} to switch'],
+  modeShortcut: ['按 Tab 切换','Press Tab to switch'],
+  cameraGestures: ['右键拖动或触控板双指滑动旋转，Shift + 右键拖动或中键拖动平移','Right-drag or slide two fingers to orbit. Shift + right-drag or middle-drag to pan.'],
   pickMethod:['选取方式','Selection method'],
   colorRange:['按颜色范围','By color range'], boundaryRange:['按表面边界','By surface boundary'],
   manualBrush:['按手动涂抹','Manual brush'], brushDiameter:['球体大小','Sphere size'],
@@ -38,12 +39,12 @@ const copy = {
   selectedRegions:['已选区域','Selected regions'], regionBlocks:['{n} 个独立区块','{n} connected regions'],
   singleBlock:['1 个独立区块','1 connected region'],
   brushHint:['拖动蓝色球体，选取它接触的模型表面。','Drag the blue sphere to select the faces it touches.'],
-  brushGestures:['左键涂抹 · {key} + 左键反选 · 右键擦除','Drag to paint · {key} + drag to toggle · Right drag to erase'],
+  brushGestures:['左键涂抹 · {key} + 左键反选 · Shift + 左键擦除','Drag to paint · {key} + drag to toggle · Shift + drag to erase'],
   broad: ['宽泛','Broad'], fine: ['精细','Fine'],
   boundary: ['边界判定','Boundary sensitivity'], strictEdge:['严格','Strict'], smoothEdge:['平滑','Smooth'],
   boundaryTip: ['越严格，越容易在相邻面的颜色变化或折角处停止扩展。','Stricter settings stop growth at smaller color changes or folds between adjacent faces.'],
   pickRangeShortcut: ['{key} + 滚轮 · 向上增大，向下减小','{key} + scroll · Up to increase, down to decrease'],
-  gestures: ['左键增加 · {key} + 左键反选 · 右键减少','Left click to add · {key} + click to toggle · Right click to subtract'],
+  gestures: ['左键增加 · {key} + 左键反选 · Shift + 左键减选','Left click to add · {key} + click to toggle · Shift + click to subtract'],
   stepSimplify: ['简化颜色','Simplify colors'], colorMatch: ['颜色匹配','Color matching'],
   objectSnapshot:['查看对象快照','Preview model object'],
   multiRegionName:['多个颜色@区域{n}','Multiple colors @ Region {n}'],
@@ -211,13 +212,7 @@ function rowKey(index) {
 let pickedModels = new Set(), hoveredModel = null
 let pastObjects = [], futureObjects = []
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
-const modeShortcut = bindPreviewModes($('model'), modeAvailable, () => setPreviewMode(!picking), pointer => {
-  if (!stage) return
-  if (pointer) stage.pointer = pointer
-  else stage.clearHover()
-  mirrorPointer(pointer)
-  if (pointer) stage.queueHover()
-})
+const selectionModifier = mac ? '⌘' : 'Ctrl'
 function modeAvailable() { return !!selection && !mixBusy && !phase && !exporting && !mergeRows }
 function pickEnabled() { return modeAvailable() && picking }
 function localEnabled() { return pickEnabled() && $('pickScope').value === 'local' }
@@ -254,7 +249,7 @@ function pickControls() {
   }
   if ($('pickTools').hidden || $('sameColorControl').hidden) hideSameColorTip()
   $('selectionGestures').hidden = !active || (!modelScope() && !localEnabled())
-  $('selectionGestures').textContent = t(brushEnabled() ? 'brushGestures' : 'gestures').replace('{key}',modeShortcut.keyLabel)
+  $('selectionGestures').textContent = t(brushEnabled() ? 'brushGestures' : 'gestures').replace('{key}',selectionModifier)
   if (!localEnabled()) $('wheelValue').hidden = true
   stage?.setSelectionVisible(picking || !!mergeRows)
   $('draftControls').hidden = !draft
@@ -308,7 +303,6 @@ function setPreviewMode(pick) {
     }
   } else selected = -1
   picking = pick
-  modeShortcut.reset()
   if (pickedModels.size) showPickedModels()
   else rows()
   if (pickEnabled()) stage?.queueHover()
@@ -413,7 +407,7 @@ function browsePick(face) {
   filterRow(row,true)
 }
 function pickOperation(event) {
-  return event?.button === 2 ? 'subtract' : (mac ? event?.metaKey : event?.ctrlKey) ? 'toggle' : 'add'
+  return event?.shiftKey ? 'subtract' : (mac ? event?.metaKey : event?.ctrlKey) ? 'toggle' : 'add'
 }
 let brushStroke = null, brushUpdateFrame = 0
 function refreshDraft() {
@@ -477,6 +471,7 @@ function commitFace(face, event) {
   }
   const candidate = localCandidate(face,operation)
   if (!candidate) return
+  if (!draft && operation === 'subtract') return
   if (!draft) startDraft(-1)
   draft.add(face, candidate, operation)
   stage.markFaces(draft.covered,draft.size)
@@ -1502,10 +1497,11 @@ function language() {
   document.title = t(objectEntry ? 'objectTitle' : 'title')
   objectMenu()
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t)
-  $('pickRangeShortcut').textContent = t('pickRangeShortcut').replace('{key}',mac ? 'Option' : 'Alt')
+  $('pickRangeShortcut').textContent = t('pickRangeShortcut').replace('{key}',selectionModifier)
   for (const id of ['precision','boundary']) $(id).title = t(id + 'Tip')
   $('previewModes').setAttribute('aria-label',t('previewModes'))
-  $('pickShortcut').textContent = t('modeShortcut').replace('{key}',modeShortcut.keyLabel)
+  $('pickShortcut').textContent = t('modeShortcut')
+  $('previewModes').title = t('cameraGestures')
   destinationMenu()
   $('loadKit').title = t('kitHint')
   projectMenu()
@@ -1587,7 +1583,7 @@ async function receive(m) {
       draft = mergeRows = null
       stage?.clearHover()
       pausedPick = null; appliedParams = null; groupingLimit = groupLimit = 4
-      selection = null; picking = false; modeShortcut.reset(); revision = 0
+      selection = null; picking = false; revision = 0
       for (const n of [1,2]) preferences[n] = previousPair[n] = [...defaultPanes[n]]
       stats = null; step = 1; hasGeometry = false; pendingParams = false; geometryData = null
       $('count').value = 4; $('smooth').value = 5; $('smoothValue').value = 5
@@ -1972,7 +1968,8 @@ $('commitMerge').onclick = () => {
 }
 let wheelTipTimer
 function adjustWheel(event, dx, dy) {
-  if (!localEnabled() || !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey || (!dx && !dy)) return false
+  const adjust = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+  if (!localEnabled() || !adjust || event.shiftKey || event.altKey || (!dx && !dy)) return false
   if (!dy || Math.abs(dx) > Math.abs(dy)) return true
   const id = {color:'precision', boundary:'boundary', brush:'brushDiameter'}[$('pickRangeMode').value]
   const slider = $(id)
@@ -1990,6 +1987,17 @@ function adjustWheel(event, dx, dy) {
 }
 window.addEventListener('keydown',e => {
   if (targetEditor || document.querySelector('dialog[open]')) return
+  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
+    const focus = document.activeElement
+    const inPreview = focus === canvas || $('previewModes').contains(focus) ||
+      ((canvas.matches(':hover') || $('previewModes').matches(':hover')) &&
+       !focus?.matches('input,select,textarea,[contenteditable],:focus-visible'))
+    if (inPreview && modeAvailable()) {
+      e.preventDefault()
+      if (!e.repeat) setPreviewMode(!picking)
+    }
+    return
+  }
   const textInput = e.target.matches?.('textarea,[contenteditable=true],input:not([type=range]):not([type=checkbox])')
   if ((mac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === 'z' && !textInput) {
     const button = $(draft ? (e.shiftKey ? 'redoPick' : 'undoPick') : (e.shiftKey ? 'redoObject' : 'undoObject'))
@@ -1997,12 +2005,11 @@ window.addEventListener('keydown',e => {
     return
   }
 },true)
-function releasePreviewShortcut() {
-  modeShortcut.reset()
+function clearPreviewHover() {
   stage?.clearHover()
 }
-window.addEventListener('blur',releasePreviewShortcut)
-document.addEventListener('visibilitychange',() => { if (document.hidden) releasePreviewShortcut() })
+window.addEventListener('blur',clearPreviewHover)
+document.addEventListener('visibilitychange',() => { if (document.hidden) clearPreviewHover() })
 const divider = $('previewDivider')
 const workspace = $('workspace'), previewColumn = $('previewColumn')
 const proportions = {stack:0.63, side:null}
