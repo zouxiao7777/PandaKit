@@ -47,7 +47,7 @@ enum ModelEngine: String {
     case builtin, blender
 
     static let key = "modelEngine"
-    static let domain = "local.pandakit.launcher"
+    static var domain: String { BuildVariant.current.identifier }
 
     static func resolve(saved: String?, upgrading: Bool) -> Self {
         saved.flatMap(Self.init(rawValue:)) ?? (upgrading ? .blender : .builtin)

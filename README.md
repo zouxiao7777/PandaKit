@@ -145,6 +145,8 @@ node --test Components/BambuObjectColorMatch/Tests/test_*.js
 
 构建机需安装 uv，并运行 `uv python install 3.12.13`。首次构建会准备固定版本的 NumPy、Pillow 和 trimesh。终端用户直接使用随包运行时。
 
+macOS 并行体验包使用 `./Scripts/package.sh --preview` 构建，安装到 `~/Applications/PandaKit Preview.app`，拥有独立的引擎偏好和启动通道。
+
 ```sh
 export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents/Resources/Engine"
 build/Development.noindex/PandaKit.app/Contents/Resources/Runtime/bin/python3 -B -m unittest discover -s Components/BambuObjectColorMatch/Tests

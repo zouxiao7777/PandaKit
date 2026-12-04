@@ -145,6 +145,8 @@ node --test Components/BambuObjectColorMatch/Tests/test_*.js
 
 Build machines need uv and its managed standalone Python (`uv python install 3.12.13`). The first build prepares the pinned NumPy, Pillow and trimesh wheels. End users receive the runtime in the installer.
 
+Build a side-by-side macOS preview with `./Scripts/package.sh --preview`. It installs to `~/Applications/PandaKit Preview.app` with separate preferences and launch routing.
+
 ```sh
 export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents/Resources/Engine"
 build/Development.noindex/PandaKit.app/Contents/Resources/Runtime/bin/python3 -B -m unittest discover -s Components/BambuObjectColorMatch/Tests

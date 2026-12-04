@@ -10,13 +10,13 @@ struct InstallationError: LocalizedError {
 }
 
 struct Installation {
-    static let identifier = "local.pandakit.launcher"
     let directory: URL
+    var variant: BuildVariant = .current
     let manager = FileManager.default
-    var destination: URL { directory.appendingPathComponent("PandaKit.app") }
+    var destination: URL { directory.appendingPathComponent(variant.name + ".app") }
 
     func installedVersion() -> String? {
-        guard let plist = try? info(destination), plist["CFBundleIdentifier"] as? String == Self.identifier else { return nil }
+        guard let plist = try? info(destination), plist["CFBundleIdentifier"] as? String == variant.identifier else { return nil }
         return plist["CFBundleShortVersionString"] as? String
     }
 
@@ -54,7 +54,7 @@ struct Installation {
         try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", newApp.path])
         let executables = ["Contents/Resources/Runtime/bin/python3", "Contents/MacOS/plate-paths", "Contents/Resources/Engine/regions", "Contents/Resources/Engine/color-mixer", "Contents/Resources/Engine/device-reader"]
         let pages = ["Contents/Resources/Engine/builtin_model.py", "Contents/Resources/PrintCheck/index.html", "Contents/Resources/Web/import.html", "Contents/Resources/Engine/project.py"]
-        guard try info(newApp)["CFBundleIdentifier"] as? String == Self.identifier,
+        guard try info(newApp)["CFBundleIdentifier"] as? String == variant.identifier,
               executables.allSatisfy({ manager.isExecutableFile(atPath: newApp.appendingPathComponent($0).path) }),
               pages.allSatisfy({ manager.isReadableFile(atPath: newApp.appendingPathComponent($0).path) }) else {
             throw InstallationError(zh: "安装包缺少 PandaKit 功能模块。", en: "The installation package is missing a PandaKit module.")
@@ -80,7 +80,7 @@ struct Installation {
 
     private func stopInstalledTools() throws {
         let ours = installedTools()
-        if ours.contains(where: { $0.bundleIdentifier != Self.identifier }) {
+        if ours.contains(where: { $0.bundleIdentifier != variant.identifier }) {
             throw InstallationError(zh: "请先保存配色工作并退出 PandaKit 的配色和核对窗口，然后重试。",
                                     en: "Save your work and quit the PandaKit color and print-check apps, then try again.")
         }

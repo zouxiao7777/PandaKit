@@ -3,9 +3,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-xcrun swiftc Sources/{BlenderDependencies,BlenderInstallation,BlenderRuntime,PandaKitWindow}.swift Tests/BlenderDependenciesTests.swift -o "$tmp/blender-dependencies"
+xcrun swiftc Sources/{BuildVariant,BlenderDependencies,BlenderInstallation,BlenderRuntime,PandaKitWindow}.swift Tests/BlenderDependenciesTests.swift -o "$tmp/blender-dependencies"
 "$tmp/blender-dependencies"
-xcrun swiftc Sources/BlenderRuntime.swift Tests/ModelEngineTests.swift -o "$tmp/model-engine"
+xcrun swiftc Sources/{BuildVariant,BlenderRuntime}.swift Tests/ModelEngineTests.swift -o "$tmp/model-engine"
 "$tmp/model-engine"
 for testname in core localization; do
     xcrun clang -Wno-incompatible-pointer-types -fobjc-arc -framework AppKit -IComponents/AutoSave "Tests/${testname}_tests.m" Components/AutoSave/*.m -o "$tmp/$testname"
@@ -28,12 +28,12 @@ xcrun swiftc Sources/{SystemPermissions,PermissionGuide}.swift Tests/PermissionR
 "$tmp/permission-refresh"
 xcrun swiftc Sources/RecentProjects.swift Tests/RecentProjectsTests.swift -o "$tmp/recent-projects"
 "$tmp/recent-projects"
-xcrun swiftc Sources/SingleInstance.swift Tests/SingleInstanceTests.swift -o "$tmp/single-instance"
+xcrun swiftc Sources/{BuildVariant,SingleInstance}.swift Tests/SingleInstanceTests.swift -o "$tmp/single-instance"
 "$tmp/single-instance"
 xcrun swiftc Components/BambuPlatePreview/Sources/{Mapping,Language,PrintMappingEditor,PrintTaskWindow,Input}.swift Tests/PrintCardTests.swift -o "$tmp/print-cards"
 "$tmp/print-cards" Tests/Fixtures/p1s-cards.png Tests/Fixtures/h3c-incomplete-cards.png
 if [[ $# -gt 0 ]]; then
-    xcrun swiftc Installer/Installation.swift Tests/InstallerRoundTrip.swift -o "$tmp/install-test"
+    xcrun swiftc Sources/BuildVariant.swift Installer/Installation.swift Tests/InstallerRoundTrip.swift -o "$tmp/install-test"
     "$tmp/install-test" "$@"
     ditto -x -k "$1" "$tmp/payload"
     "$tmp/studio-services" "$tmp/payload/PandaKit.app/Contents"

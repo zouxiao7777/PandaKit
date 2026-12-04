@@ -567,6 +567,7 @@ final class ColorWorkspace {
       return
     }
     let dialog = NSSavePanel()
+    dialog.directoryURL = model?.deletingLastPathComponent()
     dialog.allowedContentTypes = [UTType(filenameExtension: "3mf")!]
     dialog.nameFieldStringValue =
       (model?.deletingPathExtension().lastPathComponent ?? "Model")

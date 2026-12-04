@@ -7,6 +7,12 @@ import Foundation
         let resources = contents?.appendingPathComponent("Resources") ?? root.appendingPathComponent("Assets")
         let info = try Data(contentsOf: (contents ?? root).appendingPathComponent("Info.plist"))
         let plist = try PropertyListSerialization.propertyList(from: info, format: nil) as! [String: Any]
+        if plist["PandaKitPreview"] as? Bool == true {
+            precondition(plist["NSServices"] == nil && plist["CFBundleURLTypes"] == nil && plist["CFBundleDocumentTypes"] == nil)
+            precondition(plist["SUFeedURL"] == nil && plist["CFBundleIdentifier"] as? String == "local.pandakit.launcher.preview")
+            print("PASS side-by-side preview leaves Studio routes and update feed to stable")
+            return
+        }
         let services = plist["NSServices"] as! [[String: Any]]
         precondition(plist["CFBundleDevelopmentRegion"] as? String == "en")
         precondition(services.count == 1)

@@ -9,14 +9,19 @@ case "${1:-}" in
         : "${PANDAKIT_SIGN_IDENTITY:?Set a Developer ID Application identity for distribution, or specify --adhoc for a test build.}"
         : "${PANDAKIT_NOTARY_PROFILE:?Set the name of the notarytool keychain profile for distribution.}"
         ;;
+    --preview)
+        export PANDAKIT_PREVIEW=1
+        unset PANDAKIT_SIGN_IDENTITY
+        release="$release/preview"
+        ;;
     --adhoc|--adhoc-stable)
         if [[ "$1" == --adhoc-stable ]]; then export PANDAKIT_UPDATE_CHANNEL=stable; else export PANDAKIT_UPDATE_CHANNEL=testing; fi
         unset PANDAKIT_SIGN_IDENTITY
         release="$release/adhoc"
         ;;
-    *) echo "Usage: $0 [--adhoc|--adhoc-stable]" >&2; exit 1 ;;
+    *) echo "Usage: $0 [--preview|--adhoc|--adhoc-stable]" >&2; exit 1 ;;
 esac
-[[ $# -le 1 ]] || { echo "Usage: $0 [--adhoc|--adhoc-stable]" >&2; exit 1; }
+[[ $# -le 1 ]] || { echo "Usage: $0 [--preview|--adhoc|--adhoc-stable]" >&2; exit 1; }
 configure_signing
 mkdir -p "$release"
 # Build on local scratch storage so iCloud Finder metadata cannot invalidate signing.

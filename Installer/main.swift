@@ -21,13 +21,13 @@ final class Installer: NSObject, NSApplicationDelegate {
         content.alignment = .leading
         content.spacing = 15
         content.edgeInsets = NSEdgeInsets(top: 22, left: 26, bottom: 22, right: 26)
-        let heading = NSTextField(labelWithString: "PandaKit " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
+        let heading = NSTextField(labelWithString: BuildVariant.current.name + " " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
         heading.font = .systemFont(ofSize: 24, weight: .semibold)
         content.addArrangedSubview(heading)
         let help = NSTextField(wrappingLabelWithString: t("切回 Bambu Studio，选中模型，直接点 PandaKit 工具条上的「所选对象配色」。拖动左侧把手可移动工具条，点箭头可收起或展开。", "In Bambu Studio, select a model and click Recolor Object on the PandaKit toolbar. Drag its handle to move it or click the arrow to collapse and expand."))
         help.preferredMaxLayoutWidth = 427
         content.addArrangedSubview(help)
-        let path = NSTextField(labelWithString: "~/Applications/PandaKit.app")
+        let path = NSTextField(labelWithString: "~/Applications/" + installation.destination.lastPathComponent)
         path.textColor = .secondaryLabelColor
         content.addArrangedSubview(path)
         existingBlender.stringValue = t("已检测到 Blender，可选用现有安装。","Blender found. Existing installation available.")
