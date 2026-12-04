@@ -131,7 +131,7 @@ begin
       Log('Blender: installation incomplete; PandaKit uses the built-in engine');
       SilentDependencyFailed := WizardSilent;
       if not Started and not WizardSilent then
-        MsgBox('Open the Blender check in PandaKit to retry. / 请在 PandaKit 首页的 Blender 依赖检查中重试。', mbError, MB_OK);
+        MsgBox('Retry under 3D rendering engine in PandaKit. / 请在 PandaKit 首页的「3D渲染引擎」中重试。', mbError, MB_OK);
     end else SaveEngine('blender');
   finally
     WizardForm.StatusLabel.Caption := PreviousStatus;

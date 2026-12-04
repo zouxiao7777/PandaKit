@@ -90,7 +90,7 @@ class DialogTests(unittest.TestCase):
         self.model.touch()
 
     def test_startup_footer_and_cancelled_import_never_download(self):
-        self.assertEqual(self.home.dependency_button.text(), "Blender missing")
+        self.assertEqual(self.home.engine_picker.currentText(), "3D rendering engine · Blender")
         self.assertIn("color:", self.home.dependency_button.styleSheet())
         opened = []
         def cancel():
@@ -101,7 +101,7 @@ class DialogTests(unittest.TestCase):
         self.home.dependency_button.click()
         QTimer.singleShot(0, cancel)
         self.assertIsNone(self.home.open_file(self.model))
-        self.assertEqual(opened, ["Blender dependency check"] * 2)
+        self.assertEqual(opened, ["3D rendering engine"] * 2)
         self.download.assert_not_called()
         self.editor.assert_not_called()
         self.assertEqual(self.home.recent, [])
@@ -118,6 +118,7 @@ class DialogTests(unittest.TestCase):
             picker.activated.emit(picker.currentIndex())
             dialog.assert_called_once()
         self.assertEqual(picker.currentData(), "builtin")
+        self.assertEqual(picker.currentText(), "3D rendering engine · Built-in")
         reopened = main.Home()
         self.addCleanup(reopened.close)
         self.assertEqual(reopened.engine, "builtin")
@@ -171,7 +172,7 @@ class DialogTests(unittest.TestCase):
         self.assertEqual(self.editor.call_args.args[1], self.model.resolve())
         self.assertEqual(self.download.call_count, 2)
         self.assertIn("offline", errors[0])
-        self.assertEqual(self.home.dependency_button.text(), "Blender ready")
+        self.assertEqual(self.home.engine_picker.currentText(), "3D rendering engine · Blender")
         self.assertEqual(self.home.dependency_button.styleSheet(), "")
 
     def test_cancel_during_install_closes_after_worker_stops(self):
@@ -189,7 +190,7 @@ class DialogTests(unittest.TestCase):
         self.assertIsNone(self.home.open_file(self.model))
         self.download.assert_called_once()
         self.editor.assert_not_called()
-        self.assertEqual(self.home.dependency_button.text(), "Blender missing")
+        self.assertEqual(self.home.engine_picker.currentText(), "3D rendering engine · Blender")
 
 
 if __name__ == "__main__":

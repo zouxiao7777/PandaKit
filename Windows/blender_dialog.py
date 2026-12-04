@@ -31,7 +31,7 @@ class BlenderDialog(QDialog):
         self.t = translate
         self.worker = None
         self.stopping = False
-        self.setWindowTitle(self.t("Blender 依赖检查", "Blender dependency check"))
+        self.setWindowTitle(self.t("3D渲染引擎", "3D rendering engine"))
         self.setMinimumWidth(450)
         layout = QVBoxLayout(self)
         if source:

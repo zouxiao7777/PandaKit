@@ -41,7 +41,7 @@ def find_exe(configured, name):
         found = find_blender(configured)
         if found:
             return found
-        raise ValueError("请点击首页的 Blender 依赖检查。 / Open the Blender dependency check on the home screen.")
+        raise ValueError("请在首页的「3D渲染引擎」中设置 Blender。 / Set up Blender under 3D rendering engine on the home screen.")
     if configured and Path(configured).is_file():
         return Path(configured)
     found = shutil.which(name)
