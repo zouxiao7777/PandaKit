@@ -31,7 +31,7 @@ VERSION = "0.8.64-preview.1"
 class Home(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.prefs = QSettings("PandaKit","PandaKit Windows")
+        self.prefs = QSettings("PandaKit","PandaKit Windows Preview")
         self.english = self.prefs.value("language", "zh" if QLocale.system().name().startswith("zh") else "en") == "en"
         self.engine = self.setting("engine")
         if self.engine not in ("builtin", "blender"):
@@ -436,7 +436,7 @@ def main():
         from PySide6.QtCore import qInstallMessageHandler
         qInstallMessageHandler(lambda mode, context, msg: print(f"Qt {mode}: {msg}", flush=True))
         print("Starting installed GUI test", flush=True)
-    prefs = QSettings("PandaKit","PandaKit Windows")
+    prefs = QSettings("PandaKit","PandaKit Windows Preview")
     if sys.argv[1:] == ["--check-blender"]:
         return 0 if find_blender(prefs.value("blender", "", type=str)) else 1
     if sys.argv[1:] == ["--setup-blender"]:

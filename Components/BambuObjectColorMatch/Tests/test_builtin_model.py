@@ -104,6 +104,41 @@ class PortableReader(unittest.TestCase):
                 a, b, c = part.transpose(1, 0, 2)
                 self.assertGreater(np.sum(a * np.cross(b, c)), 0)
 
+    def test_gltf_sampler_is_per_material_and_axis(self):
+        from trimesh.exchange import gltf
+        image = Image.new("RGB", (2, 2))
+        image.putdata([(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 0)])
+        scene = trimesh.Scene()
+        for index in range(2):
+            material = trimesh.visual.material.PBRMaterial(baseColorTexture=image, roughnessFactor=index)
+            visual = trimesh.visual.TextureVisuals(uv=[[1.25, 1.25]] * 3, material=material)
+            tri = trimesh.Trimesh(vertices=[[index, 0, 0], [index + 1, 0, 0], [index, 1, 0]],
+                                  faces=[[0, 1, 2]], visual=visual, process=False)
+            scene.add_geometry(tri, node_name=f"sample{index}")
+
+        def set_samplers(header):
+            # Both materials share an image; only the first clamps U and mirrors V.
+            header["samplers"] = [dict(wrapS=33071, wrapT=33648)]
+            for mat in header["materials"]:
+                mat.pop("name", None)
+                pbr = mat["pbrMetallicRoughness"]
+                if pbr["roughnessFactor"] == 0:
+                    color = pbr["baseColorTexture"]
+                    tex = dict(header["textures"][color["index"]], sampler=0)
+                    color["index"] = len(header["textures"])
+                    header["textures"].append(tex)
+
+        for filename, data in gltf.export_gltf(scene, tree_postprocessor=set_samplers).items():
+            (self.root / filename).write_bytes(data)
+        (self.root / "model.glb").write_bytes(gltf.export_glb(scene, tree_postprocessor=set_samplers))
+        for ext in ("gltf", "glb"):
+            builtin_model.extract(self.root / ("model." + ext), self.mesh)
+            rgb = np.fromfile(self.mesh / "rgb.bin", "u1").reshape(-1, 3)
+            for row in json.loads((self.mesh / "mesh.json").read_bytes())["modelObjects"]:
+                part = rgb[row["start"]:row["start"] + row["count"]]
+                expected = [0, 255, 0] if row["name"] == "sample0" else [0, 0, 255]
+                self.assertTrue(np.all(part == expected), (ext, row["name"], part[0]))
+
     def test_stl_and_ply_native_axes(self):
         for ext in ("stl", "ply"):
             source = self.root / ("box." + ext)

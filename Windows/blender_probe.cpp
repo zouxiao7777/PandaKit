@@ -14,7 +14,7 @@ std::wstring environment(const wchar_t *name) {
 }
 
 std::wstring configuredPath() {
-    const wchar_t *key = L"Software\\PandaKit\\PandaKit Windows";
+    const wchar_t *key = L"Software\\PandaKit\\PandaKit Windows Preview";
     DWORD size = 0;
     if (RegGetValueW(HKEY_CURRENT_USER, key, L"blender", RRF_RT_REG_SZ, nullptr, nullptr, &size) != ERROR_SUCCESS)
         return {};

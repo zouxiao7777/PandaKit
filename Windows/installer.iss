@@ -1,11 +1,11 @@
 [Setup]
-AppId={{905E5AC7-50D4-4FB9-BE95-BA0F16319EED}
-AppName=PandaKit
+AppId={{067D156C-C22F-4040-BCA2-0F8B7E5F1B1C}
+AppName=PandaKit Preview
 AppVersion=0.8.64-preview.1
 AppPublisher=Zou Xiao
 AppPublisherURL=https://github.com/zouxiao7777/PandaKit
-DefaultDirName={localappdata}\Programs\PandaKit
-DefaultGroupName=PandaKit
+DefaultDirName={localappdata}\Programs\PandaKit Preview
+DefaultGroupName=PandaKit Preview
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -35,7 +35,7 @@ Source: "..\build\windows\blender-probe.exe"; Flags: dontcopy
 Source: "..\dist\PandaKit\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\PandaKit"; Filename: "{app}\PandaKit.exe"
+Name: "{group}\PandaKit Preview"; Filename: "{app}\PandaKit.exe"
 
 [Run]
 Filename: "{app}\PandaKit.exe"; Description: "PandaKit"; Flags: postinstall nowait skipifsilent
@@ -63,22 +63,24 @@ procedure InitializeWizard;
 var
   Saved: String;
 begin
-  if RegQueryStringValue(HKCU, 'Software\PandaKit\PandaKit Windows', 'engine', Saved) then begin
+  if RegQueryStringValue(HKCU, 'Software\PandaKit\PandaKit Windows Preview', 'engine', Saved) then begin
     if Saved = 'blender' then WizardSelectTasks('blender');
-  end else if RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{905E5AC7-50D4-4FB9-BE95-BA0F16319EED}_is1') then
-    WizardSelectTasks('blender');
+  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Locator, Services, Processes: Variant;
+  AppPath: String;
 begin
   Result := '';
   if not FileExists(ExpandConstant('{app}\PandaKit.exe')) then Exit;
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Services := Locator.ConnectServer('.', 'root\CIMV2');
-    Processes := Services.ExecQuery('SELECT Name FROM Win32_Process WHERE Name="PandaKit.exe"');
+    AppPath := ExpandConstant('{app}\PandaKit.exe');
+    StringChangeEx(AppPath, '\', '\\', True);
+    Processes := Services.ExecQuery('SELECT Name FROM Win32_Process WHERE Name="PandaKit.exe" AND ExecutablePath="' + AppPath + '"');
     if Processes.Count > 0 then
       Result := 'Save your work and quit PandaKit before updating. / 请先保存工作并退出 PandaKit，再重试更新。';
   except
@@ -88,7 +90,7 @@ end;
 
 procedure SaveEngine(Value: String);
 begin
-  RegWriteStringValue(HKCU, 'Software\PandaKit\PandaKit Windows', 'engine', Value);
+  RegWriteStringValue(HKCU, 'Software\PandaKit\PandaKit Windows Preview', 'engine', Value);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

@@ -3,10 +3,58 @@ import argparse
 import io
 import json
 import re
+import shutil
+import struct
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import trimesh
+
+
+def gltf_scene(source):
+    # Trimesh retains the texture image and UVs but drops the glTF sampler.
+    # Tag materials before import so unnamed materials and shared images stay distinct.
+    binary = source.suffix.lower() == ".glb"
+    with source.open("rb") as stream:
+        if binary:
+            magic, version, _, size, kind = struct.unpack("<4sIII4s", stream.read(20))
+            if (magic, version, kind) != (b"glTF", 2, b"JSON"):
+                raise ValueError("Invalid glTF 2 binary header")
+            header = json.loads(stream.read(size))
+        else:
+            header = json.load(stream)
+        wraps = {}
+        for index, mat in enumerate(header.get("materials", [])):
+            color = mat.get("pbrMetallicRoughness", {}).get("baseColorTexture")
+            if color is None:
+                continue
+            sampler = header["textures"][color["index"]].get("sampler")
+            if sampler is not None:
+                spec = header["samplers"][sampler]
+                wraps[str(index)] = (spec.get("wrapS", 10497), spec.get("wrapT", 10497))
+        if not any(pair != (10497, 10497) for pair in wraps.values()):
+            return trimesh.load_scene(source, process=False)
+        for index, mat in enumerate(header["materials"]):
+            mat["name"] = str(index)
+        data = json.dumps(header, separators=(",", ":")).encode()
+        with tempfile.SpooledTemporaryFile(max_size=4 * 1024 * 1024) as tagged:
+            if binary:
+                data += b" " * (-len(data) % 4)
+                remaining = source.stat().st_size - stream.tell()
+                tagged.write(struct.pack("<4sIII4s", b"glTF", 2, 20 + len(data) + remaining, len(data), b"JSON"))
+            tagged.write(data)
+            if binary:
+                shutil.copyfileobj(stream, tagged)
+            tagged.seek(0)
+            scene = trimesh.load_scene(tagged, file_type=source.suffix[1:].lower(),
+                                       resolver=trimesh.resolvers.FilePathResolver(source), process=False)
+    for mesh in scene.geometry.values():
+        mat = getattr(getattr(mesh, "visual", None), "material", None)
+        name = getattr(mat, "name", None)
+        if name in wraps:
+            mat.pandakit_wrap = wraps[name]
+    return scene
 
 
 def object_parts(source):
@@ -27,7 +75,8 @@ def object_parts(source):
         names["unnamed"] = source.stem
         options.update(file_type="obj", resolver=trimesh.resolvers.FilePathResolver(source),
                        split_objects=True)
-    scene = trimesh.load_scene(file, process=False, **options)
+    scene = (gltf_scene(source) if suffix in (".glb", ".gltf")
+             else trimesh.load_scene(file, process=False, **options))
     objects = {}
     for node in scene.graph.nodes_geometry:
         matrix, geometry = scene.graph[node]
@@ -128,7 +177,18 @@ def bake(mesh, matrix, suffix, total):
     if uv is not None:
         pixels = np.asarray(image.convert("RGB"))
         h, w = pixels.shape[:2]
-        x, y = ((uv.mean(axis=1) % 1) * [w, h]).astype(int).T
+        coord = uv.mean(axis=1)
+        for axis, mode in enumerate(getattr(mat, "pandakit_wrap", (10497, 10497))):
+            value = coord[:, axis]
+            if mode == 33071:  # CLAMP_TO_EDGE
+                value[:] = np.clip(value, 0, 1)
+            elif mode == 33648:  # MIRRORED_REPEAT
+                value[:] = 1 - np.abs(value % 2 - 1)
+            elif mode == 10497:  # REPEAT
+                value %= 1
+            else:
+                raise ValueError(f"Unsupported glTF texture wrap mode: {mode}")
+        x, y = np.minimum((coord * [w, h]).astype(int), [w - 1, h - 1]).T
         rgb *= linear(pixels[h - 1 - y, x] / 255.)
     if tint is not None:
         rgb *= tint.mean(axis=1)

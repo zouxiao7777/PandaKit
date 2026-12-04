@@ -2,7 +2,7 @@
 
 [稳定版 Windows 0.8.62 安装包 / Stable installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.62/PandaKit-0.8.62-Windows-x64-Setup.exe) · [发布说明与 SHA-256 / Release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.62)
 
-0.8.64-preview.1 为双引擎预览版。使用内置引擎可以离线完成 OBJ、GLB/glTF、PLY、STL 导入与项目配色。FBX 和 SVG 使用可选的 Blender。
+0.8.64-preview.1 为双引擎预览版。它使用独立的安装目录、开始菜单入口 **PandaKit Preview** 和设置，可以和正式版同时安装。使用内置引擎可以离线完成 OBJ、GLB/glTF、PLY、STL 导入与项目配色。FBX 和 SVG 使用可选的 Blender。
 
 ## 安装和使用
 
