@@ -120,14 +120,17 @@ def exercise(home, report):
                 !$('boundaryPanel').hidden || !$('sameColorControl').hidden) return false
             wheel(0, 64)
             if (brush.valueAsNumber !== diameter) return false
-            const box = canvas.getBoundingClientRect()
-            let hit, face
-            for (let y = 1; y < 12 && !hit; y++) for (let x = 1; x < 12 && !hit; x++) {
-                const point = {clientX:box.left + box.width*x/(12*stage.panes.length),
-                               clientY:box.top + box.height*y/12, button:0}
-                face = stage.pick(point)
-                if (face >= 0) hit = point
+            function surfaceHit() {
+                const box = canvas.getBoundingClientRect()
+                for (let y = 1; y < 12; y++) for (let x = 1; x < 12; x++) {
+                    const point = {clientX:Math.round(box.left + box.width*x/(12*stage.panes.length)),
+                                   clientY:Math.round(box.top + box.height*y/12), button:0}
+                    const face = stage.pick(point)
+                    if (face >= 0) return {point, face}
+                }
+                return {}
             }
+            const {point:hit, face} = surfaceHit()
             if (!hit) return false
             hover(face,hit)
             if (!stage.brushCursor || !stage.highlight?.faces.includes(face)) return false
@@ -139,8 +142,10 @@ def exercise(home, report):
             $('cancelDraft').click()
             $('browseMode').click()
             if (stage.brushCursor) return false
-            const orbit = new WheelEvent('wheel', {clientX:hit.clientX, clientY:hit.clientY,
-                deltaX:12, deltaY:8, cancelable:true})
+            // Switching to browse resizes the preview when the selection toolbar closes.
+            const target = surfaceHit().point
+            if (!target) return false
+            const orbit = new WheelEvent('wheel', {...target, deltaX:12, deltaY:8, cancelable:true})
             const pivot = stage.surfacePoint(stage.pick(orbit), orbit)
             if (!pivot) return false
             function projection() {
