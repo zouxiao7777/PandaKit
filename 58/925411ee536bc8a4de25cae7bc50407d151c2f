@@ -1,0 +1,43 @@
+Info.plist
+  s_7c75be6f3b0967::t_6d6d29009cf91e 8-9
+Installer/Installation.swift
+  s_7c75be6f3b0967::t_4e45c34e3768b2 13,16,19,57,83
+Installer/build.sh
+  s_7c75be6f3b0967::t_75516e0fdad6be 20
+Installer/main.swift
+  s_7c75be6f3b0967::t_caa51a4475c647 24,30
+README.en.md
+  s_7c75be6f3b0967::t_d0bd235b775e16 3,5,28-29
+README.md
+  s_7c75be6f3b0967::t_c07477cf7f0c22 3,5,28-29
+Scripts/package.sh
+  s_7c75be6f3b0967::t_43fe43574164e0 17,19
+Sources/BlenderRuntime.swift
+  s_7c75be6f3b0967::t_6632650f94abe1 50
+Sources/SingleInstance.swift
+  s_7c75be6f3b0967::t_b2526e0235dbfa 20,26
+Sources/main.swift
+  s_7c75be6f3b0967::t_0f801dd6604196 23,46,51,211
+Tests/InstallerRoundTrip.swift
+  s_7c75be6f3b0967::t_609ce4fa628761 11,21
+Tests/test.sh
+  s_7c75be6f3b0967::t_b99884eed97488 6,8,31,36
+build.sh
+  s_7c75be6f3b0967::t_9ce6d44560f562 37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "58925411ee536bc8a4de25cae7bc50407d151c2f",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
