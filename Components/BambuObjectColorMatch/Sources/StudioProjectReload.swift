@@ -4,10 +4,11 @@ import AppKit
 /// Finder / LaunchServices opens a new Studio process for a project 3MF.
 struct PendingStudioReload {
   let project: StudioProject
+  var choice: ModelEngine = .current
   let receipt: URL
 
   func retry(_ source: URL) throws -> StudioProject {
-    let check = try Engine()
+    let check = try Engine(choice)
     func verifyFile() throws { try check.perform(["verify-reload", source.path, receipt.path]) }
     try verifyFile()
     let live = StudioProjectReload.matches(source)

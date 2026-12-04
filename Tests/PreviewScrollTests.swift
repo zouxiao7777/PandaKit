@@ -135,12 +135,54 @@ private final class PreviewScrollInput: NSEvent {
           + target + ".dispatchEvent(ev)};void 0")
       let pinch = try await state()
       precondition(abs(pinch[0] / smooth[0] - 1.2) < 0.00001, "pinch must zoom once")
-      if isMesh { try await verifySelection(web) }
+      if isMesh {
+        try await verifySelection(web)
+        if CommandLine.arguments.count > 2 {
+          try await verifyTexturedMesh(web, at: URL(fileURLWithPath: CommandLine.arguments[2]))
+        }
+      }
       print(
         "PASS", isMesh ? "Color editor" : "Print Color Check",
         "mouse wheel, precise wheel, trackpad pan, momentum and pinch")
       window.orderOut(nil)
     }
+  }
+
+  // The optional fixture is a front-facing red/green OBJ imported by the packaged runtime.
+  @MainActor static func verifyTexturedMesh(_ web: WKWebView, at folder: URL) async throws {
+    func buffer(_ name: String) throws -> String {
+      try Data(contentsOf: folder.appendingPathComponent(name + ".bin")).base64EncodedString()
+    }
+    let meta = try Data(contentsOf: folder.appendingPathComponent("mesh.json"))
+    let result = try await web.evaluateJavaScript("""
+      (() => {
+        const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
+        const mesh = \(String(decoding: meta, as: UTF8.self))
+        const v = new Float32Array(bytes('\(try buffer("vertices"))').buffer)
+        const f = new Uint32Array(bytes('\(try buffer("faces"))').buffer)
+        const rgb = bytes('\(try buffer("rgb"))')
+        subject.panes = ['raw']
+        subject.selected = -1
+        subject.slot = 0
+        subject.geometry(v, f, new Uint8Array(mesh.faces), mesh.bounds, rgb)
+        subject.render(false)
+        const gl = subject.gl
+        const pixels = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4)
+        gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+        let red = 0, green = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i] > 120 && pixels[i+1] < 60) red++
+          if (pixels[i+1] > 120 && pixels[i] < 60) green++
+        }
+        return [red, green]
+      })()
+      """) as? [Int]
+    guard let counts = result, counts.count == 2, counts.allSatisfy({ $0 > 100 }) else {
+      throw NSError(domain: "Textured WebGL preview", code: 1, userInfo: [
+        NSLocalizedDescriptionKey: "Missing red/green texture pixels: \(String(describing: result))"
+      ])
+    }
+    print("PASS textured mesh in WebKit · red/green pixels", counts)
   }
 
   @MainActor static func verifySelection(_ web: WKWebView) async throws {

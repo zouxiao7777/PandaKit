@@ -7,7 +7,7 @@ struct Failure: LocalizedError {
   init(_ s: String) { reason = s }
   var errorDescription: String? { reason }
 }
-func run(_ exe: URL, _ args: [String]) throws -> Data {
+func run(_ exe: URL, _ args: [String], cancellation: BlenderCancellation? = nil) throws -> Data {
   let process = Process()
   let pipe = Pipe()
   process.executableURL = exe
@@ -15,13 +15,16 @@ func run(_ exe: URL, _ args: [String]) throws -> Data {
   process.standardOutput = pipe
   process.standardError = pipe
   var env = ProcessInfo.processInfo.environment
+  env.removeValue(forKey: "PYTHONPATH")
+  env.removeValue(forKey: "PYTHONHOME")
   env["OPENBLAS_NUM_THREADS"] = "1"
   env["PYTHONNOUSERSITE"] = "1"
   env["PYTHONDONTWRITEBYTECODE"] = "1"
   process.environment = env
-  try process.run()
+  if let cancellation { try cancellation.launch(process) } else { try process.run() }
   let data = pipe.fileHandleForReading.readDataToEndOfFile()
   process.waitUntilExit()
+  try cancellation?.check()
   guard process.terminationStatus == 0 else {
     let lines = String(decoding: data.suffix(3500), as: UTF8.self).components(
       separatedBy: .newlines)
@@ -39,13 +42,20 @@ struct MissingBlender: LocalizedError {
 }
 
 struct Engine {
-  let blender: URL, python: URL, scripts: URL
-  init() throws {
-    guard let runtime = BlenderRuntime.installed() else {
-      throw MissingBlender()
+  let blender: URL?
+  let python: URL, scripts: URL
+  init(_ choice: ModelEngine = .current) throws {
+    if choice == .blender {
+      guard let runtime = BlenderRuntime.installed() else { throw MissingBlender() }
+      blender = runtime.executable
+      python = runtime.python
+    } else {
+      blender = nil
+      python = Bundle.main.resourceURL!.appendingPathComponent("Runtime/bin/python3")
+      guard FileManager.default.isExecutableFile(atPath: python.path) else {
+        throw Failure("内置 Python 缺失，请重新安装 PandaKit。 / Bundled Python is missing. Reinstall PandaKit.")
+      }
     }
-    blender = runtime.executable
-    python = runtime.python
     scripts = Bundle.main.resourceURL!.appendingPathComponent("Engine")
   }
   func perform(_ args: [String]) throws {
@@ -123,7 +133,14 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
   var objectTarget: EditTarget?
   var objects = [[String: Any]]()
   var pendingEntry: Entry?, importing = true
-  lazy var colors = ColorWorkspace(self)
+  lazy var colors = ColorWorkspace(self) {
+    willSet {
+      colors.cancelRead()
+      colors.modelKey = UUID()
+      colors.groupKey = UUID()
+      colors.paletteKey = UUID()
+    }
+  }
   private let landing = ImportLanding()
   private var landingPID: pid_t?
   private var landingIdentity: String?
@@ -255,7 +272,13 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     present()
     switch entry {
     case .importHome: break
-    case .source(let url, let pid, let id): if canLeave() { colors.load(url, from: pid, identity: id) }
+    case .source(let url, let pid, let id):
+      guard canLeave() else { return }
+      if colors.choice != ModelEngine.current {
+        colors = ColorWorkspace(self)
+        colors.start()
+      }
+      colors.load(url, from: pid, identity: id)
     case .edit(let target): useStudio(target)
     case .project(let u):
       if canLeave() {
@@ -307,6 +330,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     queue.async { try? files.removeItem(at: previous) }
   }
   func cleanUpOnQuit() {
+    colors.cancelRead()
     try? files.removeItem(at: root)
   }
   func canLeave() -> Bool {
@@ -384,10 +408,11 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     dirty = false
     objects = []
     send("objectProject", ["name": u.lastPathComponent, "path": u.standardizedFileURL.path])
+    let choice = colors.choice
     queue.async {
       do {
         let out = try self.folder()
-        try Engine().perform(["list", u.path, out.path])
+        try Engine(choice).perform(["list", u.path, out.path])
         let catalog = try json(out.appendingPathComponent("catalog.json")) as? [String: Any] ?? [:]
         DispatchQueue.main.async {
           guard self.ticket == key else { return }
@@ -455,7 +480,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     selectedIDs = ordered
     dirty = false
     lastWritten = saved
-    colors = ColorWorkspace(self)
+    colors = ColorWorkspace(self, choice: colors.choice)
     colors.loadObjects(src, ids: ordered, saved: saved, applied: applied)
   }
   func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {

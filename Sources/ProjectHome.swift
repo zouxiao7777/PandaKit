@@ -226,9 +226,10 @@ final class ProjectHome: NSObject {
     }
 
     @objc func refreshDependencies() {
-        let installed = BlenderRuntime.installed() != nil
+        let builtin = ModelEngine.current == .builtin
+        let installed = builtin || BlenderRuntime.installed() != nil
         let color: NSColor = installed ? .secondaryLabelColor : .systemRed
-        let title = installed ? t("依赖检查 · Blender 已安装","Dependency check · Blender installed") :
+        let title = builtin ? t("配色引擎 · 内置","Color engine · Built-in") : installed ? t("依赖检查 · Blender 已安装","Dependency check · Blender installed") :
             t("依赖检查 · 缺少 Blender","Dependency check · Blender missing")
         dependenciesButton.contentTintColor = color
         dependenciesButton.attributedTitle = NSAttributedString(string:title, attributes:[.foregroundColor:color,.font:dependenciesButton.font ?? .systemFont(ofSize:12)])

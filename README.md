@@ -26,7 +26,7 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 ## 安装、更新与工作台
 
 1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，下载并打开 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[下载 PandaKit-0.8.63-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.63/PandaKit-0.8.63-macOS-arm64.dmg) · [v0.8.63 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.63)
-   安装器会先检测可用的 Blender 4.5 或更高版本。缺少时，安装界面提供默认勾选的 **同时安装 Blender**。点安装后会从 Blender 官方下载并校验安装包。也可以取消勾选，之后在首页底部点击红色的 **依赖检查 · 缺少 Blender** 补装。安装成功会自动更新状态。Mac 的导入配色、对象配色需要 Blender；Windows 的 3MF/AMF 配色、两端的自动保存和打印配色核对可独立使用。
+   **0.8.64 本地构建**随包提供内置引擎，新安装默认使用它。安装时或打开首页后可以选择 Blender。选择 Blender 后，PandaKit 会检查已有的 Blender 4.5+，缺少时可取消安装提示。上方公开下载链接仍对应旧版。
 
 2. 此版本使用临时签名，未经 Apple 公证。macOS 首次打开可能提示无法验证开发者。辅助功能用于操作 Studio 的保存和槽位选择，录屏用于读取发送窗口的耗材卡与画布选区。在工作台点 **添加系统授权**，可分别查看两项权限，红色的「未授权」表示该项还需在 macOS 系统设置中开启。打开授权面板或从系统设置切回面板时，PandaKit 会检查录屏权限并同步工作台状态。也可以点录屏这一行的 **刷新** 立即复查。两项都开启后，工作台按钮显示 **已完成系统授权**。更新后，macOS 可能要求重新授权。
 3. **0.8.44 起**可在工作台左下角点 **检查更新**，也可在应用菜单的 **软件更新** 中开启自动下载与安装。**0.8.45 起**，旁边的 **下载源** 默认先连 GitHub，连接失败时依次尝试 `gh-proxy.com` 和 `ghproxy.net`，也可手动指定。Sparkle 会验证更新清单与更新包的签名。[正式版更新订阅](Updates/stable.xml)
@@ -41,7 +41,7 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 <a id="import"></a>
 ## 从带贴图的 OBJ 开始
 
-1. 在工作台底部的 **依赖检查** 确认已检测到 Blender。打开 **导入并配色**，将 OBJ 拖入窗口或点 **选择文件**。本例把 `吃西瓜的熊猫-原模型.obj`、它引用的 `.mtl` 与 `熊猫3d模型_basecolor.jpg` 放在同一目录。换用自己的模型时，保持 MTL 中的贴图相对路径有效。
+1. 打开 **导入并配色**，将 OBJ 拖入窗口或点 **选择文件**。本例把 `吃西瓜的熊猫-原模型.obj`、它引用的 `.mtl` 与 `熊猫3d模型_basecolor.jpg` 放在同一目录。换用自己的模型时，保持 MTL 中的贴图相对路径有效。
 2. 导入后，左上角显示源文件名和路径，点 **更换模型** 可换文件。在 **目标项目** 中可切换运行中的 Studio 项目，列表显示 **已保存** 或 **未保存**。界面语言在工作台首页切换。
 3. PandaKit 在这份 OBJ 上读到 **1,972,557 个三角面、52,998 种面颜色**。在 **简化颜色** 把 **目标色数** 调为 **8**，点 **应用简化**，观察眼圈、西瓜籽和瓜皮条纹。可用滑块或输入框指定 1–32 色，也可选 **自动色数**。边界平滑度和小色块合并阈值在色数下方。参数与上次应用的值不同时，**应用简化** 变为深色。点 **取消调整** 可恢复上次应用的整组参数。
 4. 拖动模型旋转，鼠标滚轮缩放，触控板双指平移、捏合缩放。各窗格共享视角。可在双图与三图、左右与上下布局间切换，拖动分隔条给模型或列表留出空间。鼠标停在预览中时，轻按 ⌘ 在 **3D 浏览** 和 **选取颜色** 间切换。
@@ -50,7 +50,7 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 
 手边没有带贴图的模型时，也可以把仓库里的灯塔 OBJ 和 MTL 下载到同一文件夹，从导入步骤练习。[示例 OBJ](Examples/Harbor-Light/Harbor-Light.obj) · [配套 MTL](Examples/Harbor-Light/Harbor-Light.mtl)
 
-还支持 GLB/glTF、PLY、FBX、STL，以及部分 3MF、AMF 和 SVG。模型能读到哪些颜色取决于文件提供的材质、贴图或顶点色。STEP/STP 还需 Open CASCADE，有 uv 的源码环境可运行安装脚本。自动保存与打印配色核对可独立使用。[STEP 组件安装脚本](Components/BambuObjectColorMatch/setup-step.sh)
+内置引擎读取 OBJ（含 MTL 和基础色贴图）、GLB/glTF、PLY 和 STL。STL 通常只含几何。两个引擎共用 3MF/AMF 读取器和 Studio 3MF 配色编辑器。普通 3MF 支持基础材质和颜色组；纹理或复合材质 3MF 请先在 Studio 导入并保存项目。FBX、SVG 使用 Blender，STEP/STP 另需 Open CASCADE。[STEP 组件安装脚本](Components/BambuObjectColorMatch/setup-step.sh)
 
 <a id="match"></a>
 ## 用项目里的耗材匹配
@@ -143,11 +143,11 @@ open build/Development.noindex/PandaKit.app
 node --test Components/BambuObjectColorMatch/Tests/test_*.js
 ```
 
-配色引擎的测试使用 Blender 内置 Python 和 NumPy。将下面的 Python 路径换成本机版本。临时签名打包输出在 `dist/adhoc/`。
+构建机需安装 uv，并运行 `uv python install 3.12.13`。首次构建会准备固定版本的 NumPy、Pillow 和 trimesh。终端用户直接使用随包运行时。
 
 ```sh
 export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents/Resources/Engine"
-/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 -B -m unittest discover -s Components/BambuObjectColorMatch/Tests
+build/Development.noindex/PandaKit.app/Contents/Resources/Runtime/bin/python3 -B -m unittest discover -s Components/BambuObjectColorMatch/Tests
 ./Scripts/package.sh --adhoc
 ```
 

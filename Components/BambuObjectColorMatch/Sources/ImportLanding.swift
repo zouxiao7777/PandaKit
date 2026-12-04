@@ -34,7 +34,7 @@ private final class ModelDropZone: NSView {
 final class ImportLanding: NSView {
   private let zone = ModelDropZone()
   private let heading = NSTextField(labelWithString: "")
-  private let formats = NSTextField(labelWithString: "OBJ · GLB · glTF · STL · 3MF · PLY · FBX · AMF · SVG · STEP")
+  private let formats = NSTextField(labelWithString: "")
   private let message = NSTextField(wrappingLabelWithString: "")
   private let choose = NSButton()
   private let back = NSButton()
@@ -136,6 +136,7 @@ final class ImportLanding: NSView {
     localize()
   }
   private func localize() {
+    formats.stringValue = modelExtensions.map { $0.uppercased() }.joined(separator: " · ")
     projectLabel.stringValue = projectName.map { (english ? "Destination · " : "目标项目 · ") + $0 } ?? ""
     back.title = english ? "Return to current model" : "返回当前模型"
     choose.attributedTitle = NSAttributedString(string: english ? "Choose File…" : "选择文件…",

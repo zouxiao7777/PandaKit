@@ -42,3 +42,23 @@ struct BlenderRuntime {
         return candidates.lazy.compactMap { BlenderRuntime(bundle:$0) }.first
     }
 }
+
+enum ModelEngine: String {
+    case builtin, blender
+
+    static let key = "modelEngine"
+    static let domain = "local.pandakit.launcher"
+
+    static func resolve(saved: String?, upgrading: Bool) -> Self {
+        saved.flatMap(Self.init(rawValue:)) ?? (upgrading ? .blender : .builtin)
+    }
+
+    static var current: Self { preference(in: .standard) }
+
+    static func preference(in defaults: UserDefaults) -> Self {
+        return resolve(saved: defaults.string(forKey: key), upgrading: false)
+    }
+
+    static var commonFormats: [String] { ["obj", "glb", "gltf", "stl", "ply", "3mf", "amf"] }
+    var formats: [String] { Self.commonFormats + (self == .blender ? ["fbx", "svg", "step", "stp"] : []) }
+}

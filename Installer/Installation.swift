@@ -52,27 +52,34 @@ struct Installation {
         try run("/usr/bin/ditto", ["-x", "-k", payload.path, stage.path])
         let newApp = stage.appendingPathComponent("PandaKit.app")
         try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", newApp.path])
-        let executables = ["Contents/MacOS/plate-paths", "Contents/Resources/Engine/regions", "Contents/Resources/Engine/color-mixer", "Contents/Resources/Engine/device-reader"]
-        let pages = ["Contents/Resources/PrintCheck/index.html", "Contents/Resources/Web/import.html", "Contents/Resources/Engine/project.py"]
+        let executables = ["Contents/Resources/Runtime/bin/python3", "Contents/MacOS/plate-paths", "Contents/Resources/Engine/regions", "Contents/Resources/Engine/color-mixer", "Contents/Resources/Engine/device-reader"]
+        let pages = ["Contents/Resources/Engine/builtin_model.py", "Contents/Resources/PrintCheck/index.html", "Contents/Resources/Web/import.html", "Contents/Resources/Engine/project.py"]
         guard try info(newApp)["CFBundleIdentifier"] as? String == Self.identifier,
               executables.allSatisfy({ manager.isExecutableFile(atPath: newApp.appendingPathComponent($0).path) }),
               pages.allSatisfy({ manager.isReadableFile(atPath: newApp.appendingPathComponent($0).path) }) else {
             throw InstallationError(zh: "安装包缺少 PandaKit 功能模块。", en: "The installation package is missing a PandaKit module.")
         }
         if try inspectDestination() {
-            try stopInstalledTools()
+            guard installedTools().isEmpty else {
+                throw InstallationError(zh: "请先保存工作并退出 PandaKit，再重试更新。",
+                                        en: "Save your work and quit PandaKit before retrying the update.")
+            }
             if renameatx_np(AT_FDCWD, newApp.path, AT_FDCWD, destination.path, UInt32(RENAME_SWAP)) != 0 {
                 throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
             }
         } else { try manager.moveItem(at: newApp, to: destination) }
     }
 
-    private func stopInstalledTools() throws {
+    private func installedTools() -> [NSRunningApplication] {
         let path = destination.resolvingSymlinksInPath().standardizedFileURL
-        let ours = NSWorkspace.shared.runningApplications.filter {
+        return NSWorkspace.shared.runningApplications.filter {
             guard let url = $0.bundleURL?.resolvingSymlinksInPath().standardizedFileURL else { return false }
             return url.path == path.path || url.path.hasPrefix(path.path + "/Contents/Helpers/")
         }
+    }
+
+    private func stopInstalledTools() throws {
+        let ours = installedTools()
         if ours.contains(where: { $0.bundleIdentifier != Self.identifier }) {
             throw InstallationError(zh: "请先保存配色工作并退出 PandaKit 的配色和核对窗口，然后重试。",
                                     en: "Save your work and quit the PandaKit color and print-check apps, then try again.")

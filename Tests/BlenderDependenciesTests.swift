@@ -35,10 +35,18 @@ import AppKit
         let win = NSApp.windows.first{ $0.title == "依赖检查" }!
         let controls = views(win.contentView!).compactMap{ $0 as? NSButton }
         let install = controls.first{ $0.title == "下载并安装 Blender" }!
+        let picker = controls.compactMap { $0 as? NSPopUpButton }.first!
+        func choose(_ index: Int) {
+            picker.selectItem(at: index)
+            _ = picker.sendAction(picker.action!, to: picker.target)
+        }
+        precondition(install.isHidden && attempts == 0)
+        choose(1)
         precondition(!install.isHidden && attempts == 0)
         controls.first{ $0.title == "关闭" }!.performClick(nil)
         precondition(resumed == 0 && attempts == 0)
         dialog.show(english:false,then:{resumed += 1})
+        choose(1)
         install.performClick(nil)
         until { install.title == "重试安装 Blender" }
         precondition(resumed == 0)
@@ -48,6 +56,8 @@ import AppKit
         dialog.show(english:true)
         precondition(install.isHidden)
         precondition(views(win.contentView!).compactMap{ $0 as? NSTextField }.contains{ $0.stringValue.contains("Blender installed · 5.0.1") })
+        choose(0)
+        precondition(ModelEngine.current == .builtin && install.isHidden)
         win.close()
         print("PASS Blender dependency dialog: missing Python, cancel, retry, resume, installed status")
     }

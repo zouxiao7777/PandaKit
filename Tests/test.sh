@@ -5,6 +5,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 xcrun swiftc Sources/{BlenderDependencies,BlenderInstallation,BlenderRuntime,PandaKitWindow}.swift Tests/BlenderDependenciesTests.swift -o "$tmp/blender-dependencies"
 "$tmp/blender-dependencies"
+xcrun swiftc Sources/BlenderRuntime.swift Tests/ModelEngineTests.swift -o "$tmp/model-engine"
+"$tmp/model-engine"
 for testname in core localization; do
     xcrun clang -Wno-incompatible-pointer-types -fobjc-arc -framework AppKit -IComponents/AutoSave "Tests/${testname}_tests.m" Components/AutoSave/*.m -o "$tmp/$testname"
     "$tmp/$testname"

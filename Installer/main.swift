@@ -8,6 +8,8 @@ final class Installer: NSObject, NSApplicationDelegate {
     let install = NSButton()
     let remove = NSButton()
     let blender = NSButton(checkboxWithTitle:"", target:nil, action:nil)
+    var cancellation: BlenderCancellation?
+    let defaults = UserDefaults(suiteName: ModelEngine.domain)!
     let existingBlender = NSTextField(labelWithString:"")
     let chinese = Locale.preferredLanguages.first?.hasPrefix("zh") ?? true
     func t(_ zh: String, _ en: String) -> String { chinese ? zh : en }
@@ -28,10 +30,10 @@ final class Installer: NSObject, NSApplicationDelegate {
         let path = NSTextField(labelWithString: "~/Applications/PandaKit.app")
         path.textColor = .secondaryLabelColor
         content.addArrangedSubview(path)
-        existingBlender.stringValue = t("已检测到 Blender，将使用现有安装。","Blender found. PandaKit will use the existing installation.")
+        existingBlender.stringValue = t("已检测到 Blender，可选用现有安装。","Blender found. Existing installation available.")
         content.addArrangedSubview(existingBlender)
-        blender.title = t("同时安装 Blender（模型配色需要，下载约 319 MB）", "Install Blender for model coloring (319 MB download)")
-        blender.state = .on
+        blender.title = t("使用 Blender 引擎（如需安装，下载约 319 MB）", "Use Blender engine (319 MB download if needed)")
+        blender.state = ModelEngine.resolve(saved: defaults.string(forKey: ModelEngine.key), upgrading: installation.installedVersion() != nil && BlenderRuntime.installed() != nil) == .blender ? .on : .off
         content.addArrangedSubview(blender)
         status.preferredMaxLayoutWidth = 427
         status.setAccessibilityLabel(t("安装状态", "Installation status"))
@@ -55,10 +57,11 @@ final class Installer: NSObject, NSApplicationDelegate {
     }
 
     private func refresh(_ message: String? = nil) {
+        cancellation = nil
+        remove.title = t("卸载","Uninstall")
         let hasBlender = BlenderRuntime.installed() != nil
         existingBlender.isHidden = !hasBlender
-        blender.isHidden = hasBlender
-        blender.isEnabled = !hasBlender
+        blender.isEnabled = true
         let version = installation.installedVersion()
         status.stringValue = message ?? version.map { t("已安装 ", "Installed ") + $0 } ?? t("尚未安装", "Ready to install")
         install.title = version == nil ? t("安装 PandaKit", "Install PandaKit") : t("更新 / 重新安装", "Update / Reinstall")
@@ -67,11 +70,17 @@ final class Installer: NSObject, NSApplicationDelegate {
     }
 
     @objc func doInstall() { perform(installing: true) }
-    @objc func doRemove() { perform(installing: false) }
+    @objc func doRemove() {
+        if let cancellation { cancellation.cancel(); remove.isEnabled = false; return }
+        perform(installing: false)
+    }
     private func perform(installing: Bool) {
         install.isEnabled = false
         remove.isEnabled = false
-        let needsBlender = installing && !blender.isHidden && blender.state == .on && BlenderRuntime.installed() == nil
+        let previousChoice = ModelEngine.resolve(saved: defaults.string(forKey: ModelEngine.key), upgrading: installation.installedVersion() != nil && BlenderRuntime.installed() != nil)
+        let choice: ModelEngine = blender.state == .on ? .blender : .builtin
+        let token = BlenderCancellation()
+        let needsBlender = installing && choice == .blender && BlenderRuntime.installed() == nil
         blender.isEnabled = false
         status.stringValue = installing ? t("正在安装…", "Installing…") : t("正在卸载…", "Uninstalling…")
         DispatchQueue.global(qos: .userInitiated).async {
@@ -80,16 +89,23 @@ final class Installer: NSObject, NSApplicationDelegate {
                     guard let payload = Bundle.main.url(forResource: "PandaKit", withExtension: "zip") else { throw CocoaError(.fileNoSuchFile) }
                     try self.installation.install(payload: payload)
                     if needsBlender {
+                        self.defaults.set(previousChoice.rawValue, forKey: ModelEngine.key)
+                        self.defaults.synchronize()
                         DispatchQueue.main.async {
+                            self.cancellation = token
+                            self.remove.title = self.t("取消 Blender 安装","Cancel Blender setup")
+                            self.remove.isEnabled = true
                             self.status.stringValue = self.t("PandaKit 已安装，正在下载和安装 Blender…","PandaKit installed. Downloading and installing Blender…")
                         }
-                        do { try BlenderInstallation.ensureInstalled(in:self.installation.directory) } catch {
+                        do { try BlenderInstallation.ensureInstalled(in:self.installation.directory, cancellation:token) } catch {
                             DispatchQueue.main.async {
-                                self.refresh(self.t("PandaKit 已安装。可重试安装 Blender，或先使用自动保存和打印配色核对。","PandaKit is installed. Retry Blender setup or use AutoSave and Print Color Check now.") + " " + error.localizedDescription)
+                                self.refresh(self.t("PandaKit 已安装。可重试安装 Blender，或选择内置引擎。","PandaKit is installed. Retry Blender setup or choose the built-in engine.") + " " + error.localizedDescription)
                             }
                             return
                         }
                     }
+                    self.defaults.set(choice.rawValue, forKey: ModelEngine.key)
+                    self.defaults.synchronize()
                 } else { try self.installation.uninstall() }
                 DispatchQueue.main.async {
                     if installing {

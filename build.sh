@@ -54,6 +54,7 @@ iconutil -c icns "$iconset" -o "$content/Resources/PandaKit.icns"
 sips -z 64 64 "$artwork" --out "$content/Resources/PandaKitMark.png" >/dev/null
 cp "$components/BambuPlatePreview/LICENSE" "$content/Resources/PrintColorCheck-LICENSE.txt"
 cp "$root/LICENSE" "$content/Resources/LICENSE.txt"
+"$root/Scripts/builtin-runtime.sh" "$content/Resources/Runtime"
 "$components/BambuObjectColorMatch/build.sh" "$content"
 "$components/BambuPlatePreview/build.sh" "$content"
 for worker in color-mixer regions device-reader; do

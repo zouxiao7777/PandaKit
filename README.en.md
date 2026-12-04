@@ -26,7 +26,7 @@ In the color editor, you can also [change just the flesh, rind, or a whole objec
 ## Install, update, and choose a project
 
 1. On an **Apple silicon Mac running macOS 14 or later**, download and open the DMG. Launch **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [Download PandaKit-0.8.63-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.63/PandaKit-0.8.63-macOS-arm64.dmg) · [v0.8.63 release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.63)
-   Setup checks for a usable Blender 4.5 or later. When it is missing, the option to install Blender is selected by default. Choosing Install downloads and verifies the official package. You can clear the checkbox and use the red **Dependency check · Blender missing** button in the workspace later. The status updates once installation succeeds. Model import and object coloring on macOS require Blender. Windows can color 3MF and AMF files with its bundled engine. AutoSave and Print Color Check work independently on both platforms.
+   **Local 0.8.64 builds** include the built-in engine and select it on fresh installations. Choose Blender during setup or switch engines on the home screen. Choosing Blender checks for a usable Blender 4.5+ installation and offers a dismissible setup dialog if needed. The public downloads linked above are earlier releases.
 
 2. This release uses ad-hoc signing and has no Apple notarization. macOS may display a developer verification warning on first launch. Accessibility lets PandaKit invoke Studio’s save command and change slot selections. Screen Recording lets it read filament cards and identify selections on the Studio canvas. Open **App permissions** in the workspace to see the two statuses separately. A red **Needs access** marks a permission to enable in macOS System Settings. Opening the permissions panel or switching back to it from System Settings checks Screen Recording access and updates the workspace. Click **Refresh** on the Screen Recording row to check again at any time. Once both are enabled, the workspace button reads **Permissions granted**. macOS may ask again after an update.
 3. **Version 0.8.44 and later** can **Check for Updates** from the lower-left corner of the workspace. Automatic download and installation are available under **Software Updates** in the app menu. **Starting with 0.8.45**, the adjacent **Source** control tries GitHub first in automatic mode, then `gh-proxy.com` and `ghproxy.net` on connection failures. You can also select a source manually. Sparkle verifies the signatures on the feed and update archive. [Stable feed](Updates/stable.xml)
@@ -41,7 +41,7 @@ The floating toolbar also opens the color tools and AutoSave. Drag the panda han
 <a id="import"></a>
 ## Import a textured OBJ
 
-1. Check that Blender appears as installed under **Dependency check** at the bottom of the workspace. Open **Import and Match Colors**, then drop an OBJ into the window or choose a file. For this example, the OBJ (`吃西瓜的熊猫-原模型.obj`), its referenced `.mtl`, and the base-color image (`熊猫3d模型_basecolor.jpg`) are in the same folder. For other models, preserve the relative texture paths used in the MTL.
+1. Open **Import and Match Colors**, then drop an OBJ into the window or choose a file. For this example, the OBJ (`吃西瓜的熊猫-原模型.obj`), its referenced `.mtl`, and the base-color image (`熊猫3d模型_basecolor.jpg`) are in the same folder. For other models, preserve the relative texture paths used in the MTL.
 2. After import, the editor shows the source filename and path at the top left. Click **Change model** to replace it. Use **Destination** to choose another running Studio project. Each entry is marked **Saved** or **Unsaved**. Change the interface language on the workspace home screen.
 3. PandaKit read **1,972,557 triangles and 52,998 face colors** from this OBJ. Under **Simplify colors**, set **Target colors** to **8** and click **Apply simplification**. Check the eye patches, seeds, and rind stripes. Set a count from 1 to 32 with the slider or number field, or choose **Auto count**. Boundary smoothing and the area threshold for merging small patches appear directly below. **Apply simplification** turns dark when a setting differs from the last applied value. **Cancel changes** restores all applied values.
 4. Drag to orbit and use the mouse wheel to zoom. On a trackpad, slide two fingers to pan or pinch to zoom. The panes share a camera. Switch between two and three views, choose a stacked or side-by-side layout, or drag the divider. With the pointer over the preview, tap ⌘ to switch between **3D navigation** and **Pick color**.
@@ -50,7 +50,7 @@ The floating toolbar also opens the color tools and AutoSave. Drag the panda han
 
 To try the import steps with a model included in the repository, download the Harbor Light OBJ and its MTL into the same folder. [Sample OBJ](Examples/Harbor-Light/Harbor-Light.obj) · [Companion MTL](Examples/Harbor-Light/Harbor-Light.mtl)
 
-The importer also reads GLB/glTF, PLY, FBX, STL, and supported subsets of 3MF, AMF, and SVG. Available colors depend on the file’s materials, textures, or vertex colors. STEP/STP requires Open CASCADE. Run the setup script from a source checkout with uv installed. AutoSave and Print Color Check work independently of Blender. [STEP runtime setup](Components/BambuObjectColorMatch/setup-step.sh)
+The built-in engine reads OBJ with MTL and base-color textures, GLB/glTF, PLY and STL. STL usually supplies geometry only. Both engines share the 3MF/AMF reader and Studio project editor. Standard 3MF import supports base materials and color groups. For textured or composite-material 3MF files, first import and save a project in Studio. FBX and SVG use Blender. STEP/STP also requires Open CASCADE. [STEP runtime setup](Components/BambuObjectColorMatch/setup-step.sh)
 
 <a id="match"></a>
 ## Match colors to the project’s filaments
@@ -143,11 +143,11 @@ open build/Development.noindex/PandaKit.app
 node --test Components/BambuObjectColorMatch/Tests/test_*.js
 ```
 
-The color-engine tests use Blender’s bundled Python and NumPy. Adjust the Python path for your Blender version. Ad-hoc packages are written to `dist/adhoc/`.
+Build machines need uv and its managed standalone Python (`uv python install 3.12.13`). The first build prepares the pinned NumPy, Pillow and trimesh wheels. End users receive the runtime in the installer.
 
 ```sh
 export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents/Resources/Engine"
-/Applications/Blender.app/Contents/Resources/5.2/python/bin/python3.13 -B -m unittest discover -s Components/BambuObjectColorMatch/Tests
+build/Development.noindex/PandaKit.app/Contents/Resources/Runtime/bin/python3 -B -m unittest discover -s Components/BambuObjectColorMatch/Tests
 ./Scripts/package.sh --adhoc
 ```
 

@@ -1,21 +1,26 @@
 import AppKit
 import UniformTypeIdentifiers
 
-let modelExtensions = [
-  "obj", "glb", "gltf", "ply", "stl", "step", "stp", "svg", "amf", "fbx", "3mf",
-]
+var modelExtensions: [String] { ModelEngine.current.formats }
 
 extension Engine {
   func match(_ args: [String]) throws {
     _ = try run(python, [scripts.appendingPathComponent("match.py").path] + args)
   }
 
-  func readModel(_ source: URL, _ out: URL) throws {
+  func readModel(_ source: URL, _ out: URL, cancellation: BlenderCancellation) throws {
     var input = source
     let ext = source.pathExtension.lowercased()
     if ["3mf", "amf"].contains(ext) {
       _ = try run(
         python, [scripts.appendingPathComponent("container_model.py").path, source.path, out.path])
+      return
+    }
+    guard let blender else {
+      guard ModelEngine.commonFormats.contains(ext) else {
+        throw Failure("此格式需要 Blender 引擎。 / Select the Blender engine for this format.")
+      }
+      _ = try run(python, [scripts.appendingPathComponent("builtin_model.py").path, source.path, out.path])
       return
     }
     if ["step", "stp"].contains(ext) {
@@ -34,13 +39,19 @@ extension Engine {
         "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
         "--python", scripts.appendingPathComponent("read_model.py").path, "--", input.path,
         out.path,
-      ] + (["step", "stp"].contains(ext) ? ["--cad-z-up"] : []))
+      ] + (["step", "stp"].contains(ext) ? ["--cad-z-up"] : []), cancellation: cancellation)
   }
 }
 
 final class ColorWorkspace {
+  private var activeRead: BlenderCancellation?
+  func cancelRead() { activeRead?.cancel() }
+  let choice: ModelEngine
   unowned let app: ColorEditorWindow
-  init(_ app: ColorEditorWindow) { self.app = app }
+  init(_ app: ColorEditorWindow, choice: ModelEngine = .current) {
+    self.app = app
+    self.choice = choice
+  }
   var model: URL?, mesh: URL?, groups: URL?, palette: URL?, paletteSource: URL?, result: URL?
   var projects = [StudioProject](), target: StudioProject?
   var lastInsertion: Insertion?
@@ -129,6 +140,9 @@ final class ColorWorkspace {
     dialog.beginSheetModal(for: app.window) { if $0 == .OK, let url = dialog.url { action(url) } }
   }
   func load(_ url: URL, from pid: pid_t? = nil, identity: String? = nil) {
+    cancelRead()
+    let cancellation = BlenderCancellation()
+    activeRead = cancellation
     undoPalettes.removeAll()
     if let pid {
       callerPID = pid
@@ -188,7 +202,7 @@ final class ColorWorkspace {
           return
         }
         let dir = try self.app.folder()
-        try Engine().readModel(url, dir)
+        try Engine(self.choice).readModel(url, dir, cancellation: cancellation)
         let info = try json(dir.appendingPathComponent("mesh.json"))
         DispatchQueue.main.async {
           guard self.modelKey == key, self.app.importing else { return }
@@ -236,7 +250,7 @@ final class ColorWorkspace {
     let m = try app.folder()
     let g = try app.folder()
     let p = try app.folder()
-    let engine = try Engine()
+    let engine = try Engine(self.choice)
     if let objectID {
       _ = try run(engine.python, [engine.scripts.appendingPathComponent("object_workspace.py").path,
                                   "prepare", url.path, objectID, m.path, g.path, p.path])
@@ -273,7 +287,7 @@ final class ColorWorkspace {
           try JSONSerialization.data(withJSONObject: edits).write(to: journal)
           arguments += [previous.path, journal.path]
         }
-        try Engine().match(arguments)
+        try Engine(self.choice).match(arguments)
         let items = try json(out.appendingPathComponent("groups.json"))
         let stats = try json(out.appendingPathComponent("stats.json"))
         let retainedFile = out.appendingPathComponent("retained.json")
@@ -302,7 +316,7 @@ final class ColorWorkspace {
     paletteProject = studio?.identity
     paletteDate = modified(source)
     readPalette(source: source, title: title, menuID: studio?.identity ?? menuID) { out in
-      try Engine().match(["palette", source.path, out.path] + (try studio?.presetReader() ?? []))
+      try Engine(self.choice).match(["palette", source.path, out.path] + (try studio?.presetReader() ?? []))
     }
   }
 
@@ -319,12 +333,13 @@ final class ColorWorkspace {
     app.queue.async { [weak self] in
       defer { try? FileManager.default.removeItem(at: out) }
       let items: Any
+      guard let self else { return }
       do {
-        try Engine().match(["palette", source.path, out.path] + (try studio?.presetReader() ?? []))
+        try Engine(self.choice).match(["palette", source.path, out.path] + (try studio?.presetReader() ?? []))
         items = try json(out.appendingPathComponent("palette.json"))
       } catch { items = [] }
       DispatchQueue.main.async {
-        self?.send("targetProjectColors", ["request": request, "items": items])
+        self.send("targetProjectColors", ["request": request, "items": items])
       }
     }
   }
@@ -410,7 +425,7 @@ final class ColorWorkspace {
       do {
         let out = try self.app.folder(), request = out.appendingPathComponent("request.json")
         try JSONSerialization.data(withJSONObject: msg).write(to: request)
-        try Engine().match(["mix", p.path, request.path, out.path, studio.path])
+        try Engine(self.choice).match(["mix", p.path, request.path, out.path, studio.path])
         var reply = try json(out.appendingPathComponent("mix.json")) as? [String: Any] ?? [:]
         DispatchQueue.main.async {
           guard self.mixRequest == token, self.palette == p, self.groups == g, self.app.colors === self else { return }
@@ -478,7 +493,7 @@ final class ColorWorkspace {
         do {
           let request = try self.app.folder().appendingPathComponent("settings.json")
           try JSONSerialization.data(withJSONObject: settings).write(to: request)
-          let engine = try Engine()
+          let engine = try Engine(self.choice)
           var writingPalette = p
           if let studio {
             if files.fileExists(atPath: p.appendingPathComponent("printer.studio-presets").path), let source = studio.config {
@@ -580,7 +595,7 @@ final class ColorWorkspace {
         do {
           let request = try self.app.folder().appendingPathComponent("settings.json")
           try JSONSerialization.data(withJSONObject: settings).write(to: request)
-          let engine = try Engine()
+          let engine = try Engine(self.choice)
           func generate(_ url: URL) throws {
             _ = try run(engine.python, [engine.scripts.appendingPathComponent("object_workspace.py").path, "save",
                                          source.path, mesh.path, groups.path, palette.path, request.path, url.path])
@@ -594,7 +609,7 @@ final class ColorWorkspace {
             try generate(staged)
             func commit() throws { try engine.perform(["commit-staged", source.path, mesh.path, staged.path]) }
             if let studio = try StudioProjectReload.target(source, bound: bound) {
-              let attempt = PendingStudioReload(project: studio, receipt: mesh.appendingPathComponent("reload.json"))
+              let attempt = PendingStudioReload(project: studio, choice: self.choice, receipt: mesh.appendingPathComponent("reload.json"))
               reloaded = try StudioProjectReload.apply(source, to: studio, receipt: attempt.receipt) {
                 try commit()
                 pending = attempt
@@ -698,7 +713,7 @@ final class ColorWorkspace {
         paletteProject = nil
         readPalette(source: nil, title: name + " · AMS", menuID: "device-" + id) { out in
           let (request, report, host, _) = try DeviceFilaments.read(d, into: out)
-          try Engine().match(["device-palette", report.path, request.path, host.path, out.path])
+          try Engine(self.choice).match(["device-palette", report.path, request.path, host.path, out.path])
         }
       }
     case "objectPalette":

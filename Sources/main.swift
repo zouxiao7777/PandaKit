@@ -33,6 +33,14 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
     private var english: Bool { InterfaceLanguage.current == .english }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: ModelEngine.key) == nil {
+            let previous = defaults.persistentDomain(forName: ModelEngine.domain) ?? [:]
+            let legacyKeys = ["workspaceProjectHistory", InterfaceLanguage.preference, "toolbarAnchor",
+                              "toolbarCollapsed", "floatingTools", "updateDownloadSource"]
+            let upgrading = legacyKeys.contains { previous[$0] != nil } && BlenderRuntime.installed() != nil
+            defaults.set(ModelEngine.resolve(saved: nil, upgrading: upgrading).rawValue, forKey: ModelEngine.key)
+        }
         let args = Array(CommandLine.arguments.dropFirst())
         lastStudio = currentStudio()
         NSApp.servicesProvider = self
@@ -223,7 +231,7 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
     }
     @objc private func openStudioFile() { showHome(); home.openFile() }
     private func withBlender(_ action: @escaping () -> Void) {
-        if BlenderRuntime.installed() != nil { action() }
+        if ModelEngine.current == .builtin || BlenderRuntime.installed() != nil { action() }
         else { dependencies.show(english:english, then:action) }
     }
     @objc private func openColorFile() { withBlender { self.editor.show(.projectPanel,studio:nil) } }
@@ -366,7 +374,7 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
             showPrintCheck(studio: studio)
             return
         }
-        guard BlenderRuntime.installed() != nil else {
+        guard ModelEngine.current == .builtin || BlenderRuntime.installed() != nil else {
             dependencies.show(english:english) { self.open(tool,studio:studio,object:object,target:target,identity:identity) }
             return
         }
