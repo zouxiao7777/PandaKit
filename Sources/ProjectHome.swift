@@ -121,8 +121,6 @@ final class ProjectHome: NSObject {
         permissionsButton.action = #selector(addPermissions)
         updateButton.image = NSImage(systemSymbolName:"arrow.down.circle",accessibilityDescription:nil)
         updateButton.action = #selector(checkForUpdates)
-        sourcePicker.isHidden = BuildVariant.current == .preview
-        updateButton.isHidden = sourcePicker.isHidden
         sourcePicker.isBordered = false
         sourcePicker.font = updateButton.font
         sourcePicker.contentTintColor = .secondaryLabelColor

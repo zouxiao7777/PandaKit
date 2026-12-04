@@ -20,10 +20,7 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
     }()
     private let editor = ColorEditorWindow()
     private var routedAtLaunch = false
-    private let autoSave: AutoSave = {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return AutoSave(support: BuildVariant.current == .preview ? support.appendingPathComponent("PandaKit Preview") : support)
-    }()
+    private let autoSave = AutoSave()
     private var about: NSWindow?
     private let pandaQuote = NSTextField(wrappingLabelWithString: "")
     private let pandaStory = NSTextField(wrappingLabelWithString: "")
@@ -46,12 +43,12 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
         }
         let args = Array(CommandLine.arguments.dropFirst())
         lastStudio = currentStudio()
-        if BuildVariant.current == .standard { NSApp.servicesProvider = self }
+        NSApp.servicesProvider = self
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(activated(_:)),
             name: NSWorkspace.didActivateApplicationNotification, object: nil)
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        status.button?.title = BuildVariant.current.name
+        status.button?.title = "PandaKit"
         status.button?.image = pandaKitMark(side: 18)
         status.button?.imagePosition = .imageLeading
         status.button?.setAccessibilityLabel("PandaKit")
@@ -211,7 +208,7 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
     }
 
     private func startUpdates() {
-        guard BuildVariant.current == .standard, updates == nil else { return }
+        guard updates == nil else { return }
         do { updates = try PandaKitUpdates() }
         catch { NSAlert(error: error).runModal() }
     }

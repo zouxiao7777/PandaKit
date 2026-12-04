@@ -34,15 +34,7 @@ for language in en zh-Hans; do
     mkdir -p "$content/Resources/$localization"
     plutil -convert binary1 -o "$content/Resources/$localization/ServicesMenu.strings" "$root/Assets/$localization/ServicesMenu.strings"
 done
-if [[ "${PANDAKIT_PREVIEW:-}" == 1 ]]; then
-    plutil -insert PandaKitPreview -bool YES "$content/Info.plist"
-    plutil -replace CFBundleIdentifier -string local.pandakit.launcher.preview "$content/Info.plist"
-    plutil -replace CFBundleName -string 'PandaKit Preview' "$content/Info.plist"
-    # The stable app keeps ownership of Finder document types, URL routes and Studio Services.
-    for key in NSServices CFBundleURLTypes CFBundleDocumentTypes SUFeedURL; do
-        plutil -remove "$key" "$content/Info.plist"
-    done
-elif [[ -z "${PANDAKIT_SIGN_IDENTITY:-}" && "${PANDAKIT_UPDATE_CHANNEL:-testing}" == testing ]]; then
+if [[ -z "${PANDAKIT_SIGN_IDENTITY:-}" && "${PANDAKIT_UPDATE_CHANNEL:-testing}" == testing ]]; then
     plutil -replace SUFeedURL -string 'https://raw.githubusercontent.com/zouxiao7777/PandaKit/main/Updates/testing.xml' "$content/Info.plist"
 fi
 iconset="$stage/PandaKit.iconset"

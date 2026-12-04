@@ -1,8 +1,8 @@
 # PandaKit
 
-[简体中文](README.md) · [Installation and updates](#install) · [Bambu Studio Services menu](#studio-services) · [macOS 0.8.63 installer](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.63/PandaKit-0.8.63-macOS-arm64.dmg) · [Windows 0.8.62 x64 installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.62/PandaKit-0.8.62-Windows-x64-Setup.exe) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
+[简体中文](README.md) · [Installation and updates](#install) · [Bambu Studio Services menu](#studio-services) · [macOS 0.8.65 installer](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.65/PandaKit-0.8.65-macOS-arm64.dmg) · [Windows 0.8.65 x64 installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.65/PandaKit-0.8.65-Windows-x64-Setup.exe) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
 
-On Windows 10 version 1809 or later, or Windows 11 x64, run the Windows installer and open PandaKit from Start. The Windows edition supports model coloring, 3MF object editing, print color checks and Studio project AutoSave. To change a print job’s slot assignment after checking it, use the Studio send dialog. The walkthrough below uses the macOS interface. [Windows installation and usage](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.62/Windows/README.md) · [Windows release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.62)
+On Windows 10 version 1809 or later, or Windows 11 x64, run the Windows installer and open PandaKit from Start. The Windows edition supports model coloring, 3MF object editing, print color checks and Studio project AutoSave. To change a print job’s slot assignment after checking it, use the Studio send dialog. The walkthrough below uses the macOS interface. [Windows installation and usage](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.65/Windows/README.md) · [Windows release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.65)
 
 > 🐼 “Ever since I was little, I’ve wanted to have my photo taken in color.”
 
@@ -25,8 +25,8 @@ In the color editor, you can also [change just the flesh, rind, or a whole objec
 <a id="install"></a>
 ## Install, update, and choose a project
 
-1. On an **Apple silicon Mac running macOS 14 or later**, download and open the DMG. Launch **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [Download PandaKit-0.8.63-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.63/PandaKit-0.8.63-macOS-arm64.dmg) · [v0.8.63 release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.63)
-   **Local 0.8.64 builds** include the built-in engine and select it on fresh installations. Choose Blender during setup or switch engines on the home screen. Choosing Blender checks for a usable Blender 4.5+ installation and offers a dismissible setup dialog if needed. The public downloads linked above are earlier releases.
+1. On an **Apple silicon Mac running macOS 14 or later**, download and open the DMG. Launch **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [Download PandaKit-0.8.65-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.65/PandaKit-0.8.65-macOS-arm64.dmg) · [v0.8.65 release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.65)
+   **PandaKit 0.8.65** includes the built-in engine and selects it on fresh installations. Choose Blender during setup or switch engines on the home screen. Choosing Blender checks for a usable Blender 4.5+ installation and offers a dismissible setup dialog if needed.
 
 2. This release uses ad-hoc signing and has no Apple notarization. macOS may display a developer verification warning on first launch. Accessibility lets PandaKit invoke Studio’s save command and change slot selections. Screen Recording lets it read filament cards and identify selections on the Studio canvas. Open **App permissions** in the workspace to see the two statuses separately. A red **Needs access** marks a permission to enable in macOS System Settings. Opening the permissions panel or switching back to it from System Settings checks Screen Recording access and updates the workspace. Click **Refresh** on the Screen Recording row to check again at any time. Once both are enabled, the workspace button reads **Permissions granted**. macOS may ask again after an update.
 3. **Version 0.8.44 and later** can **Check for Updates** from the lower-left corner of the workspace. Automatic download and installation are available under **Software Updates** in the app menu. **Starting with 0.8.45**, the adjacent **Source** control tries GitHub first in automatic mode, then `gh-proxy.com` and `ghproxy.net` on connection failures. You can also select a source manually. Sparkle verifies the signatures on the feed and update archive. [Stable feed](Updates/stable.xml)
@@ -144,8 +144,6 @@ node --test Components/BambuObjectColorMatch/Tests/test_*.js
 ```
 
 Build machines need uv and its managed standalone Python (`uv python install 3.12.13`). The first build prepares the pinned NumPy, Pillow and trimesh wheels. End users receive the runtime in the installer.
-
-Build a side-by-side macOS preview with `./Scripts/package.sh --preview`. It installs to `~/Applications/PandaKit Preview.app` with separate preferences and launch routing.
 
 ```sh
 export PANDAKIT_ENGINE_DIR="$PWD/build/Development.noindex/PandaKit.app/Contents/Resources/Engine"

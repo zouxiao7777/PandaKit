@@ -17,13 +17,13 @@ final class SingleInstance {
     private let directory: URL
     private let lock: Int32
     let primary: Bool
-    private let signal = Notification.Name(BuildVariant.current.identifier + ".open-request")
+    private let signal = Notification.Name("local.pandakit.launcher.open-request")
     private var observer: NSObjectProtocol?
 
     init(directory customDirectory: URL? = nil) throws {
         directory = try customDirectory ?? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                  appropriateFor: nil, create: true)
-            .appendingPathComponent(BuildVariant.current.name + "/Launch", isDirectory: true)
+            .appendingPathComponent("PandaKit/Launch", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
         lock = Darwin.open(directory.appendingPathComponent("instance.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
