@@ -1,0 +1,71 @@
+Components/BambuObjectColorMatch/Engine/builtin_model.py
+  s_9a12eb32619379::t_ea91226e5ad87a 1-189
+Components/BambuObjectColorMatch/Sources/ColorEditorWindow.swift
+  s_9a12eb32619379::t_e5e56e857b0883 10,18-19,24,27,45-57,136-143,275-281,333,411,415,483
+Components/BambuObjectColorMatch/Sources/ColorWorkspace.swift
+  s_9a12eb32619379::t_ff31ad1ae2455f 4,11,19-25,42,47-49,51-54,143-145,205,253,290,319,336,338,342,428,496,598,612,716
+Components/BambuObjectColorMatch/Sources/ImportLanding.swift
+  s_9a12eb32619379::t_6c61e02ab79e58 37,139
+Components/BambuObjectColorMatch/Sources/StudioProjectReload.swift
+  s_9a12eb32619379::t_67d28c1e6679f9 7,11
+Components/BambuObjectColorMatch/Tests/test_builtin_model.py
+  s_9a12eb32619379::t_7d741fcac1d6dc 1-120
+Info.plist
+  s_9a12eb32619379::t_55727df2f1921b 8-9
+Installer/Installation.swift
+  s_9a12eb32619379::t_335bab9c229177 55-56,63-66,73,75,79-82
+Installer/main.swift
+  s_7c75be6f3b0967::t_c6a1099cdb10ea 11-12,33,35-36,60-61,64,73-76,80-83,92-93,95-97,100,102,107-108
+README.en.md
+  s_9a12eb32619379::t_77b77adcf67188 29,44,53,146,150
+README.md
+  s_9a12eb32619379::t_679d835c952874 29,44,53,146,150
+Scripts/builtin-runtime.sh
+  s_9a12eb32619379::t_a43a2f0bcaa308 1-22
+Scripts/package.sh
+  s_9a12eb32619379::t_6059ab8094ec55 30
+Sources/BlenderDependencies.swift
+  s_9a12eb32619379::t_33807dd817599c 5,8-9,13,20,22-25,38-40,56-58,67-76,78-82,88,101-104,107,110-112,116-119,143
+Sources/BlenderInstallation.swift
+  s_9a12eb32619379::t_47ebe0101a48ba 10-36,41,48-49,52-53,68,77,84,91,94
+Sources/BlenderRuntime.swift
+  s_9a12eb32619379::t_59344b3c06c365 45-64
+Sources/ProjectHome.swift
+  s_9a12eb32619379::t_4d4f758e71b809 229-230,232
+Sources/main.swift
+  s_7c75be6f3b0967::t_ea41eabb63f3e5 36-43,234,377
+Tests/BlenderDependenciesTests.swift
+  s_9a12eb32619379::t_495462813fcc40 38-44,49,59-60
+Tests/ModelEngineTests.swift
+  s_9a12eb32619379::t_7aeb566006c60a 1-23
+Tests/PreviewScrollTests.swift
+  s_9a12eb32619379::t_2ebc79373dca94 138-143,151-187
+Tests/test.sh
+  s_9a12eb32619379::t_deb6b9babaea8b 8-9
+build.sh
+  s_9a12eb32619379::t_7556fdad4ed68e 57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "d448cbb82bbeedf26bb9e481b9f9bc45a769919d",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    },
+    "s_9a12eb32619379": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2408d-c086-7a62-8f58-91260141eeff",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
