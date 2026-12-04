@@ -1,0 +1,53 @@
+.github/workflows/windows.yml
+  s_7c75be6f3b0967::t_dcdcbebb50a052 4,35,45,47,49,71-73
+Components/BambuObjectColorMatch/Engine/builtin_model.py
+  s_9a12eb32619379::t_b259e578a58e29 1-188
+Components/BambuObjectColorMatch/Tests/test_builtin_model.py
+  s_9a12eb32619379::t_7557768be245fb 1-101
+Windows/README.md
+  s_7c75be6f3b0967::t_c869e08d0eec6f 3-5,9,11,19,21
+Windows/installer.iss
+  s_7c75be6f3b0967::t_98c731df33fad8 4,14,20,30-31,62-92,100-107,121-122,126
+Windows/main.py
+  s_7c75be6f3b0967::t_5ac55a4486f4e1 28,36-39,123-129,138-146,149,223,235-239
+Windows/requirements.txt
+  s_9a12eb32619379::t_a7cc1bc22f1965 2
+Windows/self_test.py
+  s_7c75be6f3b0967::t_f29834c594d0d3 17-19,26-29,39,41,48-49,56
+Windows/editor.py
+  s_5140fb5be64987::t_43cc2fe5d1c2c3 30,138,175
+Windows/workspace.py
+  s_5140fb5be64987::t_a764efca12aaea 55-60,62-65,87-92,130,148-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "af33661c8b000208e77069297eea1ab776be7f61",
+  "prompts": {},
+  "sessions": {
+    "s_5140fb5be64987": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "41c9a77a-62d1-4f1a-853b-99b2eccbc353",
+        "model": "unknown"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    },
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    },
+    "s_9a12eb32619379": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2408d-c086-7a62-8f58-91260141eeff",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
