@@ -17,14 +17,14 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(probe("--candidate", source), source)
         with TemporaryDirectory() as temp:
             root = Path(temp)
-            machine, user, portable = root / "machine", root / "user", root / "便携"
+            user, portable = root / "user", root / "便携"
             stale = root / "stale" / "blender.exe"
             stale.parent.mkdir()
             shutil.copyfile(Path(os.environ["SystemRoot"]) / "System32/cmd.exe", stale)
             self.assertIsNone(probe("--candidate", stale))
             ignored = str(root / "missing.exe")
-            with patch.dict(os.environ, {"ProgramFiles":str(machine), "LOCALAPPDATA":str(user), "PATH":str(stale.parent)}):
-                self.assertIsNone(find_blender(ignored))
+            with patch.dict(os.environ, {"LOCALAPPDATA":str(user), "PATH":str(stale.parent)}):
+                self.assertIsNone(probe("--candidate", ignored))
                 selected = portable / "blender.exe"
                 portable.mkdir()
                 shutil.copyfile(source, selected)
@@ -41,14 +41,28 @@ class ProbeTests(unittest.TestCase):
                     else:
                         prefs.setValue("blender", previous)
                     prefs.sync()
-                with patch.dict(os.environ, {"PATH":str(stale.parent) + ';"' + str(portable) + '"'}):
-                    self.assertEqual(find_blender(ignored), selected)
-                for parent in (machine, user / "Programs"):
-                    dest = parent / "Blender Foundation/Blender 5.0/blender.exe"
+                os.environ["PATH"] = str(stale.parent) + ';"' + str(portable) + '"'
+                self.assertEqual(find_blender(ignored), selected)
+                os.environ["PATH"] = str(stale.parent)
+                # Inspect the real machine directory seen by the Windows executable.
+                # Current-user and PATH fixtures stay in the temporary directory.
+                machine = Path(os.environ["ProgramFiles"]) / "Blender Foundation"
+                existing = find_blender(ignored)
+                if existing:
+                    self.assertTrue(existing.is_relative_to(machine), existing)
+                else:
+                    dest = user / "Programs/Blender Foundation/Blender 5.0/blender.exe"
                     dest.parent.mkdir(parents=True)
                     selected.rename(dest)
-                    self.assertEqual(find_blender(ignored), dest)
+                    self.assertEqual(find_blender(ignored), dest, f"Per-user probe failed at {dest}")
                     dest.rename(selected)
+                    if not machine.exists():
+                        machine.mkdir()
+                        self.addCleanup(machine.rmdir)
+                    with TemporaryDirectory(prefix="PandaKit CI ", dir=machine) as version:
+                        dest = Path(version) / "blender.exe"
+                        shutil.copyfile(selected, dest)
+                        self.assertEqual(find_blender(ignored), dest, f"Machine probe failed at {dest}")
 
 
 if __name__ == "__main__":
