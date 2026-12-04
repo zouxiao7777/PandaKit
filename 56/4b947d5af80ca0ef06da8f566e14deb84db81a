@@ -1,0 +1,33 @@
+Components/BambuObjectColorMatch/Web/import.html
+  s_7c75be6f3b0967::t_a4e955715bfbf0 53
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_960441f3540f2e 32-33,42,47,215,252,410,474,1499,1502-1503,1585,1969-1970,1988-1998,2006,2009-2010
+Components/BambuObjectColorMatch/Web/mesh.js
+  s_7c75be6f3b0967::t_738aafdd578be9 185-186,188,193,200,227,243-244,262,266,270-271,317-320
+Info.plist
+  s_7c75be6f3b0967::t_957d940dfa92f8 8-9
+README.en.md
+  s_7c75be6f3b0967::t_b8fe918a6314f5 3,5,28-29,47,79,85,87
+README.md
+  s_7c75be6f3b0967::t_ca07e44edd54d2 3,5,28-29,47,79,85,87
+Tests/ImportHeaderTests.swift
+  s_7c75be6f3b0967::t_b3d5a80dd81908 110-119,134,170-171,173,175-177,179-180,184,186,188-190,235-236,256
+Tests/PreviewScrollTests.swift
+  s_7c75be6f3b0967::t_2db452f37f7dd5 67,98-99,111-118,123,130,137,266,279,286,291,307-313,315-317
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "564b947d5af80ca0ef06da8f566e14deb84db81a",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
