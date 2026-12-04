@@ -1,0 +1,19 @@
+Windows/test_blender_probe.py
+  s_7c75be6f3b0967::t_335caffbf5f73b 20,26-27,44-54,57,59-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "f1784b9161cacccb4d3094140bd20c4a04098356",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
