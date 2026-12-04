@@ -7,8 +7,9 @@ private final class PreviewScrollInput: NSEvent {
   var momentum = NSEvent.Phase()
   var flags = NSEvent.ModifierFlags()
   var horizontal: CGFloat = 0
+  var vertical: CGFloat = 2
   override var scrollingDeltaX: CGFloat { horizontal }
-  override var scrollingDeltaY: CGFloat { 2 }
+  override var scrollingDeltaY: CGFloat { vertical }
   override var locationInWindow: NSPoint { NSPoint(x: 200, y: 200) }
   override var hasPreciseScrollingDeltas: Bool { precise }
   override var phase: NSEvent.Phase { scrollPhase }
@@ -144,7 +145,29 @@ private final class PreviewScrollInput: NSEvent {
       let pinch = try await state()
       precondition(abs(pinch[0] / smooth[0] - 1.2) < 0.00001, "pinch must zoom once")
       if isMesh {
+        _ = try await web.evaluateJavaScript("""
+          window.orbitGestures = []
+          subject.canvas.addEventListener('wheel', event => orbitGestures.push(event.pandaKitGestureID))
+          """)
+        for _ in 0..<2 {
+          e.flags = []
+          e.horizontal = 0
+          e.vertical = 0
+          e.scrollPhase = .began
+          window.onPreviewScroll!(e)
+          e.scrollPhase = .changed
+          e.vertical = 2
+          window.onPreviewScroll!(e)
+          e.scrollPhase = []
+          e.momentum = .changed
+          window.onPreviewScroll!(e)
+          e.momentum = []
+        }
+        let ids = try await web.evaluateJavaScript("orbitGestures") as! [Int]
+        precondition(ids.count == 4 && ids[0] == ids[1] && ids[2] == ids[3] && ids[0] != ids[2],
+                     "each native gesture and its momentum must share a distinct pivot")
         try await verifySelection(web)
+        try await verifyOrbitPivot(web)
         if CommandLine.arguments.count > 2 {
           try await verifyTexturedMesh(web, at: URL(fileURLWithPath: CommandLine.arguments[2]))
         }
@@ -307,7 +330,7 @@ private final class PreviewScrollInput: NSEvent {
         for (const [button,mods,pan] of [[2,{},false],[2,{shiftKey:true},true],[1,{},true]]) {
           const az = subject.az, x = subject.pan[0]
           gesture(button, mods, 16)
-          if ((subject.az !== az) === pan || (subject.pan[0] !== x) !== pan || strokes.length)
+          if ((subject.az !== az) === pan || (pan && subject.pan[0] === x) || strokes.length)
             throw Error('wrong camera action or brush stroke on model')
         }
         subject.reset()
@@ -331,5 +354,62 @@ private final class PreviewScrollInput: NSEvent {
       })()
       """)
     print("PASS Color editor modifier input, drag navigation, browse filtering and selection restoration")
+  }
+
+  @MainActor static func verifyOrbitPivot(_ web: WKWebView) async throws {
+    _ = try await web.evaluateJavaScript("""
+      (() => {
+        const canvas = subject.canvas
+        canvas.style.cssText = 'width:480px;height:190px'
+        subject.panes = ['raw','reduced','after']
+        // A sloped, translated surface makes losing the depth of the hit observable.
+        subject.geometry([2,5,6, 6,7,6, 6,7,10, 2,5,10], [0,1,2, 0,2,3],
+          new Uint8Array([0,1]), [2,5,6,6,7,10])
+        subject.panByPixels(8, -6)
+        subject.changeZoom(1.35)
+        const box = canvas.getBoundingClientRect()
+        const start = {clientX:box.left+420, clientY:box.top+74}
+        const second = {clientX:box.left+224, clientY:box.top+110}
+        function hit(event) {
+          const pos = subject.surfacePoint(subject.pick(event), event)
+          if (!pos) throw Error('missing surface under orbit test cursor')
+          return pos
+        }
+        function assertFixed(expected, event) {
+          const pos = hit(event)
+          if (Math.hypot(...pos.map((v,i) => v-expected[i])) > 0.0001)
+            throw Error('surface point moved under cursor: ' + expected + ' -> ' + pos)
+        }
+        function pointer(type, event) {
+          canvas.dispatchEvent(new PointerEvent(type, {button:2, pointerId:1, ...event}))
+        }
+        function wheel(gestureID, event, dx, dy) {
+          const wheel = new WheelEvent('wheel', {cancelable:true, deltaX:dx, deltaY:dy, ...event})
+          Object.assign(wheel, {pandaKitPan:true, pandaKitGestureID:gestureID})
+          canvas.dispatchEvent(wheel)
+        }
+        const original = hit(start), az = subject.az, el = subject.el
+        pointer('pointerdown', start)
+        for (const [dx,dy] of [[23,12],[34,-15]]) {
+          const moved = {clientX:start.clientX+dx, clientY:start.clientY+dy}
+          pointer('pointermove', moved)
+          assertFixed(original, start)
+          assertFixed(original, {...start, clientX:start.clientX-320})
+        }
+        pointer('pointerup', start)
+        if (subject.az === az || subject.el === el) throw Error('right drag did not rotate')
+        // The next gesture starts in a different pane. Changing cursor position
+        // during momentum must not replace the hit picked at the start.
+        const next = hit(second), beforeWheel = subject.az
+        wheel(42, second, 8, 4)
+        wheel(42, start, 15, -2)
+        assertFixed(next, second)
+        if (subject.az === beforeWheel) throw Error('two-finger gesture did not rotate')
+        const last = hit(start)
+        wheel(43, start, -12, 5)
+        assertFixed(last, start)
+      })()
+      """)
+    print("PASS cursor-centered right drag and two-finger orbit on a panned, zoomed, three-pane mesh")
   }
 }
