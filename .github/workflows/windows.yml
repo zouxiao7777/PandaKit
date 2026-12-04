@@ -1,7 +1,7 @@
 name: Windows desktop
 on:
   push:
-    branches: [codex/windows-desktop]
+    branches: [codex/windows-desktop, codex/windows-lightweight-engine-preview]
     tags: ['windows-v*']
   workflow_dispatch:
 permissions:
@@ -32,7 +32,7 @@ jobs:
       - name: Color engine and selection regression tests
         run: |
           $env:PANDAKIT_ENGINE_DIR = (Resolve-Path Components/BambuObjectColorMatch/Engine)
-          foreach ($suite in @('test_studio_import.py','test_studio_objects.py','test_simplify.py')) {
+          foreach ($suite in @('test_builtin_model.py','test_studio_import.py','test_studio_objects.py','test_simplify.py')) {
             python -m unittest discover -s Components/BambuObjectColorMatch/Tests -p $suite
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
@@ -42,11 +42,11 @@ jobs:
         run: |
           $dir = "$env:RUNNER_TEMP\PandaKit 安装"
           $installer = Get-Item dist/windows/*Setup.exe
-          $skipLog = "$env:RUNNER_TEMP/pandakit-skip.log"
+          $defaultLog = "$env:RUNNER_TEMP/pandakit-default.log"
           $flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`""
-          $result = Start-Process $installer.FullName -ArgumentList "$flags /MERGETASKS=`"!blender`" /LOG=`"$skipLog`"" -Wait -PassThru
+          $result = Start-Process $installer.FullName -ArgumentList "$flags /LOG=`"$defaultLog`"" -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "Installer exited $($result.ExitCode)" }
-          if (Select-String -Path $skipLog -Pattern 'Blender: starting selected installation' -Quiet) { throw 'Installer ignored Blender opt-out' }
+          if (Select-String -Path $defaultLog -Pattern 'Blender: starting selected installation' -Quiet) { throw 'Default installer unexpectedly downloaded Blender' }
           $env:CHROME_LOG_FILE="$env:RUNNER_TEMP/chromium.log"
           # Hosted runners expose Microsoft's WARP adapter without a physical GPU.
           $env:PANDAKIT_SOFTWARE_RENDERING='1'
@@ -68,15 +68,9 @@ jobs:
           if ($proc.ExitCode -ne 0 -or (Get-Content $report -Raw | ConvertFrom-Json).checks.Count -ne 4) { throw 'Desktop test failed' }
           $reportData = Get-Content $report -Raw | ConvertFrom-Json
           if (!$reportData.blender.Count) { throw 'Installed dependency dialog was not verified' }
-          $defaultLog = "$env:RUNNER_TEMP/pandakit-default.log"
-          $default = Start-Process $installer.FullName -ArgumentList "$flags /LOG=`"$defaultLog`"" -Wait -PassThru
-          if ($default.ExitCode -ne 0) {
-            if (Test-Path "$env:TEMP/PandaKit-Blender-install.log") { Get-Content "$env:TEMP/PandaKit-Blender-install.log" }
-            throw "Default dependency installation exited $($default.ExitCode)"
-          }
-          $wasMissing = Select-String -Path $defaultLog -Pattern 'Blender: dependency missing' -Quiet
-          $installed = Select-String -Path $defaultLog -Pattern 'Blender: starting selected installation' -Quiet
-          if ($wasMissing -ne $installed) { throw 'Default installer did not honor detected Blender status' }
+          if ($reportData.engine -ne 'builtin') { throw 'Installed built-in reader was not exercised' }
+          $optIn = Start-Process $installer.FullName -ArgumentList "$flags /TASKS=blender" -Wait -PassThru
+          if ($optIn.ExitCode -ne 0) { throw 'Explicit Blender installation failed' }
           $check = Start-Process "$dir/PandaKit.exe" -ArgumentList '--check-blender' -Wait -PassThru
           if ($check.ExitCode -ne 0) { throw 'Installed PandaKit did not find compatible Blender' }
           $reuseLog = "$env:RUNNER_TEMP/pandakit-reuse.log"

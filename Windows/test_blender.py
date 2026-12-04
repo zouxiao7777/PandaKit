@@ -76,6 +76,7 @@ class DialogTests(unittest.TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         prefs = QSettings(str(self.root / "prefs.ini"), QSettings.IniFormat)
         prefs.setValue("language", "en")
+        prefs.setValue("engine", "blender")
         self.enterContext(patch.object(main, "QSettings", return_value=prefs))
         self.found = None
         self.enterContext(patch.object(main, "find_blender", side_effect=lambda _: self.found))
@@ -104,6 +105,22 @@ class DialogTests(unittest.TestCase):
         self.download.assert_not_called()
         self.editor.assert_not_called()
         self.assertEqual(self.home.recent, [])
+
+    def test_switch_persists_and_cancel_keeps_builtin(self):
+        picker = self.home.engine_picker
+        picker.setCurrentIndex(picker.findData("builtin"))
+        picker.activated.emit(picker.currentIndex())
+        self.assertEqual(self.home.setting("engine"), "builtin")
+        with patch.object(self.home, "blender_dialog", return_value=False) as dialog:
+            self.assertIsNotNone(self.home.open_file(self.model))
+            dialog.assert_not_called()
+            picker.setCurrentIndex(picker.findData("blender"))
+            picker.activated.emit(picker.currentIndex())
+            dialog.assert_called_once()
+        self.assertEqual(picker.currentData(), "builtin")
+        reopened = main.Home()
+        self.addCleanup(reopened.close)
+        self.assertEqual(reopened.engine, "builtin")
 
     def test_direct_formats_and_autosave_bypass_prompt(self):
         with patch.object(self.home, "blender_dialog", side_effect=AssertionError("unexpected prompt")):

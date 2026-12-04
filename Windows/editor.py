@@ -27,6 +27,7 @@ class Editor(QMainWindow):
         super().__init__()
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.home, self.source, self.kind = home, source, kind
+        self.engine = home.engine
         self.t = home.t
         self.bound = destination
         self.studio_object_picker = studio_object_picker
@@ -134,7 +135,7 @@ class Editor(QMainWindow):
                 if event == "groups" and saved_name:
                     data.update(savedName=saved_name, applied=applied, pendingReload=self.pending_reload is not None)
                 self.send(event, data)
-        self.job(lambda:self.session.load(self.kind, ids, blender, step, palette), loaded)
+        self.job(lambda:self.session.load(self.kind, ids, blender, step, palette, self.engine), loaded)
 
     def open_objects(self, objects):
         self.send("objects", dict(objects=objects))
@@ -171,7 +172,7 @@ class Editor(QMainWindow):
             return
         path,_ = QFileDialog.getOpenFileName(self,self.t("选择项目" if object_mode else "选择模型",
             "Choose a project" if object_mode else "Choose a model"),str(self.source.parent),
-            "3MF (*.3mf)" if object_mode else ws.MODEL_FILTER)
+            "3MF (*.3mf)" if object_mode else ws.model_filter(self.home.engine))
         if not path or not self.confirm_leave():
             return
         replacement = self.home.open_file(Path(path), "object" if object_mode else "import", destination=self.bound)

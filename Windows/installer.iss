@@ -1,7 +1,7 @@
 [Setup]
 AppId={{905E5AC7-50D4-4FB9-BE95-BA0F16319EED}
 AppName=PandaKit
-AppVersion=0.8.62
+AppVersion=0.8.64-preview.1
 AppPublisher=Zou Xiao
 AppPublisherURL=https://github.com/zouxiao7777/PandaKit
 DefaultDirName={localappdata}\Programs\PandaKit
@@ -11,13 +11,13 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=..\dist\windows
-OutputBaseFilename=PandaKit-0.8.62-Windows-x64-Setup
+OutputBaseFilename=PandaKit-0.8.64-preview.1-Windows-x64-Setup
 SetupIconFile=..\build\windows\PandaKit.ico
 UninstallDisplayIcon={app}\PandaKit.exe
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
-CloseApplications=yes
+CloseApplications=no
 UsePreviousTasks=no
 
 [Languages]
@@ -27,7 +27,8 @@ Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 #endif
 
 [Tasks]
-Name: "blender"; Description: "Download and install Blender 5.0.1 / 下载并安装 Blender 5.0.1"; Check: NeedsBlender
+Name: "builtin"; Description: "Built-in (included, works offline) / 内置引擎（随包提供，可离线使用）"; GroupDescription: "Model engine / 模型引擎"; Flags: exclusive
+Name: "blender"; Description: "Blender (install if missing) / Blender（缺少时安装）"; GroupDescription: "Model engine / 模型引擎"; Flags: exclusive unchecked
 
 [Files]
 Source: "..\build\windows\blender-probe.exe"; Flags: dontcopy
@@ -58,6 +59,37 @@ begin
   Result := Missing;
 end;
 
+procedure InitializeWizard;
+var
+  Saved: String;
+begin
+  if RegQueryStringValue(HKCU, 'Software\PandaKit\PandaKit Windows', 'engine', Saved) then begin
+    if Saved = 'blender' then WizardSelectTasks('blender');
+  end else if RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{905E5AC7-50D4-4FB9-BE95-BA0F16319EED}_is1') then
+    WizardSelectTasks('blender');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Services, Processes: Variant;
+begin
+  Result := '';
+  if not FileExists(ExpandConstant('{app}\PandaKit.exe')) then Exit;
+  try
+    Services := CreateOleObject('WbemScripting.SWbemLocator').ConnectServer('.', 'root\CIMV2');
+    Processes := Services.ExecQuery('SELECT Name FROM Win32_Process WHERE Name="PandaKit.exe"');
+    if Processes.Count > 0 then
+      Result := 'Save your work and quit PandaKit before updating. / 请先保存工作并退出 PandaKit，再重试更新。';
+  except
+    Result := 'Cannot check whether PandaKit is running. / 无法确认 PandaKit 是否正在运行。';
+  end;
+end;
+
+procedure SaveEngine(Value: String);
+begin
+  RegWriteStringValue(HKCU, 'Software\PandaKit\PandaKit Windows', 'engine', Value);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ExitCode, WindowMode: Integer;
@@ -65,7 +97,14 @@ var
   Started: Boolean;
 begin
   if CurStep <> ssPostInstall then Exit;
-  if not NeedsBlender or not WizardIsTaskSelected('blender') then Exit;
+  if not WizardIsTaskSelected('blender') then begin
+    SaveEngine('builtin');
+    Exit;
+  end;
+  if not NeedsBlender then begin
+    SaveEngine('blender');
+    Exit;
+  end;
   PreviousStatus := WizardForm.StatusLabel.Caption;
   WizardForm.StatusLabel.Caption := 'Installing Blender / 正在安装 Blender…';
   if WizardSilent then begin
@@ -79,11 +118,12 @@ begin
     Log('Blender: starting selected installation');
     Started := Exec(ExpandConstant('{app}\PandaKit.exe'), Params, '', WindowMode, ewWaitUntilTerminated, ExitCode);
     if not Started or (ExitCode <> 0) then begin
-      Log('Blender: installation incomplete; PandaKit is installed');
+      SaveEngine('builtin');
+      Log('Blender: installation incomplete; PandaKit uses the built-in engine');
       SilentDependencyFailed := WizardSilent;
       if not Started and not WizardSilent then
         MsgBox('Open the Blender check in PandaKit to retry. / 请在 PandaKit 首页的 Blender 依赖检查中重试。', mbError, MB_OK);
-    end;
+    end else SaveEngine('blender');
   finally
     WizardForm.StatusLabel.Caption := PreviousStatus;
   end;

@@ -25,7 +25,7 @@ from editor import Editor
 import studio
 import workspace as ws
 
-VERSION = "0.8.62"
+VERSION = "0.8.64-preview.1"
 
 
 class Home(QMainWindow):
@@ -33,6 +33,10 @@ class Home(QMainWindow):
         super().__init__()
         self.prefs = QSettings("PandaKit","PandaKit Windows")
         self.english = self.prefs.value("language", "zh" if QLocale.system().name().startswith("zh") else "en") == "en"
+        self.engine = self.setting("engine")
+        if self.engine not in ("builtin", "blender"):
+            self.engine = "blender" if self.prefs.allKeys() else "builtin"
+            self.prefs.setValue("engine", self.engine)
         self.editors = set()
         self.recent = self.prefs.value("recent", [], type=list)
         self.target = None
@@ -116,6 +120,13 @@ class Home(QMainWindow):
         footer = QHBoxLayout()
         footer.addWidget(self.button("悬浮工具栏","Floating toolbar",self.toolbar))
         footer.addStretch()
+        self.engine_picker = QComboBox()
+        self.engine_picker.setAccessibleName(self.t("模型导入引擎", "Model import engine"))
+        self.engine_picker.addItem(self.t("内置引擎", "Built-in engine"), "builtin")
+        self.engine_picker.addItem("Blender", "blender")
+        self.engine_picker.setCurrentIndex(self.engine_picker.findData(self.engine))
+        self.engine_picker.activated.connect(self.switch_engine)
+        footer.addWidget(self.engine_picker)
         self.dependency_button = QPushButton()
         self.dependency_button.clicked.connect(lambda:self.blender_dialog())
         footer.addWidget(self.dependency_button)
@@ -124,8 +135,18 @@ class Home(QMainWindow):
         layout.addLayout(footer)
         self.statusBar().showMessage(self.t("可将模型、3MF 或 G-code 拖入此窗口。","Drop a model, 3MF or G-code file here."))
 
+    def switch_engine(self, index):
+        chosen = self.engine_picker.itemData(index)
+        if chosen == "blender" and not self.refresh_blender() and not self.blender_dialog():
+            self.engine_picker.setCurrentIndex(self.engine_picker.findData(self.engine))
+            return
+        self.engine = chosen
+        self.prefs.setValue("engine", chosen)
+        self.refresh_blender()
+
     def refresh_blender(self):
         found = find_blender(self.setting("blender"))
+        self.dependency_button.setVisible(self.engine == "blender")
         self.dependency_button.setText(self.t("Blender 已就绪", "Blender ready") if found else
                                        self.t("Blender 缺失", "Blender missing"))
         self.dependency_button.setStyleSheet("" if found else "color:#bf2929;font-weight:600;")
@@ -199,7 +220,7 @@ class Home(QMainWindow):
             if len(codes)==1:
                 self.open_file(codes[0],"plate")
                 return
-        filters = {"object":"3MF (*.3mf)", "plate":ws.SLICE_FILTER,"import":ws.MODEL_FILTER}
+        filters = {"object":"3MF (*.3mf)", "plate":ws.SLICE_FILTER,"import":ws.model_filter(self.engine)}
         path,_ = QFileDialog.getOpenFileName(self,self.t("选择文件","Choose a file"),self.setting("lastFolder"),filters[kind])
         if path:
             self.open_file(Path(path),kind)
@@ -211,7 +232,11 @@ class Home(QMainWindow):
                 kind = mode
             else:
                 kind = "plate" if path.suffix.lower()==".gcode" else ws.model_kind(path)
-            if ws.requires_blender(path, kind) and not self.refresh_blender():
+            if (self.engine == "builtin" and kind == "import" and
+                    path.suffix.lower() in ws.BLENDER_FORMATS - ws.BUILTIN_FORMATS):
+                raise ValueError(self.t("请在首页切换到 Blender 后打开此格式。",
+                                        "Switch to Blender on Home to open this format."))
+            if ws.requires_blender(path, kind, self.engine) and not self.refresh_blender():
                 if not self.blender_dialog(path):
                     return None
             editor = Editor(self,path,kind,destination or self.target, studio_object_picker=studio_object_picker)

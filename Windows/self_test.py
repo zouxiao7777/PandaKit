@@ -14,19 +14,19 @@ def exercise(home, report):
     print("Creating test fixtures", flush=True)
     directory = report.parent / "PandaKit 测试"
     directory.mkdir(exist_ok=True)
-    source = directory / "样件.amf"
-    source.write_text("""<amf unit="millimeter"><object id="1"><mesh><vertices>""" +
-        "".join(f"<vertex><coordinates><x>{x}</x><y>{y}</y><z>{z}</z></coordinates></vertex>" for x,y,z
-                in ((0,0,0),(10,0,0),(0,10,0),(0,0,10))) + "</vertices><volume>" +
-        "".join(f"<triangle><v1>{a}</v1><v2>{b}</v2><v3>{c}</v3></triangle>" for a,b,c
-                in ((0,1,2),(0,1,3),(1,2,3),(0,2,3))) + "</volume></mesh></object></amf>", encoding="utf-8")
+    source = directory / "样件.obj"
+    source.write_text("o Sample\nv 0 0 0\nv 10 0 0\nv 0 10 0\nv 0 0 10\n"
+                      "f 1 3 2\nf 1 2 4\nf 2 3 4\nf 3 1 4\n", encoding="utf-8")
     out = directory / "配色.3mf"
     slice_path = directory / "切片.gcode"
     slice_path.write_text("; filament_colour = #FF0000\n; filament_type = PLA\n; filament: 1\n"
                           "; FEATURE: Outer wall\nM83\nG1 X1 Y1 Z0.2\nG1 X10 E1\nG1 Y10 E1\n",encoding="ascii")
     original_save = QFileDialog.getSaveFileName
     QFileDialog.getSaveFileName = lambda *args:(str(out), "3MF")
-    # Exercise the installed desktop's dependency button and a cancelled gated import.
+    if home.engine != "builtin" or home.engine_picker.currentData() != "builtin":
+        raise RuntimeError("The installed app must default to the built-in engine")
+    # Inspect the optional dependency and exercise the cancelled Blender import.
+    home.engine = "blender"
     ready = home.refresh_blender()
     dependency_checks = []
     def inspect_dialog():
@@ -36,22 +36,24 @@ def exercise(home, report):
                 dependency_checks.append("Blender status dialog")
             dialog.reject()
     QTimer.singleShot(0, inspect_dialog)
-    home.dependency_button.click()
+    home.blender_dialog()
     if not ready:
-        obj = directory / "取消导入.obj"
+        obj = directory / "取消导入.fbx"
         obj.touch()
         QTimer.singleShot(0, inspect_dialog)
         if home.open_file(obj) is not None:
             raise RuntimeError("Cancelled Blender-dependent import opened an editor")
     if len(dependency_checks) != (1 if ready else 2):
         raise RuntimeError("Installed Blender dependency dialog check failed")
+    home.engine = "builtin"
+    home.refresh_blender()
     editor = home.open_file(source)
     print("Opened model editor", flush=True)
     started = time.monotonic()
     checks = []
     def finish(err=None):
         QFileDialog.getSaveFileName = original_save
-        report.write_text(json.dumps(dict(checks=checks, blender=dependency_checks, error=err),ensure_ascii=False),encoding="utf-8")
+        report.write_text(json.dumps(dict(checks=checks, blender=dependency_checks, engine=home.engine, error=err),ensure_ascii=False),encoding="utf-8")
         QApplication.exit(1 if err else 0)
     def poll():
         if time.monotonic() - started > 90:

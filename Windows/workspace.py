@@ -52,8 +52,17 @@ def find_exe(configured, name):
     raise ValueError(f"请在「设置」选择 {name} / Select {name} in Settings.")
 
 
+def model_filter(engine):
+    if engine == "builtin":
+        return "3D (*.obj *.glb *.gltf *.ply *.stl *.3mf *.amf)"
+    return MODEL_FILTER
+
+
 def run_external(args):
-    proc = subprocess.run(list(map(str, args)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    env.pop("PYTHONHOME", None)
+    proc = subprocess.run(list(map(str, args)), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if proc.returncode:
         raise ValueError(proc.stdout.decode("utf-8", "replace")[-1600:] or f"Exit {proc.returncode}")
@@ -75,7 +84,12 @@ def model_kind(path):
 BLENDER_FORMATS = {".obj", ".glb", ".gltf", ".ply", ".stl", ".fbx", ".svg", ".step", ".stp"}
 
 
-def requires_blender(path, kind):
+BUILTIN_FORMATS = {".obj", ".glb", ".gltf", ".ply", ".stl"}
+
+
+def requires_blender(path, kind, engine="blender"):
+    if engine == "builtin":
+        return False
     return kind == "import" and path.suffix.lower() in BLENDER_FORMATS
 
 
@@ -113,7 +127,7 @@ class ColorSession:
         self.groups = out
         return self.groups_message()
 
-    def load(self, kind, ids, blender, step, palette_source=None):
+    def load(self, kind, ids, blender, step, palette_source=None, engine="blender"):
         mesh = folder(self.root)
         if kind == "object":
             grouping, palette = folder(self.root), folder(self.root)
@@ -131,7 +145,10 @@ class ColorSession:
             suffix = self.source.suffix.lower()
             if suffix in (".3mf", ".amf"):
                 container_model.extract(self.source, mesh)
-            elif requires_blender(self.source, kind):
+            elif engine == "builtin" and suffix in BUILTIN_FORMATS:
+                import builtin_model
+                builtin_model.extract(self.source, mesh)
+            elif requires_blender(self.source, kind, engine):
                 app = find_exe(blender, "blender")
                 path = self.source
                 flags = []
