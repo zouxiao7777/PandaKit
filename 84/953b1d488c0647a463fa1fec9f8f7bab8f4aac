@@ -1,0 +1,33 @@
+.github/workflows/windows.yml
+  s_7c75be6f3b0967::t_f4f05cbcbf499a 45-48,85
+Components/BambuObjectColorMatch/Engine/builtin_model.py
+  s_7c75be6f3b0967::t_57aa6667f8929a 6-8,15-59,78-79,180-191
+Components/BambuObjectColorMatch/Tests/test_builtin_model.py
+  s_7c75be6f3b0967::t_a89f6860ce88e2 107-141
+Windows/README.md
+  s_7c75be6f3b0967::t_d31a34a4808a10 5
+Windows/blender_probe.cpp
+  s_7c75be6f3b0967::t_3e086ec075cf4f 17
+Windows/installer.iss
+  s_7c75be6f3b0967::t_6d4666a57bbcd9 2-3,7-8,38,66,68,74,81-83,93
+Windows/main.py
+  s_7c75be6f3b0967::t_6b135e30bf103f 34,439
+Windows/test_blender_probe.py
+  s_7c75be6f3b0967::t_8ef4f256a9cc12 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "84953b1d488c0647a463fa1fec9f8f7bab8f4aac",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
