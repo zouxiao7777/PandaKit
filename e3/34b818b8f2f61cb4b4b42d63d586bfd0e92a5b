@@ -1,0 +1,31 @@
+.github/workflows/windows.yml
+  s_7c75be6f3b0967::t_6ee066b7bf2c60 4,77
+README.en.md
+  s_7c75be6f3b0967::t_2a0874b149a9e5 3,5,28-29,31,44,53,146,150
+README.md
+  s_7c75be6f3b0967::t_259191dffd9d0d 3,5,28-29,31,44,53,146,150
+Windows/README.md
+  s_7c75be6f3b0967::t_a801da8636c9fb 3,5,9,19,27,29
+Windows/blender_probe.cpp
+  s_7c75be6f3b0967::t_e99b061e25b2a5 17
+Windows/main.py
+  s_7c75be6f3b0967::t_55114f3057fd91 28,34,38,439
+Windows/test_blender_probe.py
+  s_7c75be6f3b0967::t_bba4fad12db656 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "e334b818b8f2f61cb4b4b42d63d586bfd0e92a5b",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
