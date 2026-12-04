@@ -1,0 +1,31 @@
+README.en.md
+  s_5140fb5be64987::t_09b2d0da299c63 29
+README.md
+  s_5140fb5be64987::t_5e7cc68677cd93 29
+Windows/blender_dialog.py
+  s_5140fb5be64987::t_97b98cf1c6b0dc 34
+Windows/installer.iss
+  s_5140fb5be64987::t_3548e13e3d2061 134
+Windows/main.py
+  s_5140fb5be64987::t_97e13e91e80b2f 124-127,131-133
+Windows/test_blender.py
+  s_5140fb5be64987::t_de1bd96d54a632 93,104,121,175,193
+Windows/workspace.py
+  s_5140fb5be64987::t_cbc3a349c2aff9 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "f3c9ab3b18a9ec7f14528abb72fb4304496c5de3",
+  "prompts": {},
+  "sessions": {
+    "s_5140fb5be64987": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "41c9a77a-62d1-4f1a-853b-99b2eccbc353",
+        "model": "unknown"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
