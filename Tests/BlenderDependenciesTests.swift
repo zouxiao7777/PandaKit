@@ -32,10 +32,11 @@ import AppKit
             precondition(predicate())
         }
         dialog.show(english:false,then:{resumed += 1})
-        let win = NSApp.windows.first{ $0.title == "依赖检查" }!
+        let win = NSApp.windows.first{ $0.title == "3D渲染引擎" }!
         let controls = views(win.contentView!).compactMap{ $0 as? NSButton }
         let install = controls.first{ $0.title == "下载并安装 Blender" }!
         let picker = controls.compactMap { $0 as? NSPopUpButton }.first!
+        precondition(picker.itemTitles == ["内置", "Blender"])
         func choose(_ index: Int) {
             picker.selectItem(at: index)
             _ = picker.sendAction(picker.action!, to: picker.target)
@@ -54,7 +55,8 @@ import AppKit
         until { resumed == 1 }
         precondition(!win.isVisible && attempts == 2 && BlenderRuntime(bundle:bundle)?.version == "5.0.1")
         dialog.show(english:true)
-        precondition(install.isHidden)
+        precondition(win.title == "3D rendering engine" && picker.itemTitles == ["Built-in", "Blender"])
+        precondition(picker.titleOfSelectedItem == "Blender" && install.isHidden)
         precondition(views(win.contentView!).compactMap{ $0 as? NSTextField }.contains{ $0.stringValue.contains("Blender installed · 5.0.1") })
         choose(0)
         precondition(ModelEngine.current == .builtin && install.isHidden)

@@ -229,8 +229,8 @@ final class ProjectHome: NSObject {
         let builtin = ModelEngine.current == .builtin
         let installed = builtin || BlenderRuntime.installed() != nil
         let color: NSColor = installed ? .secondaryLabelColor : .systemRed
-        let title = builtin ? t("配色引擎 · 内置","Color engine · Built-in") : installed ? t("依赖检查 · Blender 已安装","Dependency check · Blender installed") :
-            t("依赖检查 · 缺少 Blender","Dependency check · Blender missing")
+        let engineName = builtin ? t("内置","Built-in") : "Blender"
+        let title = t("3D渲染引擎","3D rendering engine") + " · " + engineName
         dependenciesButton.contentTintColor = color
         dependenciesButton.attributedTitle = NSAttributedString(string:title, attributes:[.foregroundColor:color,.font:dependenciesButton.font ?? .systemFont(ofSize:12)])
         dependenciesButton.setAccessibilityLabel(title)

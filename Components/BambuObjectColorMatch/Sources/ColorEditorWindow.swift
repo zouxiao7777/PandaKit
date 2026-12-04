@@ -37,7 +37,7 @@ func run(_ exe: URL, _ args: [String], cancellation: BlenderCancellation? = nil)
 }
 struct MissingBlender: LocalizedError {
   var errorDescription: String? {
-    "配色需要 Blender，可在「依赖检查」中安装。 / Coloring requires Blender. Open Dependency check to install it."
+    "此操作需要 Blender，可在「3D渲染引擎」中安装。 / This operation requires Blender. Open 3D rendering engine to install it."
   }
 }
 

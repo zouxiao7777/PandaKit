@@ -54,9 +54,10 @@ final class BlenderDependencies: NSObject, NSWindowDelegate {
         self.english = english
         if let action { resume = action }
         picker.removeAllItems()
-        picker.addItems(withTitles:[t("内置引擎","Built-in engine"), "Blender"])
+        picker.addItems(withTitles:[t("内置","Built-in"), "Blender"])
         picker.selectItem(at: ModelEngine.current == .builtin ? 0 : 1)
-        window.title = t("依赖检查","Dependency check")
+        window.title = t("3D渲染引擎","3D rendering engine")
+        picker.setAccessibilityLabel(window.title)
         installButton.title = t("下载并安装 Blender","Download and install Blender")
         closeButton.title = t("关闭","Close")
         if !installing { refresh() }
