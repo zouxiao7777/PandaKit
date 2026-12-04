@@ -1,7 +1,7 @@
 name: Windows desktop
 on:
   push:
-    branches: [codex/windows-desktop, codex/windows-lightweight-engine-preview]
+    branches: [codex/windows-desktop]
     tags: ['windows-v*']
   workflow_dispatch:
 permissions:
@@ -42,10 +42,6 @@ jobs:
         run: |
           $dir = "$env:RUNNER_TEMP\PandaKit 安装"
           $installer = Get-Item dist/windows/*Setup.exe
-          # A stable installation and its Blender preference must survive preview installs.
-          $stableKey = 'HKCU:\Software\PandaKit\PandaKit Windows'
-          New-Item -Path $stableKey -Force | Out-Null
-          New-ItemProperty -Path $stableKey -Name engine -Value blender -PropertyType String -Force | Out-Null
           $defaultLog = "$env:RUNNER_TEMP/pandakit-default.log"
           $flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`""
           $result = Start-Process $installer.FullName -ArgumentList "$flags /LOG=`"$defaultLog`"" -Wait -PassThru
@@ -78,11 +74,10 @@ jobs:
           $check = Start-Process "$dir/PandaKit.exe" -ArgumentList '--check-blender' -Wait -PassThru
           if ($check.ExitCode -ne 0) { throw 'Installed PandaKit did not find compatible Blender' }
           $reuseLog = "$env:RUNNER_TEMP/pandakit-reuse.log"
-          $reuse = Start-Process $installer.FullName -ArgumentList "$flags /TASKS=blender /LOG=`"$reuseLog`"" -Wait -PassThru
+          $reuse = Start-Process $installer.FullName -ArgumentList "$flags /LOG=`"$reuseLog`"" -Wait -PassThru
           if ($reuse.ExitCode -ne 0 -or !(Select-String -Path $reuseLog -Pattern 'Blender: existing dependency found' -Quiet) -or (Select-String -Path $reuseLog -Pattern 'Blender: starting selected installation' -Quiet)) { throw 'Existing Blender was not reused' }
           $uninstall = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($uninstall.ExitCode -ne 0 -or (Test-Path "$dir\PandaKit.exe")) { throw 'Uninstall failed' }
-          if ((Get-ItemProperty -Path $stableKey).engine -ne 'blender') { throw 'Preview installer changed stable settings' }
           $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $($installer.Name)" | Set-Content dist/windows/SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4

@@ -1,17 +1,17 @@
 [Setup]
-AppId={{067D156C-C22F-4040-BCA2-0F8B7E5F1B1C}
-AppName=PandaKit Preview
-AppVersion=0.8.64-preview.1
+AppId={{905E5AC7-50D4-4FB9-BE95-BA0F16319EED}
+AppName=PandaKit
+AppVersion=0.8.65
 AppPublisher=Zou Xiao
 AppPublisherURL=https://github.com/zouxiao7777/PandaKit
-DefaultDirName={localappdata}\Programs\PandaKit Preview
-DefaultGroupName=PandaKit Preview
+DefaultDirName={localappdata}\Programs\PandaKit
+DefaultGroupName=PandaKit
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir=..\dist\windows
-OutputBaseFilename=PandaKit-0.8.64-preview.1-Windows-x64-Setup
+OutputBaseFilename=PandaKit-0.8.65-Windows-x64-Setup
 SetupIconFile=..\build\windows\PandaKit.ico
 UninstallDisplayIcon={app}\PandaKit.exe
 Compression=lzma2/fast
@@ -35,7 +35,7 @@ Source: "..\build\windows\blender-probe.exe"; Flags: dontcopy
 Source: "..\dist\PandaKit\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\PandaKit Preview"; Filename: "{app}\PandaKit.exe"
+Name: "{group}\PandaKit"; Filename: "{app}\PandaKit.exe"
 
 [Run]
 Filename: "{app}\PandaKit.exe"; Description: "PandaKit"; Flags: postinstall nowait skipifsilent
@@ -61,11 +61,17 @@ end;
 
 procedure InitializeWizard;
 var
-  Saved: String;
+  Saved, Argument: String;
+  Index: Integer;
 begin
-  if RegQueryStringValue(HKCU, 'Software\PandaKit\PandaKit Windows Preview', 'engine', Saved) then begin
-    if Saved = 'blender' then WizardSelectTasks('blender');
+  for Index := 1 to ParamCount do begin
+    Argument := Uppercase(ParamStr(Index));
+    if (Pos('/TASKS=', Argument) = 1) or (Pos('/MERGETASKS=', Argument) = 1) then Exit;
   end;
+  if RegQueryStringValue(HKCU, 'Software\PandaKit\PandaKit Windows', 'engine', Saved) then begin
+    if Saved = 'blender' then WizardSelectTasks('blender');
+  end else if RegKeyExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{905E5AC7-50D4-4FB9-BE95-BA0F16319EED}_is1') then
+    if not NeedsBlender then WizardSelectTasks('blender');
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -90,7 +96,7 @@ end;
 
 procedure SaveEngine(Value: String);
 begin
-  RegWriteStringValue(HKCU, 'Software\PandaKit\PandaKit Windows Preview', 'engine', Value);
+  RegWriteStringValue(HKCU, 'Software\PandaKit\PandaKit Windows', 'engine', Value);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);

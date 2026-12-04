@@ -29,7 +29,7 @@ class ProbeTests(unittest.TestCase):
                 portable.mkdir()
                 shutil.copyfile(source, selected)
                 self.assertEqual(find_blender(str(selected)), selected)
-                prefs = QSettings("PandaKit", "PandaKit Windows Preview")
+                prefs = QSettings("PandaKit", "PandaKit Windows")
                 previous = prefs.value("blender")
                 try:
                     prefs.setValue("blender", str(selected))
