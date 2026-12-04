@@ -1,0 +1,39 @@
+Components/BambuObjectColorMatch/Web/import.js
+  s_7c75be6f3b0967::t_7aa7e9e1299fe4 33
+Components/BambuObjectColorMatch/Web/mesh.js
+  s_5140fb5be64987::t_995967829e26ed 186,202,229,267-270,275-287,294,334-339,342-349,435,451,459,473
+Info.plist
+  s_7c75be6f3b0967::t_61e92f2a06b348 8-9
+README.en.md
+  s_7c75be6f3b0967::t_62af9f74200f70 3,5,28-29,47
+README.md
+  s_7c75be6f3b0967::t_6e8f7eadfad949 3,5,28-29,47
+Sources/PreviewScroll.swift
+  s_5140fb5be64987::t_4dadf655b5c37c 9,16,22,24-25,34,38-39
+Tests/PreviewScrollTests.swift
+  s_5140fb5be64987::t_49da8de26afc45 10,12,148-168,170,333,358-414
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "3c50a6baa28bbdf8c6f5b60bcce995aa914ea327",
+  "prompts": {},
+  "sessions": {
+    "s_5140fb5be64987": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "41c9a77a-62d1-4f1a-853b-99b2eccbc353",
+        "model": "ant-5.5-ops-nexus"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    },
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
