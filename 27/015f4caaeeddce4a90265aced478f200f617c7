@@ -1,0 +1,49 @@
+Components/BambuObjectColorMatch/Sources/ColorWorkspace.swift
+  s_9a12eb32619379::t_f23b70b313ff85 570
+Installer/Installation.swift
+  s_9a12eb32619379::t_cb3ce89f6dbb7a 14,16,19,57,83
+Installer/build.sh
+  s_9a12eb32619379::t_6124bc6c0697aa 17-18,22
+Installer/main.swift
+  s_9a12eb32619379::t_340b6084dd49ec 24,30
+README.en.md
+  s_9a12eb32619379::t_d73a37208d8613 148-149
+README.md
+  s_9a12eb32619379::t_82be5373458cce 148-149
+Scripts/package.sh
+  s_9a12eb32619379::t_e89223f1411666 12-16,22,24
+Sources/BlenderRuntime.swift
+  s_9a12eb32619379::t_9da63de69e2071 50
+Sources/BuildVariant.swift
+  s_9a12eb32619379::t_a9306f191a5c64 1-11
+Sources/ProjectHome.swift
+  s_9a12eb32619379::t_ceb0dd92ca08d9 124-125
+Sources/SingleInstance.swift
+  s_9a12eb32619379::t_db9eff8888de3d 20,26
+Sources/main.swift
+  s_9a12eb32619379::t_3ca7d9ce37f37f 23-26,49,54,214
+Tests/InstallerRoundTrip.swift
+  s_9a12eb32619379::t_dd93569aa49ff3 11-17,27,39
+Tests/StudioServiceTests.swift
+  s_9a12eb32619379::t_11759da167ea34 10-15
+Tests/test.sh
+  s_9a12eb32619379::t_36cbb4b9750e0d 6,8,31,36
+build.sh
+  s_9a12eb32619379::t_a4005640bf5ba4 37-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "27015f4caaeeddce4a90265aced478f200f617c7",
+  "prompts": {},
+  "sessions": {
+    "s_9a12eb32619379": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2408d-c086-7a62-8f58-91260141eeff",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
