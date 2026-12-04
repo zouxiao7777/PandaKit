@@ -144,6 +144,7 @@ const copy = {
   noPalette: ['请选择一个 Bambu 项目作为耗材来源。', 'Choose a Bambu project for its filament list.'],
   reading: ['正在读取模型和贴图…', 'Reading model and textures…'],
   grouping: ['正在分析表面原色…', 'Grouping surface colors…'],
+  preparingPreview: ['正在生成模型预览…', 'Preparing model preview…'],
   loadingPalette: ['正在读取项目耗材…', 'Reading project filaments…'],
   saving: ['正在写入逐面的耗材映射…', 'Writing filament assignments to the mesh…'],
   saved: ['已保存', 'Saved'],
@@ -1163,6 +1164,24 @@ function select(id, scroll) {
   }
   state()
 }
+let phaseStart = 0, phaseTimer
+function setPhase(value) {
+  clearInterval(phaseTimer)
+  phase = value
+  phaseStart = performance.now()
+  if (phase) phaseTimer = setInterval(updatePreviewStatus, 1000)
+}
+function updatePreviewStatus() {
+  if (!phase) {
+    $('empty').textContent = info ? '' : t(objectEntry
+      ? projectObjects.length ? 'chooseObject' : 'objectEmpty'
+      : 'empty')
+    return
+  }
+  const seconds = Math.floor((performance.now() - phaseStart) / 1000)
+  const faces = info?.faces ? ' · ' + info.faces.toLocaleString() + (en ? ' triangles' : ' 个三角面') : ''
+  $('empty').textContent = t(phase) + faces + (seconds ? ' · ' + seconds + (en ? ' s' : ' 秒') : '')
+}
 function state() {
   const hasDraft = !!draft || !!mergeRows || pickedModels.size > 0
   const hasPaused = !!(pausedPick?.draft || pausedPick?.models.size)
@@ -1193,9 +1212,7 @@ function state() {
   $('projectName').textContent = $('projectName').title = context.join('　｜　')
   $('destinationField').hidden = objectEntry || mixWorkspace
   $('destination').disabled = exporting || editingSelection || mixBusy || !projects.length
-  $('empty').textContent = phase ? t(phase) : info ? '' : t(objectEntry
-    ? projectObjects.length ? 'chooseObject' : 'objectEmpty'
-    : 'empty')
+  updatePreviewStatus()
   $('objectPicker').hidden = !objectEntry
   $('objectList').disabled = exporting || editingSelection || !projectObjects.length
   $('objectSource').hidden = !objectEntry || !projectFile
@@ -1558,7 +1575,7 @@ async function receive(m) {
       return receive({type:'reading'})
     case 'objects':
       projectObjects = m.objects
-      phase = ''
+      setPhase('')
       objectMenu()
       break
     case 'chooseProjectObjects':
@@ -1595,7 +1612,7 @@ async function receive(m) {
       groups = []
       choices = []
       selected = -1
-      phase = 'reading'
+      setPhase('reading')
       msg = ''
       err = false
       result = ''
@@ -1619,7 +1636,7 @@ async function receive(m) {
       mixedFilaments.invalidate(true)
       stage?.clearHover()
       result = msg = ''
-      phase = 'grouping'
+      setPhase('grouping')
       err = false
       groupingLimit = m.count
       rows()
@@ -1628,6 +1645,10 @@ async function receive(m) {
       const version = nonce
       if (modelID !== m.mesh) return
       groupID = m.id
+      if (!hasGeometry) {
+        setPhase('preparingPreview')
+        updatePreviewStatus()
+      }
       try {
         await meshReady
         if (version !== nonce || m.id !== groupID) return
@@ -1664,7 +1685,7 @@ async function receive(m) {
           smooth:stats?.smooth ?? Number($('smooth').value), gap:stats?.gap ?? Number($('gap').value)
         }
         restoreParams()
-        phase = ''
+        setPhase('')
         msg = ''
         err = false
         suggest()
@@ -1690,7 +1711,7 @@ async function receive(m) {
       } catch (e) {
         if (version === nonce && m.id === groupID) {
           selection = null
-          phase = ''
+          setPhase('')
           groups = []
           msg = e.message
           err = true
@@ -1772,7 +1793,7 @@ async function receive(m) {
     case 'error':
       if (m.channel === 'export') exporting = false
       if (m.channel === 'palette') paletteBusy = false
-      if (m.channel === 'model' || m.channel === 'group') phase = ''
+      if (m.channel === 'model' || m.channel === 'group') setPhase('')
       msg = m.message
       err = true
       rows()
