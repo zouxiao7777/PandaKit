@@ -427,7 +427,32 @@ td:has(>input[type=checkbox]) > .rowbtn {width:calc(100% - 22px);}
 .mixSection {justify-content:space-between; border-top:1px solid var(--edge); margin-top:16px; padding-top:12px;}
 #mixDialog p, #mixMethod {color:#56685f; font-size:12px;}
 .mixPart {margin:6px 0;}
-.mixPart input {width:55px;}
+.mixPart .fp-trigger {width:100%;}
+#mixPair, #mixTriple {margin:12px 0; font-variant-numeric:tabular-nums;}
+.mixEnds {display:flex; justify-content:space-between; align-items:center; gap:10px;}
+.mixEnds span, .mixApex {font-size:12px; font-weight:600;}
+#mixSlider {
+  display:block; width:100%; height:26px; min-height:0; margin:2px 0 0; padding:0;
+  background:transparent; border:0; appearance:none; -webkit-appearance:none; cursor:pointer;
+}
+#mixSlider::-webkit-slider-runnable-track {
+  height:11px; border:1px solid #0003; border-radius:8px;
+  background:linear-gradient(to right,var(--mix-left),var(--mix-right));
+}
+#mixSlider::-webkit-slider-thumb {
+  appearance:none; -webkit-appearance:none; width:19px; height:19px; margin-top:-5px;
+  border-radius:50%; background:white; border:2px solid #203e33; box-shadow:0 1px 4px #0004;
+}
+#mixTriple {text-align:center;}
+#mixTriangle {position:relative; width:min(196px,68%); aspect-ratio:40/21; margin:5px auto 3px; touch-action:none; cursor:crosshair;}
+#mixTriangle:focus-visible {outline:2px solid var(--accent); outline-offset:4px; border-radius:2px;}
+#mixTriangle canvas {display:block; width:100%; height:100%; pointer-events:none; filter:drop-shadow(0 0 1px #304138aa);}
+#mixPoint {
+  position:absolute; width:14px; height:14px; border:2px solid white; border-radius:50%; pointer-events:none;
+  transform:translate(-50%,-50%); box-shadow:0 0 0 1.5px #203e33,0 1px 4px #0005;
+}
+#mixTriple .mixEnds {width:min(285px,100%); margin:auto;}
+#mixTriangleHelp {display:block; color:#56685f; font-size:11px; margin-top:4px;}
 .mixResult {margin-top:14px; border-top:1px solid var(--edge); padding-top:12px;}
 #mixMethod {display:block; margin-top:2px;}
 #mixMessage {color:#645340; font-size:12px; margin-top:6px; overflow-wrap:anywhere;}

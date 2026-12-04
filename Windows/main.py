@@ -18,12 +18,14 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QDia
     QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMainWindow, QMenu, QMessageBox, QPushButton,
     QSpinBox, QVBoxLayout, QWidget)
 
+from blender_dialog import BlenderDialog
+from blender_runtime import find_blender
 from browser import register
 from editor import Editor
 import studio
 import workspace as ws
 
-VERSION = "0.8.61"
+VERSION = "0.8.62"
 
 
 class Home(QMainWindow):
@@ -114,9 +116,27 @@ class Home(QMainWindow):
         footer = QHBoxLayout()
         footer.addWidget(self.button("悬浮工具栏","Floating toolbar",self.toolbar))
         footer.addStretch()
+        self.dependency_button = QPushButton()
+        self.dependency_button.clicked.connect(lambda:self.blender_dialog())
+        footer.addWidget(self.dependency_button)
+        self.refresh_blender()
         footer.addWidget(self.button("设置…","Settings…",self.settings_dialog))
         layout.addLayout(footer)
         self.statusBar().showMessage(self.t("可将模型、3MF 或 G-code 拖入此窗口。","Drop a model, 3MF or G-code file here."))
+
+    def refresh_blender(self):
+        found = find_blender(self.setting("blender"))
+        self.dependency_button.setText(self.t("Blender 已就绪", "Blender ready") if found else
+                                       self.t("Blender 缺失", "Blender missing"))
+        self.dependency_button.setStyleSheet("" if found else "color:#bf2929;font-weight:600;")
+        self.dependency_button.setToolTip(str(found) if found else self.t("检查并安装 Blender", "Check and install Blender"))
+        return found
+
+    def blender_dialog(self, source=None):
+        dialog = BlenderDialog(self.prefs, self.t, self, source)
+        accepted = dialog.exec() == QDialog.Accepted
+        found = self.refresh_blender()
+        return accepted and bool(found)
 
     def refresh(self):
         previous = self.target.identity if self.target else None
@@ -191,6 +211,9 @@ class Home(QMainWindow):
                 kind = mode
             else:
                 kind = "plate" if path.suffix.lower()==".gcode" else ws.model_kind(path)
+            if ws.requires_blender(path, kind) and not self.refresh_blender():
+                if not self.blender_dialog(path):
+                    return None
             editor = Editor(self,path,kind,destination or self.target, studio_object_picker=studio_object_picker)
             self.editors.add(editor)
             editor.show()
@@ -235,6 +258,7 @@ class Home(QMainWindow):
         close.rejected.connect(d.reject)
         form.addRow(close)
         d.exec()
+        self.refresh_blender()
 
     def autosave(self):
         d = QDialog(self)
@@ -388,6 +412,28 @@ def main():
         qInstallMessageHandler(lambda mode, context, msg: print(f"Qt {mode}: {msg}", flush=True))
         print("Starting installed GUI test", flush=True)
     prefs = QSettings("PandaKit","PandaKit Windows")
+    if sys.argv[1:] == ["--check-blender"]:
+        return 0 if find_blender(prefs.value("blender", "", type=str)) else 1
+    if sys.argv[1:] == ["--setup-blender"]:
+        app = QApplication(sys.argv[:1])
+        app.setWindowIcon(QIcon(str(ws.ICON)))
+        english = prefs.value("language", "zh" if QLocale.system().name().startswith("zh") else "en") == "en"
+        dialog = BlenderDialog(prefs, lambda zh, en: en if english else zh)
+        if dialog.available:
+            return 0
+        QTimer.singleShot(0, dialog.start)
+        return 0 if dialog.exec() == QDialog.Accepted else 1
+    if sys.argv[1:] == ["--ensure-blender"]:
+        from blender_runtime import ensure_blender
+        try:
+            ensure_blender(prefs.value("blender", "", type=str))
+        except Exception as error:
+            import logging
+            import tempfile
+            logging.basicConfig(filename=str(Path(tempfile.gettempdir()) / "PandaKit-Blender-install.log"), level=logging.ERROR)
+            logging.error("Blender installation failed: %s", error)
+            return 1
+        return 0
     if os.environ.get("PANDAKIT_SOFTWARE_RENDERING") == "1" or prefs.value("softwareRendering",False,type=bool):
         os.environ["QSG_RHI_PREFER_SOFTWARE_RENDERER"] = "1"
         flags = os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS","")

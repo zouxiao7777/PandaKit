@@ -27,6 +27,8 @@ jobs:
           python -m pip install -r Windows/requirements.txt
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./Windows/build.ps1
+      - name: Test dependency dialog, retry, cancellation and file routing
+        run: python Windows/test_blender.py
       - name: Color engine and selection regression tests
         run: |
           $env:PANDAKIT_ENGINE_DIR = (Resolve-Path Components/BambuObjectColorMatch/Engine)
@@ -40,8 +42,11 @@ jobs:
         run: |
           $dir = "$env:RUNNER_TEMP\PandaKit 安装"
           $installer = Get-Item dist/windows/*Setup.exe
-          $result = Start-Process $installer.FullName -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`"" -Wait -PassThru
+          $skipLog = "$env:RUNNER_TEMP/pandakit-skip.log"
+          $flags = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dir`""
+          $result = Start-Process $installer.FullName -ArgumentList "$flags /MERGETASKS=`"!blender`" /LOG=`"$skipLog`"" -Wait -PassThru
           if ($result.ExitCode -ne 0) { throw "Installer exited $($result.ExitCode)" }
+          if (Select-String -Path $skipLog -Pattern 'Blender: starting selected installation' -Quiet) { throw 'Installer ignored Blender opt-out' }
           $env:CHROME_LOG_FILE="$env:RUNNER_TEMP/chromium.log"
           # Hosted runners expose Microsoft's WARP adapter without a physical GPU.
           $env:PANDAKIT_SOFTWARE_RENDERING='1'
@@ -61,6 +66,22 @@ jobs:
           }
           Get-Content $report
           if ($proc.ExitCode -ne 0 -or (Get-Content $report -Raw | ConvertFrom-Json).checks.Count -ne 4) { throw 'Desktop test failed' }
+          $reportData = Get-Content $report -Raw | ConvertFrom-Json
+          if (!$reportData.blender.Count) { throw 'Installed dependency dialog was not verified' }
+          $defaultLog = "$env:RUNNER_TEMP/pandakit-default.log"
+          $default = Start-Process $installer.FullName -ArgumentList "$flags /LOG=`"$defaultLog`"" -Wait -PassThru
+          if ($default.ExitCode -ne 0) {
+            if (Test-Path "$env:TEMP/PandaKit-Blender-install.log") { Get-Content "$env:TEMP/PandaKit-Blender-install.log" }
+            throw "Default dependency installation exited $($default.ExitCode)"
+          }
+          $wasMissing = Select-String -Path $defaultLog -Pattern 'Blender: dependency missing' -Quiet
+          $installed = Select-String -Path $defaultLog -Pattern 'Blender: starting selected installation' -Quiet
+          if ($wasMissing -ne $installed) { throw 'Default installer did not honor detected Blender status' }
+          $check = Start-Process "$dir/PandaKit.exe" -ArgumentList '--check-blender' -Wait -PassThru
+          if ($check.ExitCode -ne 0) { throw 'Installed PandaKit did not find compatible Blender' }
+          $reuseLog = "$env:RUNNER_TEMP/pandakit-reuse.log"
+          $reuse = Start-Process $installer.FullName -ArgumentList "$flags /TASKS=blender /LOG=`"$reuseLog`"" -Wait -PassThru
+          if ($reuse.ExitCode -ne 0 -or !(Select-String -Path $reuseLog -Pattern 'Blender: existing dependency found' -Quiet) -or (Select-String -Path $reuseLog -Pattern 'Blender: starting selected installation' -Quiet)) { throw 'Existing Blender was not reused' }
           $uninstall = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($uninstall.ExitCode -ne 0 -or (Test-Path "$dir\PandaKit.exe")) { throw 'Uninstall failed' }
           $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -95,14 +116,14 @@ jobs:
           if ($LASTEXITCODE) { throw 'Studio extraction failed' }
           $env:PANDAKIT_STUDIO_DIR = (Get-ChildItem "$tools/studio" -Recurse -Filter bambu-studio.exe | Select-Object -First 1).DirectoryName
           if (!$env:PANDAKIT_STUDIO_DIR) { throw 'Studio executable missing' }
-          curl.exe -fsSL --retry 3 https://download.blender.org/release/Blender5.0/blender-5.0.1-windows-x64.zip -o "$tools/blender.zip"
-          if ($LASTEXITCODE) { throw 'Blender download failed' }
-          7z x "$tools/blender.zip" "-o$tools/blender" -y -bso0
-          if ($LASTEXITCODE) { throw 'Blender extraction failed' }
-          $env:PANDAKIT_BLENDER = (Get-ChildItem "$tools/blender" -Recurse -Filter blender.exe | Select-Object -First 1).FullName
           python -m pip install -r Windows/requirements.txt
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ./Windows/build.ps1 -EnginesOnly
+          $blender = python -c "import sys; sys.path.insert(0, 'Windows'); from blender_runtime import ensure_blender; print(ensure_blender())"
+          if ($LASTEXITCODE -or !(Test-Path -LiteralPath $blender)) { throw 'Verified Blender installation failed' }
+          $env:PANDAKIT_BLENDER = $blender
+          python Windows/test_blender_probe.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Windows/check_integrations.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python Windows/test_studio.py

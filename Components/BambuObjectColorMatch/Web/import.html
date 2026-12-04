@@ -216,6 +216,12 @@
         <div class="dialogActions"><button value="cancel" data-t="cancel" autofocus></button><button value="apply" class="primary" data-t="applyWhole"></button></div>
       </form>
     </dialog>
+    <dialog id="enableMixDialog" class="objectDialog" aria-labelledby="enableMixTitle" aria-describedby="enableMixMessage">
+      <form method="dialog">
+        <h2 id="enableMixTitle" data-t="enableMixTitle"></h2><p id="enableMixMessage" data-t="enableMixMessage"></p>
+        <div class="dialogActions"><button value="enable" data-t="enableOnly" autofocus></button><button value="match" class="primary" data-t="enableAndMatch"></button></div>
+      </form>
+    </dialog>
     <dialog id="deleteDialog" aria-labelledby="deleteTitle">
       <h2 id="deleteTitle" data-t="deleteTitle"></h2><p id="deleteMessage"></p>
       <div class="dialogActions"><button id="keepObject" data-t="cancel" autofocus></button><button id="deleteObject" data-t="delete"></button></div>
@@ -244,7 +250,21 @@
         <div class="mixSection"><strong data-t="baseFilaments"></strong></div>
         
         <label class="mixLine mixScope"><span data-t="recipeScope"></span><select id="recipeScope"><option value="all" data-t="allBases"></option><option value="palette" data-t="paletteLibrary"></option></select></label>
-        <div id="mixParts"></div><button id="thirdMix"></button>
+        <div id="mixParts"></div>
+        <div id="mixPair">
+          <div class="mixEnds"><span></span><span></span></div>
+          <input id="mixSlider" type="range" min="10" max="90" step="1">
+        </div>
+        <div id="mixTriple" hidden>
+          <span class="mixApex"></span>
+          <div id="mixTriangle" tabindex="0" role="group" aria-describedby="mixTriangleHelp">
+            <canvas width="400" height="210" aria-hidden="true"></canvas>
+            <i id="mixPoint" aria-hidden="true"></i>
+          </div>
+          <div class="mixEnds"><span></span><span></span></div>
+          <small id="mixTriangleHelp" data-t="mixTriangleHelp"></small>
+        </div>
+        <button id="thirdMix"></button>
         <div class="mixResult"><i id="mixChip" class="swatch"></i><div><strong id="mixHex"></strong><small id="mixMethod"></small></div></div>
         <div id="mixMessage" role="status"></div>
       </section>

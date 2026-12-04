@@ -18,6 +18,7 @@ PLATE = (ROOT / "Plate") if FROZEN else ROOT / "Components/BambuPlatePreview/Web
 ICON = ROOT / ("PandaKit.png" if FROZEN else "Assets/PandaKit.png")
 sys.path.insert(0, str(ENGINE))
 
+from blender_runtime import find_blender
 import container_model
 import match
 import mixing
@@ -36,17 +37,17 @@ def folder(root):
 
 
 def find_exe(configured, name):
+    if name == "blender":
+        found = find_blender(configured)
+        if found:
+            return found
+        raise ValueError("请点击首页的 Blender 依赖检查。 / Open the Blender dependency check on the home screen.")
     if configured and Path(configured).is_file():
         return Path(configured)
     found = shutil.which(name)
     if found:
         return Path(found)
-    if name == "blender":
-        base = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Blender Foundation"
-        candidates = sorted(base.glob("Blender */blender.exe"), reverse=True)
-        if candidates:
-            return candidates[0]
-    elif name == "bambu-studio" and studio_binary(default_studio()).is_file():
+    if name == "bambu-studio" and studio_binary(default_studio()).is_file():
         return studio_binary(default_studio())
     raise ValueError(f"请在「设置」选择 {name} / Select {name} in Settings.")
 
@@ -69,6 +70,13 @@ def model_kind(path):
         if "Metadata/project_settings.config" in items:
             return "object"
     return "import"
+
+
+BLENDER_FORMATS = {".obj", ".glb", ".gltf", ".ply", ".stl", ".fbx", ".svg", ".step", ".stp"}
+
+
+def requires_blender(path, kind):
+    return kind == "import" and path.suffix.lower() in BLENDER_FORMATS
 
 
 class ColorSession:
@@ -123,7 +131,7 @@ class ColorSession:
             suffix = self.source.suffix.lower()
             if suffix in (".3mf", ".amf"):
                 container_model.extract(self.source, mesh)
-            else:
+            elif requires_blender(self.source, kind):
                 app = find_exe(blender, "blender")
                 path = self.source
                 flags = []
@@ -136,6 +144,8 @@ class ColorSession:
                 run_external([app, "--background", "--factory-startup", "--disable-autoexec",
                               "--python-exit-code", "1", "--python", ENGINE / "read_model.py", "--",
                               path, mesh, *flags])
+            else:
+                raise ValueError(f"不支持的模型格式 / Unsupported model format: {suffix}")
             self.mesh, self.groups = mesh, None
             self.regroup(4, 5, 0)
             slots = self.load_palette(palette_source or ENGINE / "default.config",

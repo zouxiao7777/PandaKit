@@ -8,6 +8,8 @@ foreach ($name in @('regions','color-mixer','plate-paths')) {
     & cl /nologo /std:c++17 /EHsc /MT /O2 /utf-8 $source "/Fe:$engine/$name.exe" "/Fo:build/windows/$name.obj"
     if ($LASTEXITCODE -ne 0) { throw "C++ build failed: $name" }
 }
+& cl /nologo /std:c++17 /EHsc /MT /O2 /utf-8 Windows/blender_probe.cpp /Fe:build/windows/blender-probe.exe /Fo:build/windows/blender-probe.obj /link Version.lib Advapi32.lib
+if ($LASTEXITCODE -ne 0) { throw 'Blender probe build failed' }
 if ($EnginesOnly) { return }
 python -c "from PIL import Image; Image.open('Assets/PandaKit.png').resize((256,256),Image.Resampling.LANCZOS).save('build/windows/PandaKit.ico')"
 if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed' }

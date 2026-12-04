@@ -499,7 +499,7 @@ $('saveModels').onclick = () => {
   if (!pickedModels.size) return
   const before = objectState(), oldCount = groups.length
   const saved = selection.saveModelObjects([...pickedModels])
-  for (let i = oldCount; i < groups.length; i++) choices[i] = choices[groups[i].parent] || 0
+  for (let i = oldCount; i < groups.length; i++) choices[i] = inheritedFilament(groups[i],groups[i].parent)
   pickedModels.clear()
   stage.clearHover()
   if (groups.length !== oldCount) {
@@ -582,7 +582,6 @@ function undoObject(redo) {
   groups.splice(0,groups.length,...snapshot.groups.map(g => ({...g})))
   selection.edits = snapshot.edits.slice()
   selection.restoreFaces(selection.edits)
-  mixedFilaments.restoreMode(snapshot.mixing)
   choices = snapshot.choices.slice()
   manualChoices = new WeakSet(groups.filter((_,i) => snapshot.manual[i]))
   revision++
@@ -732,6 +731,10 @@ function toggleLock(i) {
   const before = objectState()
   const material = slot && {...slot, identity:materialIdentity(slot,filaments)}
   selection.setLocked(i,!g.locked,material)
+  if (!g.locked && slot?.mixed && !$('allowMix').checked) {
+    choices[i] = nearestFilament(matchingTargetHex(g))
+    manualChoices.delete(g)
+  }
   recordObjectChange(before)
   revision++
   rows()
@@ -748,13 +751,17 @@ function confirmDelete(i) {
     choices.splice(i,1)
     recordObjectChange(before)
     regionChanged(next)
-    mixedFilaments.discardUnused()
   }
   $('deleteDialog').showModal()
 }
 $('keepObject').onclick = () => $('deleteDialog').close()
 $('undoObject').onclick = () => undoObject(false)
 $('redoObject').onclick = () => undoObject(true)
+function inheritedFilament(group, parent) {
+  const slot = choices[parent] || 0
+  if (!$('allowMix').checked && filaments.some(f => f.id === slot && f.mixed)) return nearestFilament(matchingTargetHex(group))
+  return slot
+}
 function nearestFilament(hex, candidates = filaments.filter(f => !f.support && !f.mixed), labs = candidates.map(f => hexLab(f.hex))) {
   let best = 0,
     min = Infinity
@@ -1023,7 +1030,7 @@ function rows() {
       const pick = document.createElement('select')
       pick.filamentActions = {
         addLabel:t('addPhysical'), add:() => physicalFilaments.open(i),
-        mixLabel:t('openMix'), regenerateLabel:t('regenerate'), mix:() => mixedFilaments.open(i)
+        mixLabel:t('openMix'), regenerateLabel:t('regenerate'), mix:$('allowMix').checked ? () => mixedFilaments.open(i) : null
       }
       pick.setAttribute('aria-label',label + ' · ' + t('filament'))
       pick.add(new Option(t('choose'), '0'))
@@ -1050,6 +1057,10 @@ function rows() {
         pick.value = String(choices[i] || 0)
         filamentPicker.sync(pick,options)
         const apply = () => {
+          if (filaments.some(f => f.id === value && f.mixed)) {
+            if ($('allowMix').checked) mixedFilaments.plan({assignment:{index:i,slot:value}})
+            return
+          }
           const before = objectState()
           choices[i] = value
           manualChoices.add(g)
@@ -1058,7 +1069,6 @@ function rows() {
           selected = i
           err = false
           rows()
-          mixedFilaments.discardUnused()
         }
         if (value && objectEntry) confirmMaterial(i,apply)
         else apply()
@@ -1169,7 +1179,7 @@ function state() {
   const editingSelection = hasDraft || mixBusy
   $('mixControls').hidden = step !== 2 || !groups.length
   $('regenerateMix').hidden = $('openMix').hidden = !$('allowMix').checked
-  $('allowMix').disabled = $('loadKit').disabled = editingSelection || exporting || paletteBusy || !paletteID
+  $('allowMix').disabled = $('loadKit').disabled = editingSelection || exporting || paletteBusy || !!phase || !paletteID
   $('regenerateMix').disabled = $('addPhysical').disabled = $('openMix').disabled =
     editingSelection || exporting || paletteBusy || !!phase || !paletteID || !groups.some(g => !g.locked)
   $('objectProjectLabel').hidden = !objectEntry
@@ -1680,7 +1690,7 @@ async function receive(m) {
           if (m.pendingReload) { pendingObjectReload = true; msg = t('pendingObjectReload'); err = true }
           mixedFilaments.restoredMapping()
           rows()
-        } else mixedFilaments.ensure()
+        }
       } catch (e) {
         if (version === nonce && m.id === groupID) {
           selection = null
@@ -1731,7 +1741,6 @@ async function receive(m) {
       msg = ''
       err = false
       suggest()
-      mixedFilaments.ensure()
       break
     case 'adding':
     case 'saving':
@@ -1786,7 +1795,6 @@ function setStep(n) {
   if (draft || mergeRows || pickedModels.size) return
   stage?.clearHover()
   step = n
-  if (n === 2) mixedFilaments.ensure()
   rows()
 }
 $('back').onclick = $('step1').onclick = () => setStep(1)
@@ -1931,8 +1939,9 @@ function saveRegionDraft(preservedRows) {
   }
   if (saved.parent !== undefined) {
     const group = groups[saved.id]
-    choices.push(group.sourceColor ? nearestFilament(group.hex) : choices[saved.parent] || 0)
-    if (!group.sourceColor && manualChoices.has(groups[saved.parent])) manualChoices.add(group)
+    const slot = group.sourceColor ? nearestFilament(group.hex) : inheritedFilament(group,saved.parent)
+    choices.push(slot)
+    if (!group.sourceColor && slot === choices[saved.parent] && manualChoices.has(groups[saved.parent])) manualChoices.add(group)
   }
   recordObjectChange(before)
   regionChanged(saved.id)
@@ -1960,7 +1969,6 @@ $('commitMerge').onclick = () => {
   mergeRows = null
   recordObjectChange(before)
   regionChanged(target)
-  mixedFilaments.discardUnused()
 }
 let wheelTipTimer
 function adjustWheel(event, dx, dy) {

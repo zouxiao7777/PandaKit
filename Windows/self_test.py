@@ -7,6 +7,8 @@ from zipfile import ZipFile
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QFileDialog
 
+from blender_dialog import BlenderDialog
+
 
 def exercise(home, report):
     print("Creating test fixtures", flush=True)
@@ -24,13 +26,32 @@ def exercise(home, report):
                           "; FEATURE: Outer wall\nM83\nG1 X1 Y1 Z0.2\nG1 X10 E1\nG1 Y10 E1\n",encoding="ascii")
     original_save = QFileDialog.getSaveFileName
     QFileDialog.getSaveFileName = lambda *args:(str(out), "3MF")
+    # Exercise the installed desktop's dependency button and a cancelled gated import.
+    ready = home.refresh_blender()
+    dependency_checks = []
+    def inspect_dialog():
+        dialog = QApplication.activeModalWidget()
+        if isinstance(dialog, BlenderDialog):
+            if dialog.install.isVisible() == (not ready) and dialog.worker is None:
+                dependency_checks.append("Blender status dialog")
+            dialog.reject()
+    QTimer.singleShot(0, inspect_dialog)
+    home.dependency_button.click()
+    if not ready:
+        obj = directory / "取消导入.obj"
+        obj.touch()
+        QTimer.singleShot(0, inspect_dialog)
+        if home.open_file(obj) is not None:
+            raise RuntimeError("Cancelled Blender-dependent import opened an editor")
+    if len(dependency_checks) != (1 if ready else 2):
+        raise RuntimeError("Installed Blender dependency dialog check failed")
     editor = home.open_file(source)
     print("Opened model editor", flush=True)
     started = time.monotonic()
     checks = []
     def finish(err=None):
         QFileDialog.getSaveFileName = original_save
-        report.write_text(json.dumps(dict(checks=checks, error=err),ensure_ascii=False),encoding="utf-8")
+        report.write_text(json.dumps(dict(checks=checks, blender=dependency_checks, error=err),ensure_ascii=False),encoding="utf-8")
         QApplication.exit(1 if err else 0)
     def poll():
         if time.monotonic() - started > 90:

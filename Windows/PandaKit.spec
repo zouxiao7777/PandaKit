@@ -13,7 +13,8 @@ assets += [(str(file),"Plate") for file in plate.iterdir() if file.name not in
 for name in ("PySide6","PySide6-Essentials","PySide6-Addons","shiboken6","numpy","pillow","pywin32","psutil","paho-mqtt"):
     assets.extend(copy_metadata(name))
 a = Analysis([str(root/"Windows/main.py")], pathex=[str(engine), str(root/"Windows")],
-    binaries=[(str(engine/(name+".exe")),".") for name in ("regions","color-mixer","plate-paths")],
+    binaries=[(str(engine/(name+".exe")),".") for name in ("regions","color-mixer","plate-paths")] +
+             [(str(root/"build/windows/blender-probe.exe"), ".")],
     datas=assets, hiddenimports=[], excludes=["tkinter","matplotlib","scipy"], noarchive=False)
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [('X utf8',None,'OPTION')], exclude_binaries=True, name="PandaKit",
