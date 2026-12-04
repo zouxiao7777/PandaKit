@@ -1,0 +1,21 @@
+.github/workflows/windows.yml
+  s_7c75be6f3b0967::t_55794191391e5a 72,75,80-81
+Windows/installer.iss
+  s_7c75be6f3b0967::t_9ecbc5e4411e9b 30-31,45,62,67-70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612031156.54",
+  "base_commit_sha": "395454cf5d837fd76efd6cdf04dc3a2da9e3009e",
+  "prompts": {},
+  "sessions": {
+    "s_7c75be6f3b0967": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2268f-4b60-7e12-a718-cbf6fe774892",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Zou Xiao <267981716+zouxiao7777@users.noreply.github.com>"
+    }
+  }
+}
