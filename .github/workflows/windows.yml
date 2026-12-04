@@ -69,13 +69,16 @@ jobs:
           $reportData = Get-Content $report -Raw | ConvertFrom-Json
           if (!$reportData.blender.Count) { throw 'Installed dependency dialog was not verified' }
           if ($reportData.engine -ne 'builtin') { throw 'Installed built-in reader was not exercised' }
+          $prefsKey = 'HKCU:\Software\PandaKit\PandaKit Windows'
           $optIn = Start-Process $installer.FullName -ArgumentList "$flags /TASKS=blender" -Wait -PassThru
           if ($optIn.ExitCode -ne 0) { throw 'Explicit Blender installation failed' }
+          if ((Get-ItemPropertyValue $prefsKey engine) -ne 'blender') { throw 'Explicit Blender choice was not saved' }
           $check = Start-Process "$dir/PandaKit.exe" -ArgumentList '--check-blender' -Wait -PassThru
           if ($check.ExitCode -ne 0) { throw 'Installed PandaKit did not find compatible Blender' }
           $reuseLog = "$env:RUNNER_TEMP/pandakit-reuse.log"
           $reuse = Start-Process $installer.FullName -ArgumentList "$flags /LOG=`"$reuseLog`"" -Wait -PassThru
-          if ($reuse.ExitCode -ne 0 -or !(Select-String -Path $reuseLog -Pattern 'Blender: existing dependency found' -Quiet) -or (Select-String -Path $reuseLog -Pattern 'Blender: starting selected installation' -Quiet)) { throw 'Existing Blender was not reused' }
+          if ($reuse.ExitCode -ne 0 -or !(Select-String -Path $reuseLog -Pattern 'Blender: existing dependency found' -Quiet) -or (Select-String -Path $reuseLog -Pattern 'Blender: starting selected installation' -Quiet)) { Get-Content $reuseLog -Tail 40; throw 'Existing Blender was not reused' }
+          if ((Get-ItemPropertyValue $prefsKey engine) -ne 'blender') { throw 'Upgrade lost the selected Blender engine' }
           $uninstall = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
           if ($uninstall.ExitCode -ne 0 -or (Test-Path "$dir\PandaKit.exe")) { throw 'Uninstall failed' }
           $hash = (Get-FileHash $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()

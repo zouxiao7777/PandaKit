@@ -27,8 +27,8 @@ Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 #endif
 
 [Tasks]
-Name: "builtin"; Description: "Built-in (included, works offline) / 内置引擎（随包提供，可离线使用）"; GroupDescription: "Model engine / 模型引擎"; Flags: exclusive
-Name: "blender"; Description: "Blender (install if missing) / Blender（缺少时安装）"; GroupDescription: "Model engine / 模型引擎"; Flags: exclusive unchecked
+Name: "builtin"; Description: "Built-in (included, works offline) / 内置引擎（随包提供，可离线使用）"; GroupDescription: "3D rendering engine / 3D渲染引擎"; Flags: exclusive
+Name: "blender"; Description: "Blender (install if missing) / Blender（缺少时安装）"; GroupDescription: "3D rendering engine / 3D渲染引擎"; Flags: exclusive unchecked
 
 [Files]
 Source: "..\build\windows\blender-probe.exe"; Flags: dontcopy
@@ -42,7 +42,7 @@ Filename: "{app}\PandaKit.exe"; Description: "PandaKit"; Flags: postinstall nowa
 
 [Code]
 var
-  ProbeRan, Missing, SilentDependencyFailed: Boolean;
+  ProbeRan, Missing, SilentDependencyFailed, EngineChoiceInitialized: Boolean;
 
 function NeedsBlender: Boolean;
 var
@@ -59,11 +59,15 @@ begin
   Result := Missing;
 end;
 
-procedure InitializeWizard;
+procedure CurPageChanged(CurPageID: Integer);
 var
   Saved, Argument: String;
   Index: Integer;
 begin
+  { Inno populates TasksList when it enters the tasks page. Restore the choice
+    once so navigating back preserves any edits made in this installer. }
+  if (CurPageID <> wpSelectTasks) or EngineChoiceInitialized then Exit;
+  EngineChoiceInitialized := True;
   for Index := 1 to ParamCount do begin
     Argument := Uppercase(ParamStr(Index));
     if (Pos('/TASKS=', Argument) = 1) or (Pos('/MERGETASKS=', Argument) = 1) then Exit;
