@@ -13,11 +13,20 @@ final class SystemPermissions: NSObject {
     private var sheet: NSAlert?
     private var timer: Timer?
     private var recordingCheck: Task<Void,Never>?
-    private var requestedRecording = false
-    private var effectiveRecording: Bool?
+    private var verifiedRecording: (preflight: Bool, allowed: Bool)?
+    private var sheetPreflight = false
     var statusChanged: (() -> Void)?
-    private var lastScreenPreflight = false
     private var english = false
+    private let screenPreflight: () -> Bool
+    private let checkShareableContent: () async throws -> Void
+
+    init(screenPreflight: @escaping () -> Bool = CGPreflightScreenCaptureAccess,
+         checkShareableContent: @escaping () async throws -> Void = {
+             _ = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+         }) {
+        self.screenPreflight = screenPreflight
+        self.checkShareableContent = checkShareableContent
+    }
 
     private func t(_ zh: String,_ en: String) -> String { english ? en : zh }
 
@@ -30,17 +39,18 @@ final class SystemPermissions: NSObject {
     }
 
     func recordScreenAccess(_ allowed:Bool) {
-        lastScreenPreflight=CGPreflightScreenCaptureAccess()
-        effectiveRecording=allowed
+        recordingCheck?.cancel()
+        recordingCheck = nil
+        sheetPreflight = screenPreflight()
+        verifiedRecording = (sheetPreflight, allowed)
+        if sheet != nil { updateStatus(recording,name:recordingName,allowed:allowed) }
         statusChanged?()
     }
-    private func recordingAccess() -> Bool {
-        let preflight=CGPreflightScreenCaptureAccess()
-        if preflight != lastScreenPreflight { effectiveRecording=nil;lastScreenPreflight=preflight }
-        return effectiveRecording ?? preflight
-    }
-    func currentAccess() -> (accessibility:Bool, recording:Bool) {
-        (AXIsProcessTrusted(), recordingAccess())
+    func currentAccess() -> (accessibility:Bool, recording:Bool?) {
+        let preflight = screenPreflight()
+        if verifiedRecording?.preflight != preflight { verifiedRecording = nil }
+        // A negative preflight can persist after a grant. Only an actual denial is conclusive.
+        return (AXIsProcessTrusted(), verifiedRecording?.allowed ?? (preflight ? true : nil))
     }
 
     func show(for parent: NSWindow, english: Bool) {
@@ -91,44 +101,32 @@ final class SystemPermissions: NSObject {
         stack.orientation = .vertical;stack.alignment = .leading;stack.spacing=10
         note.widthAnchor.constraint(equalToConstant:432).isActive=true
         stack.frame.size=stack.fittingSize;alert.accessoryView=stack
-        sheet=alert;requestedRecording=false
-        refresh()
+        sheet=alert
+        refreshAccessibility()
+        refreshRecording()
         alert.beginSheetModal(for:parent) { [weak self] _ in
             guard let self else{return}
             self.timer?.invalidate();self.timer=nil
             self.recordingCheck?.cancel();self.recordingCheck=nil
+            NotificationCenter.default.removeObserver(self,name:NSApplication.didBecomeActiveNotification,object:NSApp)
             self.sheet=nil
         }
+        NotificationCenter.default.addObserver(self,selector:#selector(appBecameActive(_:)),name:NSApplication.didBecomeActiveNotification,object:NSApp)
         timer=Timer.scheduledTimer(withTimeInterval:1,repeats:true){ [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.refreshAccessibility()
+                if self.screenPreflight() != self.sheetPreflight { self.refreshRecording() }
+            }
         }
-        if currentAccess().recording { requestRecording(openIfDenied:false) }
     }
 
     private func updateStatus(_ label:NSTextField, name:String, allowed:Bool) {
         label.stringValue = status(name,allowed:allowed)
         label.textColor = allowed ? .labelColor : .systemRed
     }
-    private func refresh() {
-        let previous=lastScreenPreflight, access=currentAccess()
-        updateStatus(accessibility,name:accessibilityName,allowed:access.accessibility)
-        if recordingCheck == nil {
-            updateStatus(recording,name:recordingName,allowed:access.recording)
-            if !previous && lastScreenPreflight { requestRecording(openIfDenied:false) }
-        }
-        statusChanged?()
-    }
     @objc private func refreshAccessibility() {
         updateStatus(accessibility,name:accessibilityName,allowed:AXIsProcessTrusted())
-        statusChanged?()
-    }
-    @objc private func refreshRecording() {
-        recordingCheck?.cancel()
-        recordingCheck=nil
-        effectiveRecording=nil
-        let allowed = recordingAccess()
-        updateStatus(recording,name:recordingName,allowed:allowed)
-        if allowed { requestRecording(openIfDenied:false) }
         statusChanged?()
     }
     private func openPane(_ name: String) {
@@ -140,31 +138,30 @@ final class SystemPermissions: NSObject {
         openPane("Accessibility")
     }
     @objc private func openRecording() {
-        if requestedRecording {openPane("ScreenCapture")} else {requestRecording()}
+        openPane("ScreenCapture")
     }
-    private func requestRecording(openIfDenied:Bool=true) {
-        guard recordingCheck == nil else {return}
-        requestedRecording=true
+    @objc private func appBecameActive(_ note: Notification) { refreshRecording() }
+    @objc private func refreshRecording() {
+        guard sheet != nil, recordingCheck == nil else {return}
+        sheetPreflight = screenPreflight()
         recording.stringValue=recordingChecking
         recording.textColor = .secondaryLabelColor
-        recordingCheck=Task { @MainActor [weak self] in
+        recordingCheck=Task { @MainActor [weak self, checkShareableContent] in
             do {
-                _ = try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
+                try await checkShareableContent()
                 guard !Task.isCancelled, let self else {return}
-                self.recordScreenAccess(true)
                 self.recordingCheck=nil
-                self.updateStatus(self.recording,name:self.recordingName,allowed:true)
+                self.recordScreenAccess(true)
             } catch {
                 guard !Task.isCancelled, let self else {return}
                 self.recordingCheck=nil
                 let e=error as NSError
                 if e.domain==SCStreamErrorDomain && e.code==SCStreamError.Code.userDeclined.rawValue {
                     self.recordScreenAccess(false)
-                    self.updateStatus(self.recording,name:self.recordingName,allowed:false)
-                    if openIfDenied { self.openPane("ScreenCapture") }
                 } else {
                     self.recording.stringValue=self.recordingFailed
-                    self.requestedRecording=false
+                    self.verifiedRecording=nil
+                    self.statusChanged?()
                 }
             }
         }

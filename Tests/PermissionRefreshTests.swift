@@ -1,4 +1,5 @@
 import AppKit
+import ScreenCaptureKit
 
 // PermissionGuide normally gets the launcher artwork from the application bundle.
 func pandaKitMark(side: CGFloat) -> NSImage? { nil }
@@ -8,13 +9,22 @@ func pandaKitMark(side: CGFloat) -> NSImage? { nil }
         NSApplication.shared.setActivationPolicy(.accessory)
         let parent = NSWindow(contentRect: NSRect(x: 20, y: 20, width: 720, height: 560),
                               styleMask: [.titled], backing: .buffered, defer: false)
-        let permissions = SystemPermissions()
+        var preflight = false
+        var result: Result<Void, Error> = .success(())
+        var checks = 0
+        let permissions = SystemPermissions(screenPreflight: { preflight }, checkShareableContent: {
+            checks += 1
+            try result.get()
+        })
         var notifications = 0
         permissions.statusChanged = { notifications += 1 }
 
         func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
         func pump(_ interval: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(interval)) }
         for english in [false, true] {
+            preflight = false
+            result = .success(())
+            let beforeOpen = checks
             func t(_ zh: String, _ en: String) -> String { english ? en : zh }
             func status(_ name: String, _ allowed: Bool) -> String {
                 name + " · " + (allowed ? t("已授权","Allowed") : t("未授权","Needs access"))
@@ -41,6 +51,8 @@ func pandaKitMark(side: CGFloat) -> NSImage? { nil }
                 precondition(!screen.stringValue.contains(t("检测中","Checking")), "Recording check did not finish")
             }
             settle()
+            precondition(checks == beforeOpen + 1 && screen.stringValue == status(screenName,true),
+                         "Opening must verify effective access even when preflight returns false")
             func rect(_ v: NSView) -> NSRect { v.convert(v.bounds, to: content) }
             func aligned(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a-b) <= 1 }
             for (field, button, settings) in [(ax, axRefresh, axSettings), (screen, screenRefresh, screenSettings)] {
@@ -56,23 +68,40 @@ func pandaKitMark(side: CGFloat) -> NSImage? { nil }
             precondition(aligned(rect(axRefresh).minX,rect(screenRefresh).minX) &&
                          aligned(rect(axRefresh).width,rect(screenRefresh).width) && rect(axRefresh).midY > rect(screenRefresh).midY)
 
-            let preflight = CGPreflightScreenCaptureAccess()
-            permissions.recordScreenAccess(!preflight)
-            screen.stringValue = status(screenName,!preflight)
             ax.stringValue = "—"
             let beforeAX = notifications
             _ = NSApp.sendAction(axRefresh.action!, to: axRefresh.target, from: axRefresh)
             precondition(notifications > beforeAX && parent.attachedSheet === sheet)
             precondition(ax.stringValue == status(axName,AXIsProcessTrusted()))
-            precondition(permissions.currentAccess().recording == !preflight && screen.stringValue == status(screenName,!preflight))
+            precondition(permissions.currentAccess().recording == true && screen.stringValue == status(screenName,true))
 
-            let beforeScreen = notifications
+            let beforeScreen = checks
             ax.stringValue = "—"
             _ = NSApp.sendAction(screenRefresh.action!, to: screenRefresh.target, from: screenRefresh)
-            precondition(notifications > beforeScreen && parent.attachedSheet === sheet)
-            precondition(permissions.currentAccess().recording == preflight && ax.stringValue == "—")
             settle()
-            precondition(screen.stringValue == status(screenName,permissions.currentAccess().recording))
+            precondition(checks == beforeScreen + 1 && screen.stringValue == status(screenName,true))
+            precondition(permissions.currentAccess().recording == true && ax.stringValue == "—" && parent.attachedSheet === sheet)
+
+            result = .failure(NSError(domain:SCStreamErrorDomain, code:SCStreamError.Code.userDeclined.rawValue))
+            _ = NSApp.sendAction(screenRefresh.action!, to: screenRefresh.target, from: screenRefresh)
+            settle()
+            precondition(permissions.currentAccess().recording == false && screen.stringValue == status(screenName,false))
+            result = .success(())
+            NotificationCenter.default.post(name:NSApplication.didBecomeActiveNotification, object:NSApp)
+            settle()
+            precondition(permissions.currentAccess().recording == true && screen.stringValue == status(screenName,true),
+                         "Returning from Settings must see grants without a preflight change")
+
+            result = .failure(NSError(domain:NSURLErrorDomain, code:NSURLErrorTimedOut))
+            _ = NSApp.sendAction(screenRefresh.action!, to: screenRefresh.target, from: screenRefresh)
+            settle()
+            pump(1.2)
+            precondition(screen.stringValue == screenName + " · " + t("检测失败","Check failed"))
+            result = .success(())
+            preflight = true
+            pump(1.2)
+            settle()
+            precondition(permissions.currentAccess().recording == true && screen.stringValue == status(screenName,true))
             buttons.first { $0.title == t("完成","Done") }!.performClick(nil)
             pump(0.3)
             precondition(parent.attachedSheet == nil)
