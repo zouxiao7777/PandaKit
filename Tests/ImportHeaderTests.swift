@@ -107,6 +107,16 @@ import WebKit
             $('cancelParams').click(); test($('count').value==='4' && $('countRange').value==='4' &&
               $('gap').value==='0' && !$('auto').checked && $('cancelParams').hidden,'cancel all fields');
             $('pickMode').click(); $('pickScope').value='local'; $('pickScope').onchange();
+            const tab=(target,opts={})=>target.dispatchEvent(new KeyboardEvent('keydown',{
+              key:'Tab',bubbles:true,cancelable:true,...opts
+            }));
+            canvas.focus();
+            test($('pickShortcut').textContent.includes('Tab') && !tab(canvas) && !picking,'Tab switches to browse');
+            test(!tab(canvas,{repeat:true}) && !picking,'held Tab only switches once');
+            test(tab(canvas,{shiftKey:true}) && !picking,'Shift-Tab can navigate');
+            $('count').focus(); test(tab($('count')) && !picking,'Tab in a form field navigates');
+            canvas.focus(); test(!tab(canvas) && picking,'Tab resumes picking');
+            test(pickOperation({shiftKey:true})==='subtract' && pickOperation({metaKey:true})==='toggle','selection modifiers');
             const values=()=>[$('precisionValue').value,$('boundaryValue').value].join(',');
             const visible=id=>$(id).getClientRects().length>0;
             const faces=()=>{hover(0);return [...stage.highlight.faces].join(',')};
@@ -121,7 +131,7 @@ import WebKit
             test(method.tagName==='SELECT' && method.value==='color' &&
               [...method.options].map(o=>o.value).join(',')==='color,boundary,brush' &&
               method.labels[0].textContent==='Selection method' && shortcutBelow('precision') &&
-              !visible('boundary') && !visible('brushDiameter') && $('pickRangeShortcut').textContent.includes('Option') &&
+              !visible('boundary') && !visible('brushDiameter') && $('pickRangeShortcut').textContent.includes('⌘') &&
               scale('precision')==='Fine/Broad' && scale('boundary')==='Strict/Smooth' &&
               scale('brushDiameter')==='Small/Large','English selection methods, scales and shortcut');
             await receive({type:'language',en:false});
@@ -157,26 +167,27 @@ import WebKit
               return !tip.hidden && tip.value.includes(t(id)) && tip.value.endsWith(value) &&
                 Math.abs(r.x-x)<20 && Math.abs(r.y-y)<12;
             };
-            wheel(64,0,{altKey:true});
+            wheel(64,0,{metaKey:true});
+            test(!adjustWheel({altKey:true},0,-32) && !adjustWheel({ctrlKey:true},0,-32), 'Option and Control leave Mac sliders alone');
             test(values()==='31,1' && !visible('wheelValue'),'horizontal scroll leaves color mode alone');
-            wheel(0,-64,{altKey:true});
+            wheel(0,-64,{metaKey:true});
             test(values()==='33,1' && feedback('precision','33') && camera()===oldCamera,
-              'Option scroll up increases color tolerance at the cursor');
-            wheel(0,32,{altKey:true});
-            test(values()==='32,1' && feedback('precision','32'),'Option scroll down reduces color tolerance');
+              'Command scroll up increases color tolerance at the cursor');
+            wheel(0,32,{metaKey:true});
+            test(values()==='32,1' && feedback('precision','32'),'Command scroll down reduces color tolerance');
             const clampWheel=(id,max)=>{
-              change(id,2); wheel(0,160,{altKey:true}); test($(id).value==='1','lower limit '+id);
-              change(id,max-1); wheel(0,-160,{altKey:true}); test($(id).valueAsNumber===max,'upper limit '+id);
+              change(id,2); wheel(0,160,{metaKey:true}); test($(id).value==='1','lower limit '+id);
+              change(id,max-1); wheel(0,-160,{metaKey:true}); test($(id).valueAsNumber===max,'upper limit '+id);
             };
             clampWheel('precision',100);
             selectMethod('boundary');
-            wheel(-64,0,{altKey:true});
+            wheel(-64,0,{metaKey:true});
             test(values()==='100,1' && !visible('wheelValue'),'horizontal scroll leaves boundary mode alone');
-            wheel(2,-96,{altKey:true});
+            wheel(2,-96,{metaKey:true});
             test(values()==='100,4' && feedback('boundary','4') && camera()===oldCamera,
-              'Option scroll up smooths boundary at the cursor');
-            wheel(0,32,{altKey:true});
-            test(values()==='100,3' && feedback('boundary','3'),'Option scroll down tightens boundary');
+              'Command scroll up smooths boundary at the cursor');
+            wheel(0,32,{metaKey:true});
+            test(values()==='100,3' && feedback('boundary','3'),'Command scroll down tightens boundary');
             clampWheel('boundary',100);
             change('boundary',1);
             wheel(0,-32,{shiftKey:true});
@@ -221,8 +232,8 @@ import WebKit
               $('regionCount').value.startsWith('0 '),'brush controls and empty count');
             clampWheel('brushDiameter',500);
             change('brushDiameter',2);
-            wheel(0,-64,{altKey:true}); test($('brushDiameter').value==='4','Option scroll up grows brush');
-            wheel(0,32,{altKey:true}); test($('brushDiameter').value==='3','Option scroll down shrinks brush');
+            wheel(0,-64,{metaKey:true}); test($('brushDiameter').value==='4','Command scroll up grows brush');
+            wheel(0,32,{metaKey:true}); test($('brushDiameter').value==='3','Command scroll down shrinks brush');
             stage.az=-Math.PI/2; stage.el=Math.PI/2; stage.zoom=1; stage.pan=[0,0]; stage.render(false);
             const hit=(x,y)=>{
               const box=canvas.getBoundingClientRect(), pw=box.width/stage.panes.length;
@@ -242,7 +253,7 @@ import WebKit
             test(draft?.size===2 && draft.parts.length===1 && $('regionCount').value.startsWith('2 '),'one stroke with two islands');
             $('undoPick').click(); test(!draft.size && $('regionCount').value.startsWith('0 '),'undo whole stroke');
             $('redoPick').click(); test(draft.size===2 && $('regionCount').value.startsWith('2 '),'redo islands');
-            brushStart(0,{...left,button:2}); brushEnd(false);
+            brushStart(0,{...left,shiftKey:true}); brushEnd(false);
             test(draft.size===1 && draft.covered[2] && $('regionCount').value.startsWith('1 '),'erase contact only');
             $('browseMode').click(); test(!stage.brushCursor && !visible('selectedRegions'),'browse hides brush');
             $('pickMode').click(); test(draft.size===1 && visible('selectedRegions'),'resume brush selection');

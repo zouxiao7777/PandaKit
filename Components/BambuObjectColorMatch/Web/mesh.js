@@ -182,21 +182,22 @@ class MeshPreview {
       if (drag) { drag.x = event.clientX; drag.y = event.clientY }
     }
     canvas.onpointerdown = (e) => {
-      if (drag) return
+      if (drag || e.button < 0 || e.button > 2) return
+      canvas.focus({preventScroll:true})
       this.pointer = {clientX:e.clientX, clientY:e.clientY}
-      const brushInput = (e.button === 0 || e.button === 2) && picker?.brushEnabled?.()
+      const brushInput = e.button === 0 && picker?.brushEnabled?.()
       const firstFace = brushInput ? this.pick(e) : -1
       drag = {
         pointer: e.pointerId,
         brush: firstFace >= 0,
-        clickPick: !brushInput,
+        clickPick: e.button === 0 && !brushInput,
         x: e.clientX,
         y: e.clientY,
         x0: e.clientX,
         y0: e.clientY,
         button: e.button,
         moved: false,
-        pan: e.shiftKey || e.button !== 0,
+        pan: e.button === 1 || (e.button === 2 && e.shiftKey),
       }
       canvas.setPointerCapture(e.pointerId)
       if (drag.brush) {
@@ -223,8 +224,7 @@ class MeshPreview {
       if (drag.pan) {
         this.panByPixels(dx, dy)
       } else {
-        this.az -= dx * 0.009
-        this.el = Math.max(-1.55, Math.min(1.55, this.el + dy * 0.009))
+        this.orbitByPixels(dx, dy)
       }
       this.draw()
     }
@@ -240,8 +240,8 @@ class MeshPreview {
       if (drag.clickPick && drag.button === e.button && !drag.moved &&
           Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) <= 4 && this.ranges.length) {
         if (picker && !picker.enabled()) {
-          if (e.button === 0) picker.browsePick?.(this.pick(e), e)
-        } else if (picker ? e.button === 0 || e.button === 2 : !drag.pan) {
+          picker.browsePick?.(this.pick(e), e)
+        } else {
           onPick(this.pick(e), e)
         }
       }
@@ -259,15 +259,16 @@ class MeshPreview {
     canvas.onpointerleave = () => this.clearHover()
     canvas.oncontextmenu = (e) => e.preventDefault()
     let pinchScale = null
-    bindPreviewScroll(canvas, (event, pan, dx, dy) => {
+    bindPreviewScroll(canvas, (event, trackpad, dx, dy) => {
       if (pinchScale !== null) return
       this.pointer = {clientX: event.clientX, clientY: event.clientY}
       if (picker?.adjustWheel?.(event, dx, dy)) return
-      if (!pan) {
+      if (!trackpad) {
         this.changeZoom(Math.exp(-Math.max(-100, Math.min(100, dy)) * 0.008), event)
         return
       }
-      this.panByPixels(-dx, -dy)
+      if (event.shiftKey) this.panByPixels(-dx, -dy)
+      else this.orbitByPixels(-dx, -dy)
       this.queueHover()
       this.draw()
     })
@@ -312,6 +313,10 @@ class MeshPreview {
     this.browseFilter = row
     this.browseOwnerOnly = ownerOnly
     this.draw()
+  }
+  orbitByPixels(dx, dy) {
+    this.az -= dx * 0.009
+    this.el = Math.max(-1.55, Math.min(1.55, this.el + dy * 0.009))
   }
   panByPixels(dx, dy) {
     const size = Math.min(this.canvas.clientWidth / this.panes.length, this.canvas.clientHeight)

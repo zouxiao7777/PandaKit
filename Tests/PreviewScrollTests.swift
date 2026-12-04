@@ -64,7 +64,7 @@ private final class PreviewScrollInput: NSEvent {
               const picker = {
                 enabled: () => true, hover: () => {},
                 adjustWheel(event, dx, dy) {
-                  if (!event.shiftKey && !event.altKey) return false
+                  if (!event.metaKey && !event.altKey) return false
                   adjustments.push([event.shiftKey, event.altKey, event.ctrlKey, event.metaKey, dx, dy])
                   return true
                 }
@@ -95,7 +95,8 @@ private final class PreviewScrollInput: NSEvent {
         )
       }
       let object = isMesh ? "subject" : "viewer"
-      let query = "[NAME.zoom,...NAME.pan]".replacingOccurrences(of: "NAME", with: object)
+      let angles = isMesh ? ",NAME.az,NAME.el" : ""
+      let query = ("[NAME.zoom,...NAME.pan" + angles + "]").replacingOccurrences(of: "NAME", with: object)
       func state() async throws -> [Double] { try await web.evaluateJavaScript(query) as! [Double] }
       let e = PreviewScrollInput()
       let start = try await state()
@@ -107,26 +108,33 @@ private final class PreviewScrollInput: NSEvent {
       window.onPreviewScroll!(e)
       let track = try await state()
       precondition(
-        track[0] == wheel[0] && track[2] != wheel[2], "two-finger vertical scroll must pan")
+        track[0] == wheel[0] && (isMesh ? track[4] != wheel[4] && track[2] == wheel[2] : track[2] != wheel[2]), "two-finger navigation")
+      if isMesh {
+        e.flags = .shift
+        window.onPreviewScroll!(e)
+        let panned = try await state()
+        precondition(panned[2] != track[2] && panned[4] == track[4], "Shift and two fingers pan")
+        e.flags = []
+      }
       e.scrollPhase = []
       e.momentum = .changed
       window.onPreviewScroll!(e)
       let coast = try await state()
-      precondition(coast[0] == track[0] && coast[2] != track[2], "momentum must pan")
+      precondition(coast[0] == track[0] && (isMesh ? coast[4] != track[4] : coast[2] != track[2]), "momentum continues the gesture")
       e.momentum = []
       window.onPreviewScroll!(e)
       let smooth = try await state()
       precondition(smooth[0] > coast[0], "phase-less high-resolution wheel must zoom")
       if isMesh {
         e.horizontal = 6
-        for flags: NSEvent.ModifierFlags in [.shift, .option, [.shift, .option], [.option, .control], [.option, .command]] {
+        for flags: NSEvent.ModifierFlags in [.command, .option, [.shift, .option], [.option, .control], [.option, .command]] {
           e.flags = flags
           window.onPreviewScroll!(e)
           let modified = try await state()
           precondition(modified == smooth, "picker-consumed wheel must keep the camera still")
         }
         let forwarded = try await web.evaluateJavaScript("JSON.stringify(adjustments)") as! String
-        precondition(forwarded == "[[true,false,false,false,-6,-2],[false,true,false,false,-6,-2],[true,true,false,false,-6,-2],[false,true,true,false,-6,-2],[false,true,false,true,-6,-2]]",
+        precondition(forwarded == "[[false,false,false,true,-6,-2],[false,true,false,false,-6,-2],[true,true,false,false,-6,-2],[false,true,true,false,-6,-2],[false,true,false,true,-6,-2]]",
                      "native wheel axes and modifiers must reach the picker")
       }
       let target = isMesh ? "document.querySelector('canvas')" : "stage"
@@ -255,7 +263,7 @@ private final class PreviewScrollInput: NSEvent {
         gesture(1)
         const az = subject.az, panX = subject.pan[0]
         gesture(0, {}, 16)
-        gesture(2, {}, 16)
+        gesture(2, {shiftKey:true}, 16)
         const browsePicks = []
         picker.browsePick = (face, event) => browsePicks.push([face, event.button, event.altKey])
         picker.enabled = () => false
@@ -268,19 +276,19 @@ private final class PreviewScrollInput: NSEvent {
             browsePicks[0][1] !== 0 || !browsePicks[0][2])
           throw Error('unexpected browse picks ' + JSON.stringify(browsePicks))
         if (picks.some(([face]) => face < 0) ||
-            JSON.stringify(picks.map(pick => pick.slice(1))) !== '[[0,true,false],[2,false,true]]')
+            JSON.stringify(picks.map(pick => pick.slice(1))) !== '[[0,true,false]]')
           throw Error('unexpected click picks ' + JSON.stringify(picks))
         if (az === subject.az || panX === subject.pan[0]) throw Error('drag did not orbit and pan')
 
         // In brush mode the initial surface hit owns the gesture, including across the silhouette.
         picker.enabled = picker.brushEnabled = () => true
         const strokes = []
-        picker.brushStart = (face, event) => strokes.push(['start', face, event.button, event.metaKey])
+        picker.brushStart = (face, event) => strokes.push(['start', face, event.button, event.metaKey || event.shiftKey])
         picker.brushMove = face => strokes.push(['move', face])
         picker.brushEnd = cancelled => strokes.push(['end', cancelled])
         const blank = rect.left + 1
         const faceAt = x => subject.pick({clientX:x, clientY:y})
-        for (const [button, modifiers, shouldPan] of [[0, {}, false], [2, {}, true], [0, {shiftKey:true}, true]]) {
+        for (const [button, modifiers, shouldPan] of [[0, {}, false], [2, {}, false], [2, {shiftKey:true}, true], [1, {}, true]]) {
           subject.reset()
           if (faceAt(blank) >= 0 || faceAt(center) < 0) throw Error('bad silhouette fixture')
           const az = subject.az, panX = subject.pan[0]
@@ -296,9 +304,17 @@ private final class PreviewScrollInput: NSEvent {
         gesture(0, {}, 1, edge - 1)
         if (picks.length !== pickCount || strokes.length) throw Error('short background drag selected a face')
 
+        for (const [button,mods,pan] of [[2,{},false],[2,{shiftKey:true},true],[1,{},true]]) {
+          const az = subject.az, x = subject.pan[0]
+          gesture(button, mods, 16)
+          if ((subject.az !== az) === pan || (subject.pan[0] !== x) !== pan || strokes.length)
+            throw Error('wrong camera action or brush stroke on model')
+        }
+        subject.reset()
         const brushAz = subject.az, brushPanX = subject.pan[0]
-        for (const button of [0, 2]) {
-          fire('pointerdown', center, button, {metaKey:true})
+        for (const mods of [{metaKey:true},{shiftKey:true}]) {
+          const button = 0
+          fire('pointerdown', center, button, mods)
           fire('pointermove', blank, button)
           fire('pointermove', center, button)
           fire('pointerup', center, button)

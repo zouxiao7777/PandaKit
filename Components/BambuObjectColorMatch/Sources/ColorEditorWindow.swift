@@ -123,7 +123,6 @@ enum Entry {
 final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegate {
   var showDependencies: (() -> Void)?
   private var canvasLookup: Task<Void, Never>?
-  private var modeShortcut: PreviewModeShortcut?
   var root = files.temporaryDirectory.appendingPathComponent(
     "bambu-object-color-" + UUID().uuidString)
   let queue = DispatchQueue(label: "local.bambu.object.colors", qos: .userInitiated)
@@ -184,7 +183,6 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     landing.isHidden = true
     landing.select = { [weak self] url in self?.route(.source(url, self?.landingPID, self?.landingIdentity)) }
     landing.resume = { [weak self] in self?.hideLanding() }
-    modeShortcut = PreviewModeShortcut(window:window, web:web)
     window.delegate = self
     window.title = t("对象配色", "Object Color Match")
     window.positionOnOpen(maximized: true)
@@ -310,7 +308,6 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
   }
   func shutdown() {
     canvasLookup?.cancel()
-    modeShortcut = nil
     web?.configuration.userContentController.removeScriptMessageHandler(forName: "host")
     ticket = UUID()
     colors.modelKey = UUID()
