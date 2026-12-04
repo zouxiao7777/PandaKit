@@ -116,14 +116,15 @@ def bake(mesh, matrix, suffix, total):
         if suffix not in (".glb", ".gltf"):
             values = linear(values)
         tint = values[faces]
-    indices = np.arange(len(faces)) if len(base.shape) == 2 and len(base) > 1 else np.zeros(len(faces), int)
+    base = base.reshape(-1, 3)
+    indices = np.arange(len(faces)) if len(base) > 1 else np.zeros(len(faces), int)
     if uv is not None or tint is not None:
         budget = 180000 * len(faces) // total
         for _ in range(8):
             if len(faces) * 4 > budget:
                 break
             verts, faces, uv, tint, indices = subdivide(verts, faces, uv, tint, indices)
-    rgb = base.reshape(-1, 3)[indices]
+    rgb = base[indices]
     if uv is not None:
         pixels = np.asarray(image.convert("RGB"))
         h, w = pixels.shape[:2]

@@ -1,4 +1,5 @@
 """Portable model reader and textured Studio project round trip."""
+import os
 import json
 from pathlib import Path
 import subprocess
@@ -10,7 +11,7 @@ import numpy as np
 from PIL import Image
 import trimesh
 
-ENGINE = Path(__file__).resolve().parents[1] / "Engine"
+ENGINE = Path(os.environ.get("PANDAKIT_ENGINE_DIR", Path(__file__).resolve().parents[1] / "Engine"))
 sys.path.insert(0, str(ENGINE))
 import builtin_model
 
@@ -62,6 +63,24 @@ class PortableReader(unittest.TestCase):
         catalog = match.read_json(restored / "catalog.json")
         project.extract(archive, catalog["objects"][0]["id"], restored, regions=False)
         np.testing.assert_array_equal(np.fromfile(restored / "slots.bin", "u1"), np.where(top, 2, 1))
+
+    def test_gltf_texture_and_linear_material_factor(self):
+        image = Image.new("RGB", (1, 2))
+        image.putdata([(128, 0, 0), (0, 0, 255)])
+        mat = trimesh.visual.material.PBRMaterial(baseColorTexture=image,
+                                                  baseColorFactor=[1., 1., .5, 1.])
+        visual = trimesh.visual.TextureVisuals(uv=[[0, 0], [1, 0], [0, 1]], material=mat)
+        triangle = trimesh.Trimesh(vertices=[[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+                                   faces=[[0, 1, 2]], visual=visual, process=False)
+        for ext in ("gltf", "glb"):
+            source = self.root / ("painted." + ext)
+            trimesh.Scene(triangle).export(source)
+            builtin_model.extract(source, self.mesh)
+            v = np.fromfile(self.mesh / "vertices.bin", "<f4").reshape(-1, 3)
+            f = np.fromfile(self.mesh / "faces.bin", "<u4").reshape(-1, 3)
+            rgb = np.fromfile(self.mesh / "rgb.bin", "u1").reshape(-1, 3)
+            expected = np.where(v[f, 2].mean(axis=1)[:, None] >= .5, [128, 0, 0], [0, 0, 188])
+            np.testing.assert_array_equal(rgb, expected)
 
     def test_gltf_instances(self):
         scene = trimesh.Scene()
