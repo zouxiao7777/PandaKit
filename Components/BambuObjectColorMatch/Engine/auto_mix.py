@@ -43,9 +43,10 @@ def match_objects(source, out, studio, current, current_rows, req):
     expanded = kit_added or bool(physical)
     rows = palette_items(base, out, studio, baseline_rows, remap) if expanded else baseline_rows
     allowed = req["enabled"]
-    table = catalog(studio) if allowed else {}
-    scope = "palette" if req.get("kit") or req.get("scope") == "palette" else "all"
-    search = RecipeSearch(rows, table, scope) if allowed else None
+    rematch = req.get("rematch", not (req.get("kit") or req.get("manual") or physical))
+    table = catalog(studio) if allowed and (rematch or req.get("manual")) else {}
+    scope = "palette" if req.get("scope") == "palette" else "all"
+    search = RecipeSearch(rows, table, scope) if allowed and rematch else None
     targets = req["targets"]
     goals = lab([target["hex"] for target in targets])
     slots = [row["id"] for row in rows if not row["support"] and (allowed or not row["mixed"])]
@@ -73,6 +74,23 @@ def match_objects(source, out, studio, current, current_rows, req):
             known[key] = len(rows) + len(virtual)
         return known[key]
 
+    def keep_slot(old):
+        if old in remap:
+            return remap[old]
+        row = current_rows[old-1]
+        parts = [remap[int(v)] for v in row["components"].split(",")]
+        weights = [round(100*float(v)) for v in row["ratios"].split(",")]
+        slot = assign_recipe(parts, weights, row["hex"])
+        if slot is None:
+            raise ValueError("项目已达混色数量上限。 / Mixed filament limit reached.")
+        return slot
+
+    # Adding bases, choosing a slot or editing one recipe keeps the other recipes
+    # available in the picker, even if currently unassigned.
+    if allowed and not rematch:
+        for row in current_rows[size:]:
+            keep_slot(row["id"])
+
     mapping = [0] * len(targets)
     locked = [False] * len(targets)
     manual = req.get("manual")
@@ -96,18 +114,12 @@ def match_objects(source, out, studio, current, current_rows, req):
         if old == 0:  # Explicitly cleared row.
             locked[i] = True
         elif 1 <= old <= len(current_rows) and (allowed or target.get("protect") or not current_rows[old-1]["mixed"]):
-            if old in remap:
-                mapping[i] = remap[old]
-            else:
-                row = current_rows[old-1]
-                parts = [remap[int(v)] for v in row["components"].split(",")]
-                weights = [round(100*float(v)) for v in row["ratios"].split(",")]
-                mapping[i] = assign_recipe(parts, weights, row["hex"])
-            locked[i] = mapping[i] is not None
+            mapping[i] = keep_slot(old)
+            locked[i] = True
 
     deferred = []
     for i in sorted(range(len(targets)), key=lambda n: -targets[n].get("area", 0)):
-        if locked[i] or not slots:
+        if locked[i] or not slots or (allowed and not rematch):
             continue
         distances = delta_e(goals[i], slot_labs)
         best = int(np.argmin(distances))
@@ -138,7 +150,9 @@ def match_objects(source, out, studio, current, current_rows, req):
     elif any(s and rows[s-1]["mixed"] for s in mapping):
         config = dict(base, enable_mixed_color_sublayer="1")
     derived = config != base
-    pinned = [hold and "keep" not in target for hold, target in zip(locked, targets)]
+    edited_index = (manual or physical or {}).get("index")
+    pinned = [hold and (i == edited_index or "pinned" in target)
+              for i, (hold, target) in enumerate(zip(locked, targets))]
     reply = dict(mapping=mapping, pinned=pinned, scope=scope, derived=derived, kitAdded=kit_added,
                  filamentAdded=bool(physical), changed=config != current or expanded or (derived != saved_base.exists()))
     if reply["changed"]:

@@ -32,23 +32,20 @@ func run(_ exe: URL, _ args: [String]) throws -> Data {
   }
   return data
 }
+struct MissingBlender: LocalizedError {
+  var errorDescription: String? {
+    "配色需要 Blender，可在「依赖检查」中安装。 / Coloring requires Blender. Open Dependency check to install it."
+  }
+}
+
 struct Engine {
   let blender: URL, python: URL, scripts: URL
   init() throws {
-    let url =
-      NSWorkspace.shared.urlForApplication(withBundleIdentifier: "org.blenderfoundation.blender")
-      ?? URL(fileURLWithPath: "/Applications/Blender.app")
-    blender = url.appendingPathComponent("Contents/MacOS/Blender")
-    let versions = children(url.appendingPathComponent("Contents/Resources")).sorted {
-      $0.lastPathComponent > $1.lastPathComponent
+    guard let runtime = BlenderRuntime.installed() else {
+      throw MissingBlender()
     }
-    guard files.isExecutableFile(atPath: blender.path),
-      let py = versions.flatMap({ children($0.appendingPathComponent("python/bin")) }).first(
-        where: {
-          $0.lastPathComponent.hasPrefix("python3") && files.isExecutableFile(atPath: $0.path)
-        })
-    else { throw Failure("需要 Blender 及其内置 Python / Blender with bundled Python is required.") }
-    python = py
+    blender = runtime.executable
+    python = runtime.python
     scripts = Bundle.main.resourceURL!.appendingPathComponent("Engine")
   }
   func perform(_ args: [String]) throws {
@@ -114,6 +111,7 @@ enum Entry {
 }
 
 final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegate {
+  var showDependencies: (() -> Void)?
   private var canvasLookup: Task<Void, Never>?
   private var modeShortcut: PreviewModeShortcut?
   var root = files.temporaryDirectory.appendingPathComponent(
@@ -398,7 +396,10 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
         }
       } catch {
         DispatchQueue.main.async {
-          if self.ticket == key { self.send("error", ["channel": "model", "message": error.localizedDescription]) }
+          if self.ticket == key {
+            self.send("error", ["channel": "model", "message": error.localizedDescription])
+            if error is MissingBlender { self.showDependencies?() }
+          }
         }
       }
     }

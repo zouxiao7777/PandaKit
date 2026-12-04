@@ -13,6 +13,11 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
     private var printCheck: PrintCheckWindow?
     private let home = ProjectHome()
     private var updates: PandaKitUpdates?
+    private lazy var dependencies: BlenderDependencies = {
+        let panel = BlenderDependencies()
+        panel.statusChanged = { [weak self] in self?.home.refreshDependencies() }
+        return panel
+    }()
     private let editor = ColorEditorWindow()
     private var routedAtLaunch = false
     private let autoSave = AutoSave()
@@ -47,6 +52,9 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
         }
         home.checkUpdates = { [weak self] in self?.startUpdates(); self?.updates?.updater.checkForUpdates() }
         refreshMenu()
+        home.showDependencies = { [weak self] in guard let self else { return }; dependencies.show(english:english) }
+        editor.showDependencies = home.showDependencies
+        home.beforeColorTool = { [weak self] action in self?.withBlender(action) }
         home.selectLanguage = { [weak self] in self?.setInterfaceLanguage($0) }
         home.showAbout = { [weak self] in self?.showAbout() }
         home.invoke = { [weak self] tool, project in self?.open(tool, studio: project?.pid, object: nil, identity: project?.identity) }
@@ -214,7 +222,11 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
         home.show(english: english, preferred: studio)
     }
     @objc private func openStudioFile() { showHome(); home.openFile() }
-    @objc private func openColorFile() { editor.show(.projectPanel,studio:nil) }
+    private func withBlender(_ action: @escaping () -> Void) {
+        if BlenderRuntime.installed() != nil { action() }
+        else { dependencies.show(english:english, then:action) }
+    }
+    @objc private func openColorFile() { withBlender { self.editor.show(.projectPanel,studio:nil) } }
 
     private func refreshLanguage() {
         if status != nil { refreshMenu() }
@@ -316,7 +328,8 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
             if url.pathExtension.lowercased() == "3mf" {
                 showHome();home.openProject(url)
             } else if modelExtensions.contains(url.pathExtension.lowercased()) {
-                editor.show(.source(url),studio:currentStudio())
+                let studio = currentStudio()
+                withBlender { self.editor.show(.source(url),studio:studio) }
             }
             return
         }
@@ -351,6 +364,10 @@ func pandaKitMark(side: CGFloat) -> NSImage? {
         }
         if tool == .check {
             showPrintCheck(studio: studio)
+            return
+        }
+        guard BlenderRuntime.installed() != nil else {
+            dependencies.show(english:english) { self.open(tool,studio:studio,object:object,target:target,identity:identity) }
             return
         }
         if tool == .importModel {

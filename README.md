@@ -1,8 +1,8 @@
 # PandaKit
 
-[English](README.en.md) · [安装与更新](#install) · [Bambu Studio 服务菜单](#studio-services) · [macOS 0.8.61 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.61/PandaKit-0.8.61-macOS-arm64.dmg) · [Windows 0.8.61 x64 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.61/PandaKit-0.8.61-Windows-x64-Setup.exe) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
+[English](README.en.md) · [安装与更新](#install) · [Bambu Studio 服务菜单](#studio-services) · [macOS 0.8.62 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.62/PandaKit-0.8.62-macOS-arm64.dmg) · [Windows 0.8.62 x64 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.62/PandaKit-0.8.62-Windows-x64-Setup.exe) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
 
-Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安装包，从开始菜单打开 PandaKit。Windows 0.8.61 支持模型配色、3MF 对象编辑、打印配色核对和 Studio 项目自动保存。核对后如需改槽，在 Studio 发送窗口中操作。下文按 macOS 0.8.61 的界面介绍。[Windows 安装与使用](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.61/Windows/README.md) · [Windows 发布说明与校验值](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.61)
+Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安装包，从开始菜单打开 PandaKit。Windows 0.8.62 支持模型配色、3MF 对象编辑、打印配色核对和 Studio 项目自动保存。核对后如需改槽，在 Studio 发送窗口中操作。下文按 macOS 0.8.62 的界面介绍。[Windows 安装与使用](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.62/Windows/README.md) · [Windows 发布说明与校验值](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.62)
 
 > 🐼「我从小的梦想就是拍张彩色照片」
 
@@ -25,8 +25,10 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 <a id="install"></a>
 ## 安装、更新与工作台
 
-1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，下载并打开 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[下载 PandaKit-0.8.61-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.61/PandaKit-0.8.61-macOS-arm64.dmg) · [v0.8.61 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.61)
-2. 此版本使用临时签名，未经 Apple 公证。macOS 首次打开可能提示无法验证开发者。辅助功能用于操作 Studio 的保存和槽位选择，录屏用于读取发送窗口的耗材卡与画布选区。在工作台点 **添加系统授权**，可分别查看两项权限，红色的「未授权」表示该项还需在 macOS 系统设置中开启。从系统设置返回后，点 **刷新** 可重新检查两项权限，并同步工作台状态。两项都开启后，工作台按钮显示 **已完成系统授权**。更新后，macOS 可能要求重新授权。
+1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，下载并打开 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[下载 PandaKit-0.8.62-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.62/PandaKit-0.8.62-macOS-arm64.dmg) · [v0.8.62 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.62)
+   安装器会先检测可用的 Blender 4.5 或更高版本。缺少时，安装界面提供默认勾选的 **同时安装 Blender**。点安装后会从 Blender 官方下载并校验安装包。也可以取消勾选，之后在首页底部点击红色的 **依赖检查 · 缺少 Blender** 补装。安装成功会自动更新状态。Mac 的导入配色、对象配色需要 Blender；Windows 的 3MF/AMF 配色、两端的自动保存和打印配色核对可独立使用。
+
+2. 此版本使用临时签名，未经 Apple 公证。macOS 首次打开可能提示无法验证开发者。辅助功能用于操作 Studio 的保存和槽位选择，录屏用于读取发送窗口的耗材卡与画布选区。在工作台点 **添加系统授权**，可分别查看两项权限，红色的「未授权」表示该项还需在 macOS 系统设置中开启。从系统设置返回后，点对应权限那一行的 **刷新** 可重新检查该项权限，并同步工作台状态。两项都开启后，工作台按钮显示 **已完成系统授权**。更新后，macOS 可能要求重新授权。
 3. **0.8.44 起**可在工作台左下角点 **检查更新**，也可在应用菜单的 **软件更新** 中开启自动下载与安装。**0.8.45 起**，旁边的 **下载源** 默认先连 GitHub，连接失败时依次尝试 `gh-proxy.com` 和 `ghproxy.net`，也可手动指定。Sparkle 会验证更新清单与更新包的签名。[正式版更新订阅](Updates/stable.xml)
 4. 打开 **PandaKit 工作台**，选择正在运行的 Studio 项目、最近 10 个项目或磁盘上的 3MF。也可以新建空白项目。圆形箭头刷新列表，Studio 图标打开所选文件或切回对应窗口。地球仪切换简体中文和 English。同名项目可用进程号区分。从工作台或 Studio 打开工具，都会回到同一个 PandaKit 实例。
 
@@ -39,7 +41,7 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 <a id="import"></a>
 ## 从带贴图的 OBJ 开始
 
-1. 安装带内置 Python 的 macOS 桌面版 Blender。打开 **导入并配色**，将 OBJ 拖入窗口或点 **选择文件**。本例把 `吃西瓜的熊猫-原模型.obj`、它引用的 `.mtl` 与 `熊猫3d模型_basecolor.jpg` 放在同一目录。换用自己的模型时，保持 MTL 中的贴图相对路径有效。
+1. 在工作台底部的 **依赖检查** 确认已检测到 Blender。打开 **导入并配色**，将 OBJ 拖入窗口或点 **选择文件**。本例把 `吃西瓜的熊猫-原模型.obj`、它引用的 `.mtl` 与 `熊猫3d模型_basecolor.jpg` 放在同一目录。换用自己的模型时，保持 MTL 中的贴图相对路径有效。
 2. 导入后，左上角显示源文件名和路径，点 **更换模型** 可换文件。在 **目标项目** 中可切换运行中的 Studio 项目，列表显示 **已保存** 或 **未保存**。界面语言在工作台首页切换。
 3. PandaKit 在这份 OBJ 上读到 **1,972,557 个三角面、52,998 种面颜色**。在 **简化颜色** 把 **目标色数** 调为 **8**，点 **应用简化**，观察眼圈、西瓜籽和瓜皮条纹。可用滑块或输入框指定 1–32 色，也可选 **自动色数**。边界平滑度和小色块合并阈值在色数下方。参数与上次应用的值不同时，**应用简化** 变为深色。点 **取消调整** 可恢复上次应用的整组参数。
 4. 拖动模型旋转，鼠标滚轮缩放，触控板双指平移、捏合缩放。各窗格共享视角。可在双图与三图、左右与上下布局间切换，拖动分隔条给模型或列表留出空间。鼠标停在预览中时，轻按 ⌘ 在 **3D 浏览** 和 **选取颜色** 间切换。
@@ -91,7 +93,9 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 <a id="mix"></a>
 ## 调配颜色，导出可编辑的 3MF
 
-打开 **启用混色**，选红瓤那一行，再点 **手动调配**。本次编辑器给出的一个配方是 **5 号黄 45% + 8 号白 15% + 10 号玫红 40%**，显示色为珊瑚色 `#D76E4C`。可以改选两到三种兼容基料、调整比例，再点 **创建并匹配**。**使用官方混色套装** 可按机型载入 PLA Palette 基料。界面颜色用于比较方案，实物还受卷料、光泽和打印设置影响。
+打开 **启用混色** 时，选 **仅启用** 可保留当前分配，再手动选择或创建混色。选 **启用并进行自动匹配** 会用包含混色的候选耗材执行一次自动匹配。**使用官方混色套装** 会补齐官方 PLA Palette 的五种基色；若此前关闭了混色，也会开启并给出同样的选择。
+
+选红瓤那一行，再点 **手动调配**。基料列表用带编号的色块显示耗材。选两种基料时，拖动滑块调整比例；选三种时，在三角图里把点拖向要增加的基料。三个百分比合计为 100%。本例的一个配方是 **5 号黄 45% + 8 号白 15% + 10 号玫红 40%**，预览色为珊瑚色 `#D76E4C`。点 **创建并匹配** 将配方用于选中的颜色对象。
 
 ![瓜瓤红的三基料配方，包括每个耗材编号、比例和珊瑚色结果](Docs/screenshots/panda/mix-zh.webp)
 

@@ -162,7 +162,7 @@ const filamentPicker = (() => {
         if (button.isConnected) button.focus({ preventScroll: true })
       }
       options.push(el)
-      if (actions && f?.mixed && String(id) === select.value) {
+      if (actions?.mix && f?.mixed && String(id) === select.value) {
         const pair = document.createElement('div')
         pair.className = 'fp-mix-option'
         pair.append(el,command(actions.regenerateLabel,actions.mix))
@@ -187,11 +187,15 @@ const filamentPicker = (() => {
     if (actions) {
       const footer = document.createElement('div')
       footer.className = 'fp-actions'
-      footer.append(command(actions.addLabel,actions.add),command(actions.mixLabel,actions.mix))
+      footer.append(command(actions.addLabel,actions.add))
+      if (actions.mix) footer.append(command(actions.mixLabel,actions.mix))
       panel.append(footer)
     }
     if (!options.length) return
-    document.body.append(panel)
+    // A modal dialog lives in the top layer. Keep the popup in the same
+    // focus scope so its options can receive pointer and keyboard events.
+    const host = button.closest('dialog[open]') || document.body
+    host.append(panel)
     const bounds = button.getBoundingClientRect(),
       width = Math.min(innerWidth - 20, select.colorObjects ? 380 : films.length > 5 ? 540 : 320)
     panel.style.width = width + 'px'

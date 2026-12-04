@@ -250,6 +250,116 @@ import WebKit
             return true;
             """, arguments: [:], in: nil, contentWorld: .page)
         precondition(behavior as? Bool == true)
+        // Exercise actual form submissions, row pickers, and delayed native responses.
+        func batchMessages() -> [[String: Any]] {
+            messages.received.filter { $0["action"] as? String == "mix" && $0["op"] as? String == "batch" }
+        }
+        func waitForBatch(_ count: Int) async throws -> [String: Any] {
+            for _ in 0..<100 {
+                let batches = batchMessages()
+                if batches.count == count { return batches[count-1] }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            throw NSError(domain: "Expected exactly \(count) matching requests", code: 1)
+        }
+        func completeBatch(_ batch: [String: Any], _ mapping: [Int], pinned: [Bool]) async throws {
+            let reply: [String: Any] = ["type":"mixResult", "token":batch["token"]!, "mapping":mapping,
+                                        "pinned":pinned, "changed":false, "derived":false]
+            let json = try JSONSerialization.data(withJSONObject: reply)
+            try await check("receive(\(String(decoding: json, as: UTF8.self))); !mixBusy")
+        }
+        try await check("""
+            const sampleFilaments = [
+              {id:1,hex:'#FF0000',name:'Red',mixFamily:'PLA'},
+              {id:2,hex:'#FFFFFF',name:'White',mixFamily:'PLA'},
+              {id:3,hex:'#FFAAAA',name:'Pink',mixed:true,components:'1,2',ratios:'0.5,0.5'}];
+            receive({type:'palette',id:'mix-palette',name:'PLA',items:sampleFilaments});
+            setStep(2);
+            const rowSelect=i=>$('rows').querySelector('tr[data-id="'+i+'"] .material select');
+            const assignSlot=(i,value)=>{const s=rowSelect(i); s.value=value; s.dispatchEvent(new Event('change'))};
+            assignSlot(1,2);
+            const originalMap=String(choices), mixQ=$('enableMixDialog');
+            $('allowMix').click();
+            mixQ.open && ![...rowSelect(0).options].some(o=>o.value==='3') && !rowSelect(0).filamentActions.mix &&
+              mixQ.querySelector('[value="enable"]').textContent==='仅启用' &&
+              mixQ.querySelector('[value="match"]').textContent==='启用并进行自动匹配'
+            """)
+        try await check("mixQ.querySelector('[value=enable]').click(); !mixQ.open")
+        for _ in 0..<100 {
+            if try await web.evaluateJavaScript("$('allowMix').checked") as? Bool == true { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        try await check("""
+            setStep(1); setStep(2);
+            $('allowMix').checked && String(choices)===originalMap && !!rowSelect(0).filamentActions.mix &&
+              [...rowSelect(0).options].some(o=>o.value==='3') && !$('openMix').hidden
+            """)
+        precondition(batchMessages().isEmpty)
+        try await check("$('loadKit').click(); mixBusy && !mixQ.open")
+        let kit = try await waitForBatch(1)
+        let kitTargets = kit["targets"] as! [[String: Any]]
+        precondition(kit["kit"] as? Bool == true && kit["rematch"] as? Bool == false &&
+                     kitTargets[0]["keep"] as? Int == 1 && kitTargets[1]["pinned"] as? Int == 2)
+        try await completeBatch(kit, [1,2], pinned:[false,true])
+        try await check("assignSlot(0,3); mixBusy && !mixQ.open")
+        let selectMix = try await waitForBatch(2)
+        precondition((selectMix["targets"] as! [[String: Any]])[0]["pinned"] as? Int == 3)
+        try await completeBatch(selectMix, [3,2], pinned:[true,true])
+        try await check("$('allowMix').click(); mixBusy && !mixQ.open")
+        let disable = try await waitForBatch(3)
+        precondition(disable["enabled"] as? Bool == false && disable["rematch"] as? Bool == false)
+        try await completeBatch(disable, [1,2], pinned:[false,true])
+        try await check("""
+            const disabledOkay=!$('allowMix').checked && String(choices)===originalMap;
+            $('loadKit').click(); const asked=mixQ.open;
+            mixQ.querySelector('[value=match]').click(); disabledOkay && asked
+            """)
+        let automatic = try await waitForBatch(4)
+        let autoTargets = automatic["targets"] as! [[String: Any]]
+        precondition(automatic["enabled"] as? Bool == true && automatic["kit"] as? Bool == true &&
+                     automatic["rematch"] as? Bool == true && autoTargets[0]["keep"] == nil &&
+                     autoTargets[0]["pinned"] == nil && autoTargets[1]["pinned"] as? Int == 2)
+        try await completeBatch(automatic, [3,2], pinned:[false,true])
+        try await check("""
+            setStep(1); setStep(2); rows(); $('undoObject').click();
+            !$('allowMix').checked && String(choices)===originalMap
+            """)
+        try await check("""
+            $('redoObject').click(); const restoredMode=$('allowMix').checked && choices[0]===3;
+            $('regenerateMix').click(); receive({type:'grouping',count:4}); restoredMode && !mixBusy
+            """)
+        let stale = try await waitForBatch(5)
+        try await completeBatch(stale, [1,1], pinned:[false,false])
+        try await check("choices[0]===3 && choices[1]===2")
+        try await check("""
+            phase=''; selected=0;
+            filaments=[...filaments,{id:4,hex:'#0088AA',name:'Bambu PLA',mixFamily:'PLA'},
+              {id:5,hex:'#AAFFEE',name:'Support',support:true,mixFamily:''}];
+            rows(); $('openMix').click();
+            const pct=selector=>Array.from(document.querySelectorAll(selector),el=>parseInt(el.textContent.split('·')[1]));
+            const mixSlider=$('mixSlider');
+            mixSlider.value=67; mixSlider.dispatchEvent(new Event('input'));
+            $('mixDialog').open && !$('mixPair').hidden && String(pct('#mixPair .mixEnds span'))==='33,67' &&
+              mixSlider.style.getPropertyValue('--mix-left')==='#FF0000'
+            """)
+        try await check("""
+            document.querySelector('#mixParts .fp-trigger').click();
+            const panel=$('mixDialog').querySelector('.fp-panel'), checked=panel.querySelector('[aria-selected=true]');
+            const rect=checked.getBoundingClientRect();
+            String([...panel.querySelectorAll('.fp-option')].map(el=>el.dataset.id))==='1,2,4' &&
+              checked.querySelector('.fp-check').textContent==='✓' &&
+              checked.contains(document.elementFromPoint(rect.x+12,rect.y+12))
+            """)
+        try await check("""
+            panel.querySelector('[data-id="4"]').click(); $('thirdMix').click();
+            const triangle=$('mixTriangle');
+            triangle.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}));
+            const percentages=pct('#mixTriple .mixEnds span,#mixTriple .mixApex');
+            !$('mixTriple').hidden && $('mixPair').hidden && percentages[0]===41 &&
+              percentages.reduce((a,b)=>a+b,0)===100 && Math.min(...percentages)>=10 &&
+              $('mixPoint').style.left!=='' && triangle.getAttribute('aria-label').includes('#4')
+            """)
+        try await check("$('closeMix').click(); !$('mixDialog').open && !document.querySelector('.fp-panel')")
         try await load(object: true)
         try await check("""
             receive({type:'objectProject',name:'First.3mf',path:'/projects/First.3mf'});

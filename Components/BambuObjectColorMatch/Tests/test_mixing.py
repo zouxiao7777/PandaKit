@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 engine = Path(os.environ.get("PANDAKIT_ENGINE_DIR", Path(__file__).resolve().parents[1]/"Engine"))
 sys.path.insert(0, str(engine))
@@ -161,6 +162,35 @@ class MixedFilaments(unittest.TestCase):
         self.assertEqual(json.loads((off/"project.config").read_text()), base)
         self.assertFalse(physical["derived"])
 
+    def test_kit_and_manual_edits_only_touch_requested_assignments(self):
+        targets = [dict(hex="#FF0000", keep=4), dict(hex="#00FF00", pinned=2), dict(hex="#0000FF", keep=0)]
+        with patch("auto_mix.RecipeSearch", side_effect=AssertionError("unexpected recipe search")):
+            first, created = self.perform(self.initial, op="batch", enabled=True, rematch=False, targets=targets,
+                                          manual=dict(index=0, slots=[1, 2], ratios=[40, 60]))
+            mixed_slot = created["mapping"][0]
+            self.assertEqual(created["mapping"], [mixed_slot, 2, 0])
+            self.assertTrue(created["items"][mixed_slot-1]["mixed"])
+            self.assertEqual(created["pinned"], [True, True, False])
+            # The first recipe is no longer assigned. Adding the kit still retains it in the picker.
+            kit, loaded = self.perform(first, op="batch", enabled=True, kit=True, rematch=False,
+                                       targets=targets, scope="all")
+            self.assertEqual(loaded["mapping"], [4, 2, 0])
+            self.assertEqual(loaded["pinned"], [False, True, False])
+            self.assertEqual(loaded["scope"], "all")
+            self.assertEqual(len(loaded["items"]), len(created["items"]) + 5)
+            self.assertEqual(loaded["items"][mixed_slot+4]["hex"], created["items"][mixed_slot-1]["hex"])
+            _, repeated = self.perform(kit, op="batch", enabled=True, kit=True, targets=targets)
+            self.assertEqual(repeated["mapping"], [4, 2, 0])
+            self.assertFalse(repeated["changed"])
+            targets[0] = dict(hex="#FF0000", pinned=mixed_slot+5)
+            _, chosen = self.perform(kit, op="batch", enabled=True, rematch=False, targets=targets)
+            self.assertEqual(chosen["mapping"], [mixed_slot+5, 2, 0])
+            targets.append(dict(hex="#FF0000", pinned=mixed_slot+5, protect=True))
+            _, off = self.perform(kit, op="batch", enabled=False, rematch=False, targets=targets)
+            self.assertFalse(loaded["items"][off["mapping"][0]-1]["mixed"])
+            self.assertEqual(off["mapping"][1:], [2, 0, mixed_slot+5])
+            self.assertEqual(off["pinned"], [False, True, False, True])
+
     def test_auto_without_kit_and_single_base(self):
         _, recommendation = self.perform(self.initial, op="auto", target="#6F240E")
         targets = [{"hex": recommendation["hex"]}, {"hex": "#FAFAF8"}]
@@ -172,7 +202,7 @@ class MixedFilaments(unittest.TestCase):
         _, kit = self.perform(active, op="batch", enabled=True, kit=True,
                                     targets=[dict(targets[0], pinned=slot), targets[1]])
         self.assertTrue(kit["kitAdded"])
-        self.assertEqual(kit["scope"], "palette")
+        self.assertEqual(kit["scope"], "all")
         self.assertEqual(kit["items"][kit["mapping"][0]-1]["hex"], recommendation["hex"])
         cfg = json.loads((self.initial / "project.config").read_text())
         single = self.root/"single.config"

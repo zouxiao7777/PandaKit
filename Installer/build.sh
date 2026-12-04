@@ -17,7 +17,7 @@ info.update(CFBundleName="PandaKit Installer", CFBundleExecutable="PandaKitInsta
 Path(sys.argv[2]).write_bytes(plistlib.dumps(info))
 PY
 ditto -c -k --sequesterRsrc --keepParent "$input" "$dest/Contents/Resources/PandaKit.zip"
-xcrun swiftc -O -target arm64-apple-macos14.0 "$root"/Installer/*.swift "$root/Sources/PandaKitWindow.swift" -o "$dest/Contents/MacOS/PandaKitInstaller"
+xcrun swiftc -O -target arm64-apple-macos14.0 "$root"/Installer/*.swift "$root"/Sources/{PandaKitWindow,BlenderRuntime,BlenderInstallation}.swift -o "$dest/Contents/MacOS/PandaKitInstaller"
 codesign "${signing_options[@]}" "$dest"
 codesign --verify --deep --strict "$dest"
 if [[ -n "${PANDAKIT_SIGN_IDENTITY:-}" ]]; then verify_developer_id "$dest"; fi

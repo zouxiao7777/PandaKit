@@ -12,6 +12,7 @@ final class ProjectHome: NSObject {
     private let sourcePicker = NSPopUpButton(frame: .zero, pullsDown: true)
     private let aboutButton = NSButton()
     private let permissionsButton = NSButton()
+    private let dependenciesButton = NSButton()
     private let languagePicker = NSPopUpButton(frame:.zero,pullsDown:false)
     @MainActor private lazy var permissions: SystemPermissions = {
         let controller=SystemPermissions()
@@ -32,6 +33,8 @@ final class ProjectHome: NSObject {
     private var pendingLaunch: Task<Void, Never>?
     private var opening: Bool { pendingLaunch != nil }
     private(set) var english = false
+    var showDependencies: (() -> Void)?
+    var beforeColorTool: ((@escaping () -> Void) -> Void)?
     var checkUpdates: (() -> Void)?
     var showAbout: (() -> Void)?
     var selectLanguage: ((InterfaceLanguage) -> Void)?
@@ -49,7 +52,7 @@ final class ProjectHome: NSObject {
     }
 
     private func build() {
-        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 372),
+        let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 404),
                          styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
         w.collectionBehavior.insert(.fullScreenNone)
@@ -105,13 +108,15 @@ final class ProjectHome: NSObject {
         section.alignment = .leading
         section.spacing = 7
         section.setCustomSpacing(18, after: row)
-        for button in [permissionsButton,updateButton,aboutButton] {
+        for button in [permissionsButton,dependenciesButton,updateButton,aboutButton] {
             button.isBordered = false
             button.font = .systemFont(ofSize: 12, weight: .medium)
             button.imagePosition = .imageLeading
             button.contentTintColor = .secondaryLabelColor
             button.target = self
         }
+        dependenciesButton.action = #selector(openDependencies)
+        dependenciesButton.image = NSImage(systemSymbolName:"shippingbox",accessibilityDescription:nil)
         permissionsButton.image = NSImage(systemSymbolName:"lock.shield",accessibilityDescription:nil)
         permissionsButton.action = #selector(addPermissions)
         updateButton.image = NSImage(systemSymbolName:"arrow.down.circle",accessibilityDescription:nil)
@@ -137,7 +142,7 @@ final class ProjectHome: NSObject {
         }
         languagePicker.target=self
         languagePicker.action = #selector(changeHomeLanguage)
-        for view: NSView in [brand, section, permissionsButton, languagePicker, updateButton, sourcePicker, aboutButton] {
+        for view: NSView in [brand, section, dependenciesButton, permissionsButton, languagePicker, updateButton, sourcePicker, aboutButton] {
             view.translatesAutoresizingMaskIntoConstraints = false
             backdrop.addSubview(view)
         }
@@ -151,6 +156,8 @@ final class ProjectHome: NSObject {
             reloadButton.widthAnchor.constraint(equalToConstant: 32),
             openButton.widthAnchor.constraint(equalToConstant: 44),
             permissionsButton.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor, constant: 18),
+            dependenciesButton.leadingAnchor.constraint(equalTo:permissionsButton.leadingAnchor),
+            dependenciesButton.bottomAnchor.constraint(equalTo:permissionsButton.topAnchor,constant:-7),
             languagePicker.leadingAnchor.constraint(equalTo: permissionsButton.trailingAnchor, constant: 10),
             languagePicker.centerYAnchor.constraint(equalTo: permissionsButton.centerYAnchor),
             updateButton.leadingAnchor.constraint(equalTo: languagePicker.trailingAnchor,constant:10),
@@ -165,6 +172,7 @@ final class ProjectHome: NSObject {
         let events=NotificationCenter.default
         events.addObserver(self,selector:#selector(refreshPermissionTint),name:NSWindow.didBecomeKeyNotification,object:w)
         events.addObserver(self,selector:#selector(refreshPermissionTint),name:NSApplication.didBecomeActiveNotification,object:NSApp)
+        events.addObserver(self,selector:#selector(refreshDependencies),name:NSWindow.didBecomeKeyNotification,object:w)
         events.addObserver(self,selector:#selector(recordingAccessChanged(_:)),name:.pandaKitRecordingAccess,object:nil)
         w.center()
     }
@@ -214,6 +222,17 @@ final class ProjectHome: NSObject {
         if let window { permissions.show(for:window,english:english) }
     }
 
+    @objc func refreshDependencies() {
+        let installed = BlenderRuntime.installed() != nil
+        let color: NSColor = installed ? .secondaryLabelColor : .systemRed
+        let title = installed ? t("依赖检查 · Blender 已安装","Dependency check · Blender installed") :
+            t("依赖检查 · 缺少 Blender","Dependency check · Blender missing")
+        dependenciesButton.contentTintColor = color
+        dependenciesButton.attributedTitle = NSAttributedString(string:title, attributes:[.foregroundColor:color,.font:dependenciesButton.font ?? .systemFont(ofSize:12)])
+        dependenciesButton.setAccessibilityLabel(title)
+    }
+    @objc private func openDependencies() { showDependencies?() }
+
     @objc private func changeHomeLanguage() {
         guard let raw=languagePicker.selectedItem?.representedObject as? String, let language=InterfaceLanguage(rawValue:raw) else{return}
         selectLanguage?(language)
@@ -250,6 +269,7 @@ final class ProjectHome: NSObject {
         languagePicker.toolTip=t("切换语言","Switch language")
         languagePicker.setAccessibilityLabel(languagePicker.toolTip)
         MainActor.assumeIsolated { refreshPermissionTint() }
+        refreshDependencies()
         refreshUpdateSources()
         updateButton.title=t("检查更新","Check for Updates")
         updateButton.toolTip=t("从 GitHub 检查并安装新版 PandaKit","Check GitHub for a new version of PandaKit")
@@ -461,7 +481,9 @@ final class ProjectHome: NSObject {
 
     @objc private func choose(_ sender: NSButton) {
         guard let id = sender.identifier?.rawValue, let tool = Tool(rawValue: id) else { return }
-        withProject { self.invoke?(tool, $0) }
+        let open = { self.withProject { self.invoke?(tool, $0) } }
+        if (tool == .importModel || tool == .edit), let beforeColorTool { beforeColorTool(open) }
+        else { open() }
     }
 
     @objc func openFile() { browseForFile { self.openProject($0) } }

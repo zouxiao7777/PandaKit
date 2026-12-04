@@ -287,14 +287,14 @@ def add_kit(cfg, rows, studio, out):
     keys=("Cyan","Magenta","Yellow","Key","White")
     if not all(k in palette_colors for k in keys):
         raise ValueError("Studio 缺少 PLA Palette 五基色色卡。 / Missing PLA Palette catalog.")
-    supplied={r["hex"] for i,r in enumerate(rows) if not r["mixed"] and slot_value(cfg,"filament_ids",i)=="GFA20"}
+    supplied={r["hex"] for r in rows if r["mixFamily"] and r["mixCatalogMaterial"]=="PLA Palette"}
     missing=[palette_colors[k] for k in keys if palette_colors[k] not in supplied]
     size=len(rows)
     first_mix=next((i for i,r in enumerate(rows) if r["mixed"]),size)
     remap={i+1:i+1+(len(missing) if i>=first_mix else 0) for i in range(size)}
     if not missing:
         return cfg,remap,False
-    if first_mix+len(missing)>32 or size+len(missing)>96:
+    if sum(not r["mixed"] for r in rows)+len(missing)>32 or size+len(missing)>96:
         raise ValueError("项目已达 Studio 基料数量上限。 / Physical filament limit reached.")
     template=kit_template(cfg,studio,out)
     slots=[(cfg,i,i) for i in range(size)]
@@ -306,6 +306,10 @@ def add_kit(cfg, rows, studio, out):
         result["filament_multi_colour"][i]=h
         for key in ("filament_colour_name","filament_color_name"):
             if key in result: result[key][i]=""
+    for row in rows:
+        if row["mixed"] and row.get("components"):
+            result["filament_mixed_components"][remap[row["id"]] - 1] = ",".join(
+                str(remap[int(part)]) for part in row["components"].split(","))
     return result,remap,True
 
 

@@ -3,6 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+xcrun swiftc Sources/{BlenderDependencies,BlenderInstallation,BlenderRuntime,PandaKitWindow}.swift Tests/BlenderDependenciesTests.swift -o "$tmp/blender-dependencies"
+"$tmp/blender-dependencies"
 for testname in core localization; do
     xcrun clang -Wno-incompatible-pointer-types -fobjc-arc -framework AppKit -IComponents/AutoSave "Tests/${testname}_tests.m" Components/AutoSave/*.m -o "$tmp/$testname"
     "$tmp/$testname"
@@ -20,6 +22,8 @@ xcrun swiftc Components/BambuObjectColorMatch/Sources/{StudioContext,SessionPres
 "$tmp/studio-selection"
 xcrun swiftc -parse-as-library Tests/ImportHeaderTests.swift -o "$tmp/import-header"
 "$tmp/import-header" "$PWD/Components/BambuObjectColorMatch/Web"
+xcrun swiftc Sources/{SystemPermissions,PermissionGuide}.swift Tests/PermissionRefreshTests.swift -o "$tmp/permission-refresh"
+"$tmp/permission-refresh"
 xcrun swiftc Sources/RecentProjects.swift Tests/RecentProjectsTests.swift -o "$tmp/recent-projects"
 "$tmp/recent-projects"
 xcrun swiftc Sources/SingleInstance.swift Tests/SingleInstanceTests.swift -o "$tmp/single-instance"

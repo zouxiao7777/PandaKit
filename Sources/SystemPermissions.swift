@@ -21,15 +21,26 @@ final class SystemPermissions: NSObject {
 
     private func t(_ zh: String,_ en: String) -> String { english ? en : zh }
 
+    private var accessibilityName: String { t("辅助功能","Accessibility") }
+    private var recordingName: String { t("录屏","Screen Recording") }
+    private var recordingChecking: String { recordingName + " · " + t("检测中…","Checking…") }
+    private var recordingFailed: String { recordingName + " · " + t("检测失败","Check failed") }
+    private func status(_ name: String, allowed: Bool) -> String {
+        name + " · " + (allowed ? t("已授权","Allowed") : t("未授权","Needs access"))
+    }
+
     func recordScreenAccess(_ allowed:Bool) {
         lastScreenPreflight=CGPreflightScreenCaptureAccess()
         effectiveRecording=allowed
         statusChanged?()
     }
-    func currentAccess() -> (accessibility:Bool, recording:Bool) {
+    private func recordingAccess() -> Bool {
         let preflight=CGPreflightScreenCaptureAccess()
         if preflight != lastScreenPreflight { effectiveRecording=nil;lastScreenPreflight=preflight }
-        return (AXIsProcessTrusted(),effectiveRecording ?? preflight)
+        return effectiveRecording ?? preflight
+    }
+    func currentAccess() -> (accessibility:Bool, recording:Bool) {
+        (AXIsProcessTrusted(), recordingAccess())
     }
 
     func show(for parent: NSWindow, english: Bool) {
@@ -42,16 +53,28 @@ final class SystemPermissions: NSObject {
         alert.addButton(withTitle:t("完成","Done"))
         let axButton=NSButton(title:t("辅助功能设置…","Accessibility settings…"),target:self,action:#selector(openAccessibility))
         let screenButton=NSButton(title:t("录屏设置…","Screen Recording settings…"),target:self,action:#selector(openRecording))
-        let reloadTitle=t("刷新","Refresh")
-        let reload=NSButton(title:reloadTitle,target:self,action:#selector(refreshPermissions))
-        reload.image=NSImage(systemSymbolName:"arrow.clockwise",accessibilityDescription:nil)
-        reload.imagePosition = .imageLeading
-        reload.toolTip=t("重新检查辅助功能和录屏权限","Check Accessibility and Screen Recording again")
-        let grid=NSGridView(views:[[accessibility,reload,axButton],[recording,NSGridCell.emptyContentView,screenButton]])
-        grid.column(at:1).mergeCells(in:NSRange(location:0,length:2))
+        func refreshButton(_ description: String, _ action: Selector) -> NSButton {
+            let button = NSButton(title:t("刷新","Refresh"),target:self,action:action)
+            button.image = NSImage(systemSymbolName:"arrow.clockwise",accessibilityDescription:nil)
+            button.imagePosition = .imageLeading
+            button.toolTip = description
+            button.setAccessibilityLabel(description)
+            return button
+        }
+        let axRefresh = refreshButton(t("刷新辅助功能授权状态","Refresh Accessibility status"), #selector(refreshAccessibility))
+        let screenRefresh = refreshButton(t("刷新录屏授权状态","Refresh Screen Recording status"), #selector(refreshRecording))
+        let grid=NSGridView(views:[[accessibility,axRefresh,axButton],[recording,screenRefresh,screenButton]])
+        grid.rowAlignment = .none
+        grid.yPlacement = .center
         grid.rowSpacing=8
         grid.columnSpacing=16
+        // NSAlert fixes its accessory size before the first asynchronous permission result.
+        let statuses = [true,false].flatMap { allowed in
+            [status(accessibilityName,allowed:allowed), status(recordingName,allowed:allowed)]
+        } + [recordingChecking, recordingFailed]
+        grid.column(at:0).width = statuses.map { NSTextField(labelWithString:$0).fittingSize.width }.max() ?? 0
         grid.column(at:0).xPlacement = .leading
+        grid.column(at:1).xPlacement = .center
         grid.column(at:2).xPlacement = .trailing
         let axTitle=t("辅助功能","Accessibility")
         let screenTitle=t("录屏与系统录音","Screen & System Audio Recording")
@@ -83,31 +106,37 @@ final class SystemPermissions: NSObject {
     }
 
     private func updateStatus(_ label:NSTextField, name:String, allowed:Bool) {
-        label.stringValue = name + " · " + (allowed ? t("已授权","Allowed") : t("未授权","Needs access"))
+        label.stringValue = status(name,allowed:allowed)
         label.textColor = allowed ? .labelColor : .systemRed
     }
     private func refresh() {
         let previous=lastScreenPreflight, access=currentAccess()
-        updateStatus(accessibility,name:t("辅助功能","Accessibility"),allowed:access.accessibility)
+        updateStatus(accessibility,name:accessibilityName,allowed:access.accessibility)
         if recordingCheck == nil {
-            updateStatus(recording,name:t("录屏","Screen Recording"),allowed:access.recording)
+            updateStatus(recording,name:recordingName,allowed:access.recording)
             if !previous && lastScreenPreflight { requestRecording(openIfDenied:false) }
         }
         statusChanged?()
     }
-    @objc private func refreshPermissions() {
+    @objc private func refreshAccessibility() {
+        updateStatus(accessibility,name:accessibilityName,allowed:AXIsProcessTrusted())
+        statusChanged?()
+    }
+    @objc private func refreshRecording() {
         recordingCheck?.cancel()
         recordingCheck=nil
         effectiveRecording=nil
-        refresh()
-        if lastScreenPreflight { requestRecording(openIfDenied:false) }
+        let allowed = recordingAccess()
+        updateStatus(recording,name:recordingName,allowed:allowed)
+        if allowed { requestRecording(openIfDenied:false) }
+        statusChanged?()
     }
     private func openPane(_ name: String) {
         if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_"+name) {settings.open(url)}
     }
     @objc private func openAccessibility() {
         let options=[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String:true] as CFDictionary
-        updateStatus(accessibility,name:t("辅助功能","Accessibility"),allowed:AXIsProcessTrustedWithOptions(options))
+        updateStatus(accessibility,name:accessibilityName,allowed:AXIsProcessTrustedWithOptions(options))
         openPane("Accessibility")
     }
     @objc private func openRecording() {
@@ -116,7 +145,7 @@ final class SystemPermissions: NSObject {
     private func requestRecording(openIfDenied:Bool=true) {
         guard recordingCheck == nil else {return}
         requestedRecording=true
-        recording.stringValue=t("录屏 · 检测中…","Screen Recording · Checking…")
+        recording.stringValue=recordingChecking
         recording.textColor = .secondaryLabelColor
         recordingCheck=Task { @MainActor [weak self] in
             do {
@@ -124,17 +153,17 @@ final class SystemPermissions: NSObject {
                 guard !Task.isCancelled, let self else {return}
                 self.recordScreenAccess(true)
                 self.recordingCheck=nil
-                self.refresh()
+                self.updateStatus(self.recording,name:self.recordingName,allowed:true)
             } catch {
                 guard !Task.isCancelled, let self else {return}
                 self.recordingCheck=nil
                 let e=error as NSError
                 if e.domain==SCStreamErrorDomain && e.code==SCStreamError.Code.userDeclined.rawValue {
                     self.recordScreenAccess(false)
-                    self.refresh()
+                    self.updateStatus(self.recording,name:self.recordingName,allowed:false)
                     if openIfDenied { self.openPane("ScreenCapture") }
                 } else {
-                    self.recording.stringValue=self.t("录屏 · 检测失败","Screen Recording · Check failed")
+                    self.recording.stringValue=self.recordingFailed
                     self.requestedRecording=false
                 }
             }

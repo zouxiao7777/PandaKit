@@ -51,7 +51,9 @@ final class ColorWorkspace {
     app.send(type, data)
   }
   func error(_ err: Error, _ channel: String) {
+    guard app.colors === self else { return }
     send("error", ["message": err.localizedDescription, "channel": channel])
+    if err is MissingBlender { app.showDependencies?() }
   }
   private var devices = [[String: Any]]()
   private var discovering = false
@@ -436,6 +438,7 @@ final class ColorWorkspace {
       } catch {
         DispatchQueue.main.async {
           self.send("mixResult", ["token": token, "error": error.localizedDescription])
+          if self.app.colors === self, error is MissingBlender { self.app.showDependencies?() }
         }
       }
     }
