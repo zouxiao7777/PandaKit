@@ -51,7 +51,8 @@ class StudioImport(unittest.TestCase):
         self.assertEqual(json.loads((grouping / "restore.json").read_text())["mapping"], [3, 1])
         parent = (grouping / "labels.bin").read_bytes()[0]
         region = dict(parent=parent, faces=base64.b64encode(np.array([0], "<u4").tobytes()).decode())
-        write_json(self.request, dict(mapping=[3, 1, 2], regions=[region, dict(lock=2, locked=True)], limit=2))
+        write_json(self.request, dict(mapping=[3, 1, 2], regions=[
+            region, dict(renameRegion=2, name="  兔耳缝隙  "), dict(lock=2, locked=True)], limit=2))
         before = archive.read_bytes()
         save(archive, mesh, grouping, palette_dir, self.request, archive)
         backup = Path(json.loads((mesh / "saved.json").read_bytes())["backup"])
@@ -60,10 +61,12 @@ class StudioImport(unittest.TestCase):
             save(archive, mesh, grouping, palette_dir, self.request, archive)
         second, g, _ = self.open_object(archive, "2", "again")
         self.assertTrue(json.loads((g / "groups.json").read_bytes())[2]["locked"])
+        self.assertEqual(json.loads((g / "groups.json").read_bytes())[2]["regionName"], "兔耳缝隙")
         self.assertEqual((second / "slots.bin").read_bytes()[0], 2)
         (self.root / "reimport").mkdir()
         (self.root / "relabels").mkdir()
         restore(archive, self.root / "reimport", self.root / "relabels")
+        self.assertEqual(json.loads((self.root / "relabels/groups.json").read_bytes())[2]["regionName"], "兔耳缝隙")
         self.assertEqual((g / "labels.bin").read_bytes(), (self.root / "relabels/labels.bin").read_bytes())
 
     def test_project_copy_preserves_other_objects_shared_mesh_and_subtriangle_paint(self):

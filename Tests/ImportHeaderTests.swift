@@ -258,6 +258,31 @@ import WebKit
             $('browseMode').click(); test(!stage.brushCursor && !visible('selectedRegions'),'browse hides brush');
             $('pickMode').click(); test(draft.size===1 && visible('selectedRegions'),'resume brush selection');
             $('cancelDraft').click(); test($('regionCount').value.startsWith('0 '),'cleared count');
+            $('excludeColors').click(); $('chooseExclusions').click();
+            $('exclusionOptions').querySelectorAll('input')[1].click();
+            $('exclusionsDialog').close();
+            for (const mode of ['color','boundary']) {
+              selectMethod(mode);
+              test(!localCandidate(1) && localCandidate(0).faces.length===1,'excluded group in '+mode);
+            }
+            selectMethod('brush'); $('sampleExclusion').click();
+            commitFace(2,right); commitFace(2,right);
+            test(!draft && !brushEnabled() && $('chooseExclusions').textContent.endsWith('(2)'),'sample without painting or duplicates');
+            window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',cancelable:true}));
+            test(brushEnabled() && selection.brushFaces([1,0,0],10).join(',')==='0','group and exact sample affect brush together');
+            $('excludeColors').click();
+            test(selection.brushFaces([1,0,0],10).length===3,'disable exclusion without losing choices');
+            selectMethod('color'); change('precision',1); commitFace(0,left); $('commitDraft').click();
+            const lastRow=groups.length-1;
+            const rename=()=>$('rows').querySelector('tr[data-id="'+lastRow+'"] .renameRegion').click();
+            rename(); $('regionNameInput').value='兔耳缝隙'; $('renameDialog').querySelector('.primary').click();
+            await new Promise(resolve=>$('renameDialog').addEventListener('close',resolve,{once:true}));
+            const rowName=()=>$('rows').querySelector('tr[data-id="'+lastRow+'"] .originalColor').textContent;
+            test(rowName().includes('兔耳缝隙') && selection.payload().at(-1).name==='兔耳缝隙','renamed original list and export');
+            undoObject(false); test(!rowName().includes('兔耳缝隙'),'undo rename');
+            undoObject(true); test(rowName().includes('兔耳缝隙'),'redo rename');
+            undoObject(false); undoObject(false);
+            test(groups.length===2,'restore original rows for material matching');
             return true;
             """, arguments: [:], in: nil, contentWorld: .page)
         precondition(behavior as? Bool == true)

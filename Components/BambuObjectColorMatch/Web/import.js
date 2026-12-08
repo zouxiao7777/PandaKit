@@ -37,6 +37,13 @@ const copy = {
   smallBrush:['小','Small'], largeBrush:['大','Large'],
   brushUnits:['球径按模型外接球直径的千分比计算','Diameter in ‰ of the model’s bounding sphere diameter'],
   selectedRegions:['已选区域','Selected regions'], regionBlocks:['{n} 个独立区块','{n} connected regions'],
+  excludeColors:['排除色','Exclude colors'], chooseExclusions:['选择要排除的原色','Choose original colors to exclude'],
+  originalList:['原色列表','Original colors'], eyedropper:['取色针','Eyedropper'],
+  endSampling:['完成取色','Finish sampling'], doneExclusions:['完成','Done'],
+  excludeHelp:['勾选要保护的原色或近似组。排除色只影响接下来的局部选取。','Check the original colors or groups to protect during subsequent local selections.'],
+  sampleHelp:['点击模型表面可连续添加原色，按 Esc 完成取色。','Click surfaces to add original colors. Press Esc to finish.'],
+  sampledColors:['表面取样（精确原色）','Surface samples (exact colors)'],
+  renameRegion:['重命名选区','Rename region'], regionName:['选区名称','Region name'],
   singleBlock:['1 个独立区块','1 connected region'],
   brushHint:['拖动蓝色球体，选取它接触的模型表面。','Drag the blue sphere to select the faces it touches.'],
   brushGestures:['左键涂抹 · {key} + 左键反选 · Shift + 左键擦除','Drag to paint · {key} + drag to toggle · Shift + drag to erase'],
@@ -203,6 +210,8 @@ const previousPair = {1:[...defaultPanes[1]], 2:[...defaultPanes[2]]}
 let geometryData = null
 let stage, selection = null, picking = false, revision = 0
 let draft = null, mergeRows = null, reportedDraft = false
+const excludedRowKeys = new Set(), sampledColors = new Set()
+let samplingExclusions = false
 // Object snapshots copy symbol properties. Native edit payloads omit them.
 const rowIdentity = Symbol('pick row')
 let pausedPick = null, reportedPaused = false
@@ -217,7 +226,7 @@ const selectionModifier = mac ? '⌘' : 'Ctrl'
 function modeAvailable() { return !!selection && !mixBusy && !phase && !exporting && !mergeRows }
 function pickEnabled() { return modeAvailable() && picking }
 function localEnabled() { return pickEnabled() && $('pickScope').value === 'local' }
-function brushEnabled() { return localEnabled() && $('pickRangeMode').value === 'brush' }
+function brushEnabled() { return localEnabled() && !samplingExclusions && $('pickRangeMode').value === 'brush' }
 function modelScope() { return $('pickScope').value === 'object' }
 function countObjects(n) { return t('objectsCount').replace('{n}',n) }
 function pickControls() {
@@ -238,6 +247,13 @@ function pickControls() {
   $('chooseModels').disabled = mixBusy || exporting
   $('pickScope').setAttribute('aria-label', t('scope'))
   const local = localEnabled()
+  if (!local) samplingExclusions = false
+  $('exclusionTools').hidden = !local
+  const excluding = $('excludeColors').checked
+  $('chooseExclusions').hidden = $('sampleExclusion').hidden = !excluding
+  $('sampleExclusion').textContent = t(samplingExclusions ? 'endSampling' : 'eyedropper')
+  $('sampleExclusion').setAttribute('aria-pressed',String(samplingExclusions))
+  $('model').classList.toggle('samplingExclusions',samplingExclusions)
   const method = $('pickRangeMode').value
   $('sameColorControl').hidden = !local || method !== 'color'
   $('precisionPanel').hidden = method !== 'color'
@@ -251,6 +267,7 @@ function pickControls() {
   if ($('pickTools').hidden || $('sameColorControl').hidden) hideSameColorTip()
   $('selectionGestures').hidden = !active || (!modelScope() && !localEnabled())
   $('selectionGestures').textContent = t(brushEnabled() ? 'brushGestures' : 'gestures').replace('{key}',selectionModifier)
+  if (samplingExclusions) $('selectionGestures').textContent = t('sampleHelp')
   if (!localEnabled()) $('wheelValue').hidden = true
   stage?.setSelectionVisible(picking || !!mergeRows)
   $('draftControls').hidden = !draft
@@ -266,7 +283,8 @@ function pickControls() {
   let hint = step === 1 ? 'simplifyHint' : 'hint'
   if (mergeRows) hint = 'mergeHint'
   else if (active) {
-    if (brushEnabled()) hint = 'brushHint'
+    if (samplingExclusions) hint = 'sampleHelp'
+    else if (brushEnabled()) hint = 'brushHint'
     else if (draft) hint = draft.target >= 0 ? 'editHint' : 'draftHint'
     else hint = modelScope() ? 'objectPickHint' : localEnabled() ? 'localHint' : 'globalHint'
   }
@@ -363,7 +381,7 @@ function hover(face, pointer) {
   const contact = brush ? brushContact(face,pointer) : null
   stage.setBrushCursor(contact?.point,contact?.radius,pointer)
   const candidate = contact ? {faces:contact.faces, edges:new Uint8Array(contact.faces.length)} :
-    local && !brush ? localCandidate(face) : null
+    local && !brush && !samplingExclusions ? localCandidate(face) : null
   stage.previewRegion(object ? hoveredModel : candidate)
   const cards = $('pickCards')
   cards.hidden = owner === undefined || !pointer || brush
@@ -377,7 +395,10 @@ function hover(face, pointer) {
     cards.replaceChildren(...stage.panes.map(() => filamentPicker.createCard('preview-color-card')))
   stage.panes.forEach((pane,i) => {
     let info
-    if (pane === 'after') {
+    if (samplingExclusions) {
+      const hex = selection.faceHex(face)
+      info = {hex,name:colorName(hex,en)}
+    } else if (pane === 'after') {
       info = slot ? filamentPicker.details(slot,filaments) : {name:t('unassigned')}
     } else {
       let hex = selection.target.colors[selection.target.ids[face]].hex
@@ -453,6 +474,13 @@ function brushEnd(cancelled) {
 }
 function commitFace(face, event) {
   if (!pickEnabled() || brushEnabled()) return
+  if (samplingExclusions) {
+    if (face >= 0) {
+      sampledColors.add(parseInt(selection.faceHex(face).slice(1),16))
+      updateExclusions()
+    }
+    return
+  }
   const operation = pickOperation(event)
   if (face < 0) { if (!draft && operation === 'add') select(-1,false); return }
   const owner = selection.owner[face]
@@ -917,12 +945,9 @@ function originalColorCell(cell, group, summary, index, selectRow) {
   line.append(index)
   cell.append(line)
   const {colors, count, approximate} = summary
-  if (!colors.length) { line.append('—'); return }
+  if (!colors.length) { line.append(group.regionName || '—'); return }
   const hex = colors[0]
-  let name = colorName(hex,en)
-  if (count > 1) name = group.region ? t('multiRegionName').replace('{n}',group.region) : t('multipleOriginal')
-  else if (group.region) name = t('originalRegionName').replace('{name}',name).replace('{n}',group.region)
-  else if (approximate) name = t('approxColor').replace('{name}',name).replace('{hex}',hex)
+  const name = originalColorName(group,summary)
   const label = document.createElement('span')
   label.className = 'named'
   label.textContent = name
@@ -940,7 +965,93 @@ function originalColorCell(cell, group, summary, index, selectRow) {
   }
   cell.onclick = selectRow
 }
+function originalColorName(group, {colors, count, approximate}) {
+  if (group.regionName && group.region) return group.regionName
+  if (count > 1) return group.region ? t('multiRegionName').replace('{n}',group.region) : t('multipleOriginal')
+  if (!colors.length) return groupName(group)
+  const hex = colors[0], name = colorName(hex,en)
+  if (group.region) return t('originalRegionName').replace('{name}',name).replace('{n}',group.region)
+  return approximate ? t('approxColor').replace('{name}',name).replace('{hex}',hex) : name
+}
+function renameRegion(i) {
+  const group = groups[i], dialog = $('renameDialog'), input = $('regionNameInput')
+  if (!group?.region || dialog.open) return
+  input.value = group.regionName || ''
+  input.placeholder = originalColorName({...group,regionName:''},selection.originalColorSummaries()[i])
+  dialog.returnValue = ''
+  dialog.onclose = () => {
+    if (dialog.returnValue !== 'apply' || groups[i] !== group) return
+    const before = objectState()
+    if (!selection.renameRegion(i,input.value)) return
+    recordObjectChange(before)
+    regionChanged(i)
+  }
+  dialog.showModal()
+  input.focus()
+  input.select()
+}
+$('cancelRename').onclick = () => $('renameDialog').close('cancel')
+function updateExclusions() {
+  const ids = new Set()
+  if (excludedRowKeys.size) groups.forEach((g,i) => {
+    if (excludedRowKeys.has(g[rowIdentity])) ids.add(i)
+  })
+  $('chooseExclusions').textContent = t('originalList') + ' (' + (ids.size + sampledColors.size) + ')'
+  const on = $('excludeColors').checked
+  selection?.setExclusions(on ? ids : new Set(),on ? sampledColors : new Set())
+}
+function refreshExclusionPreview() {
+  updateExclusions()
+  stage?.clearHover(false)
+  pickControls()
+  stage?.queueHover()
+}
+$('excludeColors').onchange = () => {
+  samplingExclusions = false
+  refreshExclusionPreview()
+}
+$('sampleExclusion').onclick = () => {
+  samplingExclusions = !samplingExclusions
+  refreshExclusionPreview()
+  if (samplingExclusions) canvas.focus({preventScroll:true})
+}
+$('chooseExclusions').onclick = () => {
+  samplingExclusions = false
+  refreshExclusionPreview()
+  const list = $('exclusionOptions')
+  list.replaceChildren()
+  const option = (set,key,name,colors) => {
+    const label = document.createElement('label'), check = document.createElement('input')
+    check.type = 'checkbox'
+    check.checked = set.has(key)
+    check.onchange = () => {
+      if (check.checked) set.add(key)
+      else set.delete(key)
+      refreshExclusionPreview()
+    }
+    label.append(check,swatch(colors[0]))
+    label.append(document.createTextNode(name))
+    list.append(label)
+  }
+  const summaries = selection.originalColorSummaries()
+  groups.forEach((g,i) => {
+    if (g.modelObject || !summaries[i].colors.length) return
+    const name = originalColorName(g,summaries[i])
+    option(excludedRowKeys,rowKey(i),String(i+1).padStart(2,'0') + ' · ' + name,summaries[i].colors)
+  })
+  if (sampledColors.size) {
+    const heading = document.createElement('strong')
+    heading.textContent = t('sampledColors')
+    list.append(heading)
+    for (const rgb of sampledColors) {
+      const hex = '#' + rgb.toString(16).padStart(6,'0').toUpperCase()
+      option(sampledColors,rgb,colorName(hex,en) + ' · ' + hex,[hex])
+    }
+  }
+  $('exclusionsDialog').showModal()
+}
 function rows() {
+  updateExclusions()
   closeTargetMenu()
   hideObjectSnapshot()
   hideRegionPalette()
@@ -987,7 +1098,17 @@ function rows() {
       ix.textContent = String(i + 1).padStart(2, '0')
       const colors = selection.colorsForRegion(g)
       const name = groupName(g,colors)
-      originalColorCell(tr.insertCell(),g,rawRows[i],ix,selectRow)
+      const original = tr.insertCell()
+      originalColorCell(original,g,rawRows[i],ix,selectRow)
+      if (g.region) {
+        const rename = rowButton('renameRegion',event => { event.stopPropagation(); renameRegion(i) },busy)
+        rename.className = 'renameRegion'
+        rename.title = rename.textContent
+        rename.setAttribute('aria-label',rename.textContent)
+        rename.textContent = '✎'
+        original.firstElementChild.append(rename)
+        original.ondblclick = event => { if (!busy && !event.target.closest('button')) rename.click() }
+      }
       const source = tr.insertCell()
       source.className = 'targetColor'
       source.dataset.label = t('source')
@@ -1589,7 +1710,9 @@ async function receive(m) {
       pendingObjectReload = false
       sourceFileName = m.name || ''
       sourceFilePath = m.path || ''
-      for (const id of ['chooseObjectsDialog','replacePaintDialog','regionOverlapDialog','deleteDialog']) if ($(id).open) $(id).close('cancel')
+      for (const id of ['chooseObjectsDialog','replacePaintDialog','regionOverlapDialog','deleteDialog','renameDialog','exclusionsDialog']) if ($(id).open) $(id).close('cancel')
+      excludedRowKeys.clear(); sampledColors.clear()
+      $('excludeColors').checked = samplingExclusions = false
       exporting = false
       $('allowMix').checked = false
       mixedFilaments.close()
@@ -1926,7 +2049,7 @@ $('commitDraft').onclick = () => {
   if (!overlaps.size) { saveRegionDraft(); return }
   const dialog = $('regionOverlapDialog'), current = draft
   const names = Array.from(overlaps,i => {
-    const name = groupName(groups[i])
+    const name = groups[i].regionName || groupName(groups[i])
     return en ? '“'+name+'”' : '「'+name+'」'
   }).join(en ? ', ' : '、')
   $('regionOverlapMessage').textContent = t('regionOverlapMessage').replace('{names}',names)
@@ -2006,6 +2129,11 @@ function adjustWheel(event, dx, dy) {
 }
 window.addEventListener('keydown',e => {
   if (targetEditor || document.querySelector('dialog[open]')) return
+  if (samplingExclusions && e.key === 'Escape') {
+    e.preventDefault()
+    $('sampleExclusion').click()
+    return
+  }
   if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
     const focus = document.activeElement
     const inPreview = focus === canvas || $('previewModes').contains(focus) ||

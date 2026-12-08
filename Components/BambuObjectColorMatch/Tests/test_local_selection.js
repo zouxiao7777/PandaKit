@@ -27,6 +27,23 @@ function brushSelection(vertices, faces, labels = new Uint32Array(faces.length/3
     groups,null,new Uint8Array(faces.length),[],[],null,{v:Float32Array.from(vertices).buffer,f:Uint32Array.from(faces).buffer})
 }
 
+test('source groups and exact samples protect a thin seam for flood, toggle, erase and brush', () => {
+  const s = brushSelection([0,0,0,1,0,0,0,1,0],[0,1,2,0,1,2,0,1,2,0,1,2],[0,0,1,0])
+  s.rgb.set([255,255,255,220,120,80,20,20,20,220,120,80])
+  s.neighbors.set([-1,1,-1,0,2,-1,1,3,-1,2,-1,-1])
+  s.setExclusions(new Set([1]),new Set([0xffffff]))
+  for (const operation of ['add','toggle','subtract']) {
+    const draft = new RegionDraft(4,new Uint8Array([1,1,1,1]))
+    for (const [precision,boundary] of [[1,0],[0,1]]) {
+      assert.deepEqual(Array.from(s.candidate(1,precision,draft,operation,false,boundary).faces),[1])
+      assert.equal(s.candidate(0,precision,draft,operation,false,boundary),null)
+    }
+  }
+  assert.deepEqual(Array.from(s.brushFaces([0,0,0],1)),[1,3])
+  s.setExclusions(new Set(),new Set())
+  assert.equal(s.candidate(1,0,null,'add',false).faces.length,4)
+})
+
 test('brush diameter uses the farthest vertex from the AABB center in raw model units', () => {
   const s = brushSelection([1,4,8, 7,4,8, 4,7,8, 4,1,8, 4,4,11, 4,4,5],[0,2,4, 1,3,5])
   assert.equal(s.brushRadius(1000),3)
