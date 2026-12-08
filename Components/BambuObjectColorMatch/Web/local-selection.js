@@ -257,7 +257,7 @@ class BrushGeometry {
     }
     this.index = {order,leaves,boxes}
   }
-  faces(center, radius, groups, owner) {
+  faces(center, radius, selectable) {
     if (!this.f.length || !center || !Number.isFinite(radius) || radius < 0) return []
     const [x,y,z] = center
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return []
@@ -278,7 +278,7 @@ class BrushGeometry {
       const start = (node-leaves)*brushLeafSize, end = Math.min(order.length,start+brushLeafSize)
       for (let i = start; i < end; i++) {
         const face = order[i], k = face*3
-        if (!groups[owner[face]].locked && sphereTouchesTriangle(v,f[k]*3,f[k+1]*3,f[k+2]*3,x,y,z,r2))
+        if (selectable(face) && sphereTouchesTriangle(v,f[k]*3,f[k+1]*3,f[k+2]*3,x,y,z,r2))
           hits.push(face)
       }
     }
@@ -338,7 +338,19 @@ class LocalSelection {
   brushFaces(center, radius) {
     if (!this.geometry) return []
     const brush = this.geometry.brush ??= new BrushGeometry(this.geometry)
-    return brush.faces(center,radius,this.groups,this.owner)
+    return brush.faces(center,radius,face => this.selectable(face))
+  }
+  setExclusions(rows, colors) {
+    this.excludedRows = rows.size ? rows : null
+    this.excludedRGB = colors.size ? colors : null
+    this.last = null
+  }
+  selectable(face) {
+    const owner = this.owner[face]
+    if (this.groups[owner].locked || this.excludedRows?.has(owner) || this.excludedRows?.has(this.base[face])) return false
+    if (!this.excludedRGB) return true
+    const k = face * 3
+    return !this.excludedRGB.has((this.rgb[k] << 16) | (this.rgb[k+1] << 8) | this.rgb[k+2])
   }
   countRegions(draft) {
     if (!draft || draft.size < 2) return draft?.size || 0
@@ -515,7 +527,7 @@ class LocalSelection {
   }
   candidate(seed, precision, draft = null, operation = 'add', sameColor = true, boundaryPrecision = 0) {
     const owner = this.owner[seed]
-    if (owner === undefined || this.groups[owner].locked) return null
+    if (owner === undefined || !this.selectable(seed)) return null
     const subtract = operation === 'subtract'
     if (subtract && !draft?.covered[seed]) return null
     const rgb = this.rgb, k = seed * 3
@@ -541,7 +553,7 @@ class LocalSelection {
     this.visited[seed] = mark
     let count = 1
     const visit = (n, from) => {
-      if (n < 0 || this.visited[n] === mark || this.groups[this.owner[n]].locked) return
+      if (n < 0 || this.visited[n] === mark || !this.selectable(n)) return
       if (subtract && !draft.covered[n]) return
       if (sameColor && this.groups[this.base[n]].hex !== boundary) return
       const j = n * 3
@@ -674,6 +686,15 @@ class LocalSelection {
     const k = face * 3
     return '#' + [this.rgb[k],this.rgb[k+1],this.rgb[k+2]].map(n => n.toString(16).padStart(2,'0')).join('').toUpperCase()
   }
+  renameRegion(row, value) {
+    const name = value.trim()
+    const group = this.groups[row]
+    if (!group?.region || name === (group.regionName || '')) return false
+    if (name) group.regionName = name
+    else delete group.regionName
+    this.edits.push({renameRegion:row, name})
+    return true
+  }
   redefineColor(row, hex) {
     if (!this.groups[row] || this.groups[row].locked || !/^#[0-9A-F]{6}$/.test(hex))
       throw Error('Invalid target color')
@@ -725,6 +746,7 @@ class LocalSelection {
     const dst = this.groups[target]
     if (ids.some(i => !this.groups[i].region)) {
       delete dst.region
+      delete dst.regionName
       delete dst.parent
       dst.explicitGlobal = true
     }
@@ -770,6 +792,7 @@ class LocalSelection {
     const promote = !local && !model && !!this.groups[dst].region
     if (promote) {
       delete this.groups[dst].region
+      delete this.groups[dst].regionName
       delete this.groups[dst].parent
     }
     for (const g of this.groups) if (g.parent != null) g.parent = remap[g.parent]
@@ -827,7 +850,7 @@ class LocalSelection {
         return edit.create ? {modelObject:edit.modelObject, parent:edit.parent} : {modelMaterial:edit.row}
       if (edit.globalMaterial !== undefined) return {globalMaterial:edit.globalMaterial}
       if (edit.remove !== undefined) return {remove:edit.remove,target:edit.target}
-      if (edit.lock !== undefined || edit.colorRow !== undefined) return edit
+      if (edit.lock !== undefined || edit.colorRow !== undefined || edit.renameRegion !== undefined) return edit
       if (edit.merge) return {merge:edit.merge, target:edit.target}
       const {faces} = edit
       const bytes = new Uint8Array(faces.buffer, faces.byteOffset, faces.byteLength)

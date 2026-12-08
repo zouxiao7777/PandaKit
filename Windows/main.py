@@ -25,7 +25,7 @@ from editor import Editor
 import studio
 import workspace as ws
 
-VERSION = "0.8.68"
+VERSION = "0.8.69"
 
 
 class Home(QMainWindow):

@@ -383,6 +383,16 @@ footer { flex-wrap:wrap; }
 .pickRangeChoice label,#selectedRegions strong { font-size:12px; font-weight:600; }
 #selectedRegions { align-self:center; padding-inline-end:10px; border-inline-end:1px solid var(--edge); }
 #regionCount { font-size:12px; font-variant-numeric:tabular-nums; }
+#exclusionTools { align-self:center; flex-wrap:wrap; max-width:100%; font-size:12px; }
+#exclusionTools label,#exclusionOptions label { display:flex; align-items:center; gap:5px; cursor:pointer; }
+#sampleExclusion[aria-pressed=true] { background:var(--accent); color:white; }
+#model.samplingExclusions { cursor:crosshair; }
+#exclusionOptions { display:grid; gap:4px; max-height:50vh; overflow:auto; }
+#exclusionOptions label { padding:5px; gap:8px; overflow-wrap:anywhere; }
+#exclusionOptions label:has(:checked) { background:#e5f2eb; border-radius:5px; }
+#exclusionOptions strong { margin-top:6px; }
+#regionNameInput { box-sizing:border-box; width:100%; margin-top:4px; }
+.originalEntry .renameRegion { min-height:24px; padding:0 5px; flex:none; font-size:16px; }
 .pickRangeSettings { max-width:100%; }
 #brushUnits { color:#53665a; }
 .pickRangePanel label,.pickRangePanel output { font-size:11px; font-weight:600; color:inherit; }

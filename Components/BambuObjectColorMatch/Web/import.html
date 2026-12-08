@@ -102,6 +102,11 @@
                   <small id="brushUnits" data-t="brushUnits" hidden></small>
                 </div>
               </div>
+              <div id="exclusionTools" class="toolGroup" hidden>
+                <label><input id="excludeColors" type="checkbox"> <span data-t="excludeColors"></span></label>
+                <button id="chooseExclusions" type="button" aria-haspopup="dialog" hidden></button>
+                <button id="sampleExclusion" type="button" aria-pressed="false" hidden></button>
+              </div>
               <div id="selectedRegions" hidden>
                 <strong data-t="selectedRegions"></strong>
                 <output id="regionCount"></output>
@@ -204,6 +209,18 @@
         </form>
       </section>
     </div>
+    <dialog id="exclusionsDialog" class="objectDialog" aria-labelledby="exclusionsTitle">
+      <h2 id="exclusionsTitle" data-t="chooseExclusions"></h2>
+      <p data-t="excludeHelp"></p>
+      <div id="exclusionOptions"></div>
+      <form method="dialog" class="dialogActions"><button class="primary" data-t="doneExclusions"></button></form>
+    </dialog>
+    <dialog id="renameDialog" class="objectDialog" aria-labelledby="renameTitle">
+      <form method="dialog"><h2 id="renameTitle" data-t="renameRegion"></h2>
+        <label><span data-t="regionName"></span> <input id="regionNameInput" type="text" autocomplete="off"></label>
+        <div class="dialogActions"><button value="cancel" type="button" id="cancelRename" data-t="cancel"></button><button value="apply" class="primary" data-t="confirm"></button></div>
+      </form>
+    </dialog>
     <dialog id="regionOverlapDialog" class="objectDialog" aria-labelledby="regionOverlapTitle" aria-describedby="regionOverlapMessage">
       <form method="dialog">
         <h2 id="regionOverlapTitle" data-t="regionOverlapTitle"></h2>

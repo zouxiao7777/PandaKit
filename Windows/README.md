@@ -1,8 +1,8 @@
 # PandaKit for Windows
 
-[稳定版 Windows 0.8.68 安装包 / Stable installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.68/PandaKit-0.8.68-Windows-x64-Setup.exe) · [发布说明与 SHA-256 / Release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.68)
+[稳定版 Windows 0.8.69 安装包 / Stable installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.69/PandaKit-0.8.69-Windows-x64-Setup.exe) · [发布说明与 SHA-256 / Release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.69)
 
-PandaKit 0.8.68 随包提供内置轻量引擎。使用内置引擎可以离线完成 OBJ、GLB/glTF、PLY、STL 导入与项目配色。FBX 和 SVG 使用可选的 Blender。
+PandaKit 0.8.69 随包提供内置轻量引擎。使用内置引擎可以离线完成 OBJ、GLB/glTF、PLY、STL 导入与项目配色。FBX 和 SVG 使用可选的 Blender。
 
 ## 安装和使用
 

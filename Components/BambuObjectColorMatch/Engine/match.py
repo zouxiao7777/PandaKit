@@ -149,6 +149,16 @@ def apply_regions(mesh, groups, labels, regions, base=None):
     areas = np.memmap(mesh / "area.bin", "<f4", "r")
     raw_colors = None
     for edit in regions:
+        if "renameRegion" in edit:
+            row, name = edit["renameRegion"], edit.get("name")
+            if (type(row) is not int or not 0 <= row < len(groups) or not groups[row].get("region")
+                    or not isinstance(name, str)):
+                raise ValueError("Invalid region name")
+            if name.strip():
+                groups[row]["regionName"] = name.strip()
+            else:
+                groups[row].pop("regionName", None)
+            continue
         if "colorRow" in edit:
             row, color = edit["colorRow"], edit["hex"]
             if (type(row) != int or not 0 <= row < len(groups) or groups[row].get("locked")
@@ -229,6 +239,7 @@ def apply_regions(mesh, groups, labels, regions, base=None):
                     base[labels == target] = target
                     underlay[labels == target] = target
                 groups[target].pop("region", None)
+                groups[target].pop("regionName", None)
                 groups[target].pop("parent", None)
             del groups[i]
             labels[labels > i] -= 1
@@ -257,6 +268,7 @@ def apply_regions(mesh, groups, labels, regions, base=None):
             if global_target:
                 groups[target].pop("parent", None)
                 groups[target].pop("region", None)
+                groups[target].pop("regionName", None)
                 groups[target]["explicitGlobal"] = True
             groups[:] = [groups[i] for i in keep]
             for row in groups:
