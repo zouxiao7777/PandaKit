@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from xml.dom.minidom import parseString
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -86,6 +87,13 @@ class StudioObjects(unittest.TestCase):
 
     def test_shared_mesh_edits_roundtrip_as_a_set_and_subset(self):
         self.fixture()
+        rels = "3D/_rels/3dmodel.model.rels"
+        namespace = "http://schemas.openxmlformats.org/package/2006/relationships"
+        with ZipFile(self.src, "a") as archive:
+            archive.writestr(rels, f'<Relationships xmlns="{namespace}">'
+                             f'<Relationship Id="r1" Target="/{RESOURCE}" '
+                             'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
+                             '</Relationships>')
         dirs = self.open(self.src, '["6","2","6"]')
         mesh, grouping, _ = dirs
         self.assertEqual(project.load(mesh / "mesh.json")["modelObjects"], [
@@ -115,6 +123,12 @@ class StudioObjects(unittest.TestCase):
             paths = [project.member(c) for c in b.findall(".//{*}component")]
             self.assertNotEqual(paths[0], RESOURCE)
             self.assertEqual(paths[1:], [RESOURCE, RESOURCE])
+            # Studio skips prefixed OPC tags even when the namespace URI is correct.
+            with parseString(saved.read(rels)) as document:
+                root = document.documentElement
+                self.assertEqual((root.tagName, root.namespaceURI), ("Relationships", namespace))
+                targets = [node.getAttribute("Target") for node in root.getElementsByTagName("Relationship")]
+                self.assertCountEqual(targets, ["/" + RESOURCE, "/" + paths[0]])
             edited = ET.fromstring(saved.read(paths[0]))
             self.assertEqual([t.get("paint_color") for t in edited.findall(".//{*}triangle")],
                              ["4",None,"4"])
