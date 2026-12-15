@@ -539,6 +539,8 @@ def paint_members(archive, objects, paint, original, entries):
             for clone, _, _ in copies:
                 ET.SubElement(rel_tree, "{%s}Relationship" % ns, Target="/" + clone, Id="match" + uuid.uuid4().hex,
                               Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel")
+        # Studio skips external models when OPC Relationship tags have a prefix.
+        ET.register_namespace("", ns)
         entries[rels] = ET.tostring(rel_tree, encoding="utf-8", xml_declaration=True)
 
     def recolor(data, updates):
