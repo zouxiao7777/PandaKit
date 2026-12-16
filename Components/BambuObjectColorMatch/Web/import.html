@@ -6,6 +6,7 @@
     <title>模型配色匹配</title>
     <link rel="stylesheet" href="import.css" />
     <link rel="stylesheet" href="filament-picker.css" />
+    <link rel="stylesheet" href="gradient-editor.css" />
     <link rel="stylesheet" href="preview-modes.css">
   </head>
   <body>
@@ -53,6 +54,7 @@
             <canvas id="model" tabindex="-1" data-preview-scroll aria-label="模型颜色比较"></canvas>
             <div id="paneLabels"></div>
             <div id="peerPointers" aria-hidden="true" hidden></div>
+            <output id="exclusionToast" role="status" aria-live="polite" aria-atomic="true" hidden></output>
             <div id="empty"></div>
             <div id="selectionGestures" hidden></div>
             <output id="wheelValue" hidden></output>
@@ -82,6 +84,7 @@
                     <option value="color" data-t="colorRange"></option>
                     <option value="boundary" data-t="boundaryRange"></option>
                     <option value="brush" data-t="manualBrush"></option>
+                    <option value="guided" data-t="guided"></option>
                   </select>
                 </div>
                 <label class="mixSwitch" id="sameColorControl" hidden><span data-t="sameColor"></span><input type="checkbox" role="switch" id="sameColor" aria-describedby="sameColorTip" checked><span class="switchTrack" aria-hidden="true"></span></label>
@@ -91,25 +94,58 @@
                     <div class="pickRangeScale"><span data-t="fine"></span><input id="precision" type="range" min="1" max="100" step="1" value="31" aria-describedby="pickRangeShortcut"><span data-t="broad"></span></div>
                   </div>
                   <div class="pickRangePanel" id="boundaryPanel" hidden>
-                    <div><label for="boundary" data-t="boundary"></label> <output id="boundaryValue" for="boundary">50</output></div>
-                    <div class="pickRangeScale"><span data-t="strictEdge"></span><input id="boundary" type="range" min="1" max="100" step="1" value="50" aria-describedby="pickRangeShortcut"><span data-t="smoothEdge"></span></div>
+                    <div><label for="boundary" data-t="boundary"></label> <output id="boundaryValue" for="boundary">45</output>°</div>
+                    <div class="pickRangeScale"><span data-t="sharpEdge"></span><input id="boundary" type="range" min="0" max="180" step="1" value="45" aria-describedby="pickRangeShortcut"><span data-t="smoothEdge"></span></div>
                   </div>
                   <div class="pickRangePanel" id="brushPanel" hidden>
                     <div><label for="brushDiameter" data-t="brushDiameter"></label> <output id="brushDiameterValue" for="brushDiameter">40</output>‰</div>
                     <div class="pickRangeScale"><span data-t="smallBrush"></span><input id="brushDiameter" type="range" min="1" max="500" step="1" value="40" aria-describedby="brushUnits pickRangeShortcut"><span data-t="largeBrush"></span></div>
                   </div>
+                  <div class="pickRangePanel" id="guidePanel" hidden>
+                    <div><label for="guideReach" data-t="guideReach"></label> <output id="guideReachValue" for="guideReach">25</output>‰</div>
+                    <div class="pickRangeScale"><input id="guideReach" type="range" min="1" max="180" value="25" aria-describedby="pickRangeShortcut"></div>
+                  </div>
                   <small id="pickRangeShortcut"></small>
                   <small id="brushUnits" data-t="brushUnits" hidden></small>
                 </div>
               </div>
+              <div id="gapTools" class="toolGroup" hidden>
+                <label class="mixSwitch"><span data-t="probeGaps"></span><input id="probeGaps" type="checkbox" role="switch" aria-controls="gapSettings" aria-describedby="hint"><span class="switchTrack" aria-hidden="true"></span></label>
+                <div id="gapSettings" class="pickRangePanel" hidden>
+                  <div><label for="gapPercent" data-t="gapPercent"></label> <output id="gapPercentValue" for="gapPercent">25</output>%</div>
+                  <div class="pickRangeScale"><input id="gapPercent" type="range" min="1" max="50" value="25" aria-describedby="hint"></div>
+                </div>
+              </div>
+              <div id="guideActions" class="toolGroup" hidden>
+                <div class="guidePenGroup"><div class="guidePens" role="group" aria-label="引导笔">
+                  <button id="guideInclude" type="button" aria-pressed="true" data-t="guideInclude"></button>
+                  <button id="guideProtect" type="button" aria-pressed="false" data-t="guideProtect"></button>
+                </div>
+                <output id="guideStatus" aria-live="polite"></output></div>
+                <button id="applyGuide" type="button" data-t="applyGuide" disabled></button>
+              </div>
               <div id="exclusionTools" class="toolGroup" hidden>
                 <label><input id="excludeColors" type="checkbox"> <span data-t="excludeColors"></span></label>
                 <button id="chooseExclusions" type="button" aria-haspopup="dialog" hidden></button>
-                <button id="sampleExclusion" type="button" aria-pressed="false" hidden></button>
+                <button id="clearExcludedColors" type="button" data-t="clear" hidden disabled></button>
+                <button id="sampleExclusion" type="button" aria-pressed="false" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5m-6-3 4-4a2 2 0 0 1 3 3l-4 4m-2-3-9 9-1 4 4-1 9-9"/></svg>
+                  <span></span>
+                </button>
               </div>
               <div id="selectedRegions" hidden>
                 <strong data-t="selectedRegions"></strong>
                 <output id="regionCount"></output>
+              </div>
+              <label id="selectionEdgesControl" class="mixSwitch" hidden>
+                <span data-t="showSelectionEdges"></span><input id="showSelectionEdges" type="checkbox" role="switch" aria-controls="model" checked><span class="switchTrack" aria-hidden="true"></span>
+              </label>
+              <div id="prepaintTools" class="toolGroup" hidden>
+                <label class="mixSwitch"><span data-t="prepaint"></span><input id="prepaint" type="checkbox" role="switch" aria-controls="prepaintColor"><span class="switchTrack" aria-hidden="true"></span></label>
+                <button id="prepaintColor" type="button" class="targetTrigger" aria-haspopup="dialog" aria-controls="targetColorMenu" aria-expanded="false" hidden>
+                  <span class="swatch" aria-hidden="true"></span>
+                  <span class="paintDetails"><span class="paintHeading"><strong></strong><span class="code"></span></span><small></small></span>
+                </button>
               </div>
               <div id="draftControls" hidden>
                 <div class="toolGroup historyTools">
@@ -178,6 +214,12 @@
         </section>
       </div>
     </main>
+    <section id="projectConflict" aria-labelledby="conflictTitle" hidden>
+      <div role="status"><strong id="conflictTitle" data-t="projectChanged"></strong>
+        <p data-t="projectChangedHelp"></p></div>
+      <button id="reloadProject" data-t="reloadProject"></button>
+      <button id="keepCopy" class="primary" data-t="keepCopy"></button>
+    </section>
     <footer>
       <div class="feedback" role="status" id="status"></div>
       <span class="grow"></span
@@ -209,15 +251,21 @@
         </form>
       </section>
     </div>
-    <dialog id="exclusionsDialog" class="objectDialog" aria-labelledby="exclusionsTitle">
-      <h2 id="exclusionsTitle" data-t="chooseExclusions"></h2>
-      <p data-t="excludeHelp"></p>
+    <dialog id="exclusionsDialog" class="objectDialog selectionDialog" aria-labelledby="exclusionsTitle">
+      <div class="dialogHeading">
+        <h2 id="exclusionsTitle" data-t="chooseExclusions"></h2>
+        <p data-t="excludeHelp"></p>
+      </div>
       <div id="exclusionOptions"></div>
-      <form method="dialog" class="dialogActions"><button class="primary" data-t="doneExclusions"></button></form>
+      <form method="dialog" class="dialogActions">
+        <button type="button" id="clearExclusions" data-t="clearExclusions"></button>
+        <button class="primary" data-t="doneExclusions"></button>
+      </form>
     </dialog>
-    <dialog id="renameDialog" class="objectDialog" aria-labelledby="renameTitle">
-      <form method="dialog"><h2 id="renameTitle" data-t="renameRegion"></h2>
-        <label><span data-t="regionName"></span> <input id="regionNameInput" type="text" autocomplete="off"></label>
+    <dialog id="renameDialog" class="objectDialog selectionDialog" aria-labelledby="renameTitle">
+      <form method="dialog"><div class="dialogHeading"><h2 id="renameTitle" data-t="renameRegion"></h2></div>
+        <div class="renameField"><label for="regionNameInput" data-t="regionName"></label>
+          <input id="regionNameInput" type="text" autocomplete="off"></div>
         <div class="dialogActions"><button value="cancel" type="button" id="cancelRename" data-t="cancel"></button><button value="apply" class="primary" data-t="confirm"></button></div>
       </form>
     </dialog>
@@ -225,7 +273,16 @@
       <form method="dialog">
         <h2 id="regionOverlapTitle" data-t="regionOverlapTitle"></h2>
         <p id="regionOverlapMessage"></p>
-        <div class="dialogActions"><button value="keep" data-t="keepExisting" autofocus></button><button value="overwrite" class="primary" data-t="overwriteExisting"></button></div>
+        <div class="dialogActions">
+          <button value="keep" aria-labelledby="keepOverlapLabel" aria-describedby="keepOverlapHint" autofocus>
+            <strong id="keepOverlapLabel" data-t="keepExisting"></strong>
+            <span id="keepOverlapHint" data-t="keepNewHint"></span>
+          </button>
+          <button value="overwrite" class="primary" aria-labelledby="moveOverlapLabel" aria-describedby="moveOverlapHint">
+            <strong id="moveOverlapLabel" data-t="splitRegion"></strong>
+            <span id="moveOverlapHint" data-t="splitRegionHint"></span>
+          </button>
+        </div>
       </form>
     </dialog>
     <dialog id="replacePaintDialog" class="objectDialog" aria-labelledby="replaceTitle">
@@ -257,6 +314,81 @@
       <label class="chosenFilament"><input type="color" id="physicalHex" aria-labelledby="physicalColor"><span id="physicalColor"></span></label>
       <p id="catalogStatus" role="status"></p>
       <div class="dialogActions"><button id="cancelPhysical" data-t="cancel"></button><button id="confirmPhysical" class="primary" data-t="addAndAssign"></button></div>
+    </dialog>
+    <dialog id="gradientDialog" aria-labelledby="gradientTitle">
+      <header><h2 id="gradientTitle"></h2><button id="closeGradient" data-t="closeMix"></button></header>
+      <section>
+        <div class="gradient-target"><span data-t="mixTarget"></span><i class="swatch" id="gradientTargetChip"></i><strong id="gradientTarget"></strong></div>
+        <div class="gradient-settings">
+          <div id="gradientMode" role="group">
+            <button type="button" id="gradientPair" data-t="gradientPair"></button>
+            <button type="button" id="gradientMulti" aria-describedby="gradientBetaHint"><span data-t="gradientMulti"></span><span class="gradient-beta">Beta</span></button>
+            <span id="gradientBetaHint" role="tooltip" data-t="gradientBetaHint"></span>
+          </div>
+          <label class="gradient-scope"><span data-t="gradientScope"></span><select id="gradientScope"><option value="object" data-t="gradientWhole"></option><option value="part" data-t="gradientPart"></option></select></label>
+        </div>
+        <div id="gradientChainEditor">
+          <div class="gradient-title">
+            <strong data-t="gradientOrder"></strong>
+            <button type="button" id="chainAdd" data-t="gradientAddColor"></button>
+            <button type="button" id="chainEven" data-t="gradientEven"></button>
+            <button type="button" id="chainReverse" data-t="gradientReverse"></button>
+          </div>
+          <div class="chain-list">
+            <div class="chain-stops-preview">
+              <span class="chain-heading" data-t="gradientQuantile"></span>
+              <div id="chainIntervals" role="group"></div>
+              <div id="chainStops"></div>
+              <svg id="chainGuides" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <div id="chainSample" role="group"><i id="chainNeighbor" hidden></i><i id="chainHighlight"></i></div>
+            </div>
+          </div>
+          <p id="chainHint"><span data-t="gradientDragHint"></span><br><span data-t="gradientSliceHint"></span></p>
+          <div class="gradient-ranges" id="gradientRanges" role="group" aria-labelledby="gradientRatioLabel">
+            <strong id="gradientRatioLabel"></strong>
+            <label><span data-t="gradientTop"></span><input id="gradientTopRatio" type="number" min="0" max="100" step="any"> %</label>
+            <label><span data-t="gradientBottom"></span><input id="gradientBottomRatio" type="number" min="0" max="100" step="any"> %</label>
+            <p data-t="gradientRatioHint"></p>
+          </div>
+        </div>
+        <div class="gradient-curve-editor">
+          <div class="gradient-title" id="chainCurveTitle">
+            <strong id="chainCurrent"></strong>
+            <button type="button" id="gradientPureEnds" data-t="gradientPureEnds"></button>
+            <button type="button" id="gradientLinear" data-t="gradientLinear"></button>
+            <button type="button" id="chainReset" data-t="gradientSmooth"></button>
+          </div>
+          <div id="gradientGraph" class="gradient-graph">
+            <div>
+              <div class="gradient-legend"><button id="gradientCurve0" type="button"></button><button id="gradientCurve1" type="button"></button></div>
+              <svg id="gradientPlot" viewBox="0 0 320 188" role="group" tabindex="0" aria-describedby="gradientCurveHelp">
+                <g id="gradientGrid" aria-hidden="true"></g>
+                <g id="gradientLabels" aria-hidden="true">
+                  <text x="2" y="12" data-t="gradientHeightAxis"></text>
+                  <text id="curveHeightEnd" x="40" y="29" text-anchor="end"></text>
+                  <text id="curveHeightMiddle" x="40" y="97" text-anchor="end"></text>
+                  <text id="curveHeightStart" x="40" y="165" text-anchor="end"></text>
+                  <text x="46" y="182" text-anchor="middle">0%</text>
+                  <text x="176" y="182" text-anchor="middle" data-t="gradientRatioAxis"></text>
+                  <text x="306" y="182" text-anchor="middle">100%</text>
+                </g>
+                <g id="gradientPaths" aria-hidden="true"></g>
+                <g id="gradientPoints" aria-hidden="true"></g>
+              </svg>
+            </div>
+            <div class="gradient-sample"><span id="sampleTop"></span><i id="gradientSample" role="img"></i><span id="sampleBottom"></span></div>
+          </div>
+          <div id="gradientSolid" hidden>
+            <i></i><strong></strong><p data-t="gradientSolidHint"></p>
+          </div>
+          <div class="gradient-point-tools">
+            <button id="gradientAddPoint" data-t="gradientAddPoint"></button><button id="gradientRemovePoint" data-t="gradientRemovePoint"></button>
+            <output id="gradientPointValue" aria-live="polite"></output>
+          </div>
+          <p id="gradientCurveHelp" data-t="gradientCurveHelp"></p>
+        </div>
+      </section>
+      <footer><span id="gradientStatus" class="grow" role="status"></span><button id="applyGradient" class="primary"></button></footer>
     </dialog>
     <dialog id="mixDialog" aria-labelledby="mixTitle">
       <header><h2 id="mixTitle" data-t="openMix"></h2><button id="closeMix" data-t="closeMix"></button></header>
@@ -301,7 +433,9 @@
     <script src="filament-picker.js"></script>
     <script src="color-names.js"></script>
     <script src="local-selection.js"></script>
+    <script src="guided-selection.js"></script>
     <script src="mix.js"></script>
+    <script src="gradient-editor.js"></script>
     <script src="physical-filaments.js"></script>
     <script src="import.js"></script>
   </body>

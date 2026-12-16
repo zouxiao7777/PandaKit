@@ -13,14 +13,14 @@ class RegionDraft {
     this.revision = 0
     this.stroke = null
   }
-  add(seed, candidate, mode = 'add') {
+  add(seed, candidate, mode = 'add', sampledHex = null) {
     this.endStroke()
     if (!candidate?.faces.length) return
     const picked = candidate.faces
     const added = mode === 'subtract' ? new Uint32Array() : picked.filter(face => !this.covered[face])
     const removed = mode === 'subtract' || mode === 'toggle' ? picked.filter(face => this.covered[face]) : new Uint32Array()
     if (!added.length && !removed.length) return
-    const part = {added, removed, before:this.anchor, after:this.anchor}
+    const part = {added, removed, sampledHex, before:this.anchor, after:this.anchor}
     if (this.anchor < 0) part.after = seed
     this.apply(part, true)
     if (this.anchor >= 0 && !this.covered[this.anchor]) {
@@ -151,7 +151,7 @@ function faceNormals(geometry) {
     const vx = vertices[c] - vertices[a], vy = vertices[c+1] - vertices[a+1], vz = vertices[c+2] - vertices[a+2]
     const x = uy*vz - uz*vy, y = uz*vx - ux*vz, z = ux*vy - uy*vx
     const length = Math.sqrt(x*x + y*y + z*z)
-    // A zero-area face has no measurable angle. NaN leaves the RGB test in effect.
+    // NaN marks a zero-area face, which has no measurable fold angle.
     normals[i] = x / length
     normals[i+1] = y / length
     normals[i+2] = z / length
@@ -160,7 +160,10 @@ function faceNormals(geometry) {
   return normals
 }
 function colorDistanceSquared(rgb, a, b) {
-  return .30 * (rgb[a]-rgb[b])**2 + .59 * (rgb[a+1]-rgb[b+1])**2 + .11 * (rgb[a+2]-rgb[b+2])**2
+  return weightedDistanceSquared(rgb[a]-rgb[b],rgb[a+1]-rgb[b+1],rgb[a+2]-rgb[b+2])
+}
+function weightedDistanceSquared(r,g,b) {
+  return .30*r*r + .59*g*g + .11*b*b
 }
 function segmentDistanceSquared(px, py, pz, ux, uy, uz) {
   // The segment starts at the origin and ends at u. Repeated vertices are valid.
@@ -185,6 +188,21 @@ function sphereTouchesTriangle(v, a, b, c, x, y, z, radiusSquared) {
   return segmentDistanceSquared(px,py,pz,ux,uy,uz) <= radiusSquared ||
     segmentDistanceSquared(px,py,pz,vx,vy,vz) <= radiusSquared ||
     segmentDistanceSquared(px-ux,py-uy,pz-uz,vx-ux,vy-uy,vz-uz) <= radiusSquared
+}
+// Signed area swept by a triangle edge inside a disk. Inside the circle an
+// interval contributes a triangle; outside it contributes a circular sector.
+function diskEdgeArea(ax, ay, bx, by, r2) {
+  const dx = bx-ax, dy = by-ay, length2 = dx*dx + dy*dy
+  if (!length2) return 0
+  const dot = ax*dx + ay*dy, cross = ax*by - ay*bx
+  const discriminant = r2*length2 - cross*cross
+  const angle = (x,y,u,v) => Math.atan2(x*v-y*u,x*u+y*v)
+  if (discriminant <= 0) return r2*angle(ax,ay,bx,by)/2
+  const root = Math.sqrt(discriminant)
+  const t0 = Math.max(0,Math.min(1,(-dot-root)/length2))
+  const t1 = Math.max(0,Math.min(1,(-dot+root)/length2))
+  const x0 = ax+t0*dx, y0 = ay+t0*dy, x1 = ax+t1*dx, y1 = ay+t1*dy
+  return (r2*(angle(ax,ay,x0,y0) + angle(x1,y1,bx,by)) + (t1-t0)*cross)/2
 }
 // Raw model geometry is shared between simplifications. Build the hierarchy once,
 // on the first brush query, and look up each face's current lock at query time.
@@ -257,13 +275,47 @@ class BrushGeometry {
     }
     this.index = {order,leaves,boxes}
   }
+  // Intersect the sphere with this face's plane, then clip its triangle to the
+  // resulting disk. A large face grazing the brush must not count at full area.
+  coveredArea(face, center, radius) {
+    const {v,f} = this
+    const a = 3*f[face*3], b = 3*f[face*3+1], c = 3*f[face*3+2]
+    const ux = v[b]-v[a], uy = v[b+1]-v[a+1], uz = v[b+2]-v[a+2]
+    const vx = v[c]-v[a], vy = v[c+1]-v[a+1], vz = v[c+2]-v[a+2]
+    const nx = uy*vz-uz*vy, ny = uz*vx-ux*vz, nz = ux*vy-uy*vx
+    const twiceArea = Math.sqrt(nx*nx+ny*ny+nz*nz)
+    if (!twiceArea) return 0
+    const px = v[a]-center[0], py = v[a+1]-center[1], pz = v[a+2]-center[2], r2 = radius*radius
+    if (px*px+py*py+pz*pz <= r2 && (px+ux)**2+(py+uy)**2+(pz+uz)**2 <= r2 &&
+        (px+vx)**2+(py+vy)**2+(pz+vz)**2 <= r2) return twiceArea/2
+    const depth = (px*nx+py*ny+pz*nz)/twiceArea, disk2 = r2-depth*depth
+    if (disk2 <= 0) return 0
+    // Local coordinates with AB horizontal and the disk center at the origin.
+    const ab = Math.sqrt(ux*ux+uy*uy+uz*uz)
+    const ax = (px*ux+py*uy+pz*uz)/ab
+    const ay = (px*(ny*uz-nz*uy) + py*(nz*ux-nx*uz) + pz*(nx*uy-ny*ux))/(ab*twiceArea)
+    const bx = ax+ab, cx = ax+(vx*ux+vy*uy+vz*uz)/ab, cy = ay+twiceArea/ab
+    const area = diskEdgeArea(ax,ay,bx,ay,disk2) + diskEdgeArea(bx,ay,cx,cy,disk2) + diskEdgeArea(cx,cy,ax,ay,disk2)
+    return Math.max(0,Math.min(area,twiceArea/2))
+  }
+  containsFace(face, center, r2) {
+    for (let i = face*3; i < face*3+3; i++) {
+      const k = this.f[i]*3, v = this.v
+      if ((v[k]-center[0])**2+(v[k+1]-center[1])**2+(v[k+2]-center[2])**2 > r2) return false
+    }
+    return true
+  }
+  touches(face, center, r2) {
+    const k = face*3, f = this.f
+    return sphereTouchesTriangle(this.v,3*f[k],3*f[k+1],3*f[k+2],center[0],center[1],center[2],r2)
+  }
   faces(center, radius, selectable) {
     if (!this.f.length || !center || !Number.isFinite(radius) || radius < 0) return []
     const [x,y,z] = center
     if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return []
     if (!this.index) this.buildIndex()
     const {order,leaves,boxes} = this.index
-    const {v,f} = this, hits = [], r2 = radius*radius
+    const hits = [], r2 = radius*radius
     const visit = node => {
       const box = node*6
       const dx = Math.max(0,boxes[box]-x,x-boxes[box+3])
@@ -277,8 +329,8 @@ class BrushGeometry {
       }
       const start = (node-leaves)*brushLeafSize, end = Math.min(order.length,start+brushLeafSize)
       for (let i = start; i < end; i++) {
-        const face = order[i], k = face*3
-        if (selectable(face) && sphereTouchesTriangle(v,f[k]*3,f[k+1]*3,f[k+2]*3,x,y,z,r2))
+        const face = order[i]
+        if ((!selectable || selectable(face)) && this.touches(face,center,r2))
           hits.push(face)
       }
     }
@@ -340,14 +392,95 @@ class LocalSelection {
     const brush = this.geometry.brush ??= new BrushGeometry(this.geometry)
     return brush.faces(center,radius,face => this.selectable(face))
   }
-  setExclusions(rows, colors) {
+  probeGaps(center, radius, percent, pane, materialColors) {
+    if (!this.geometry || !(radius > 0 && percent > 0)) return []
+    const brush = this.geometry.brush ??= new BrushGeometry(this.geometry)
+    const hits = brush.faces(center,radius)
+    if (hits.length < 2) return []
+    // Include protected faces in the footprint and in color connectivity. A lock
+    // must neither inflate a seam's percentage nor split the surrounding color.
+    this.last = null
+    const pending = ++this.generation, seen = ++this.generation
+    const {visited,queue} = this
+    for (const face of hits) visited[face] = pending
+    // In the raw view, allow small texture steps but bound the total drift
+    // from the seed so a smooth ramp cannot join a pale cheek to a red lip.
+    const colorKey = pane === 'after' ? face => materialColors[this.owner[face]] ?? '#AEB2AE' :
+      pane === 'reduced' ? face => this.target.ids[face] : () => 0
+    const raw = pane === 'raw'
+    const pieces = []
+    let end = 0, total = 0, largest = null
+    for (const seed of hits) {
+      if (visited[seed] !== pending) continue
+      const start = end
+      let area = 0, red = 0, green = 0, blue = 0
+      const key = colorKey(seed)
+      visited[seed] = seen
+      queue[end++] = seed
+      const visit = (next,from) => {
+        if (visited[next] !== pending || colorKey(next) !== key) return
+        if (raw && (colorDistanceSquared(this.rgb,from*3,next*3) > 16**2 ||
+            colorDistanceSquared(this.rgb,seed*3,next*3) > 40**2)) return
+        visited[next] = seen
+        queue[end++] = next
+      }
+      let kept = start
+      for (let i = start; i < end; i++) {
+        const face = queue[i]
+        const weight = brush.coveredArea(face,center,radius)
+        if (weight <= 0) continue
+        queue[kept++] = face
+        area += weight
+        if (raw) {
+          red += this.rgb[face*3]*weight
+          green += this.rgb[face*3+1]*weight
+          blue += this.rgb[face*3+2]*weight
+        }
+        for (let edge = face*3; edge < face*3+3; edge++) {
+          const next = this.neighbors[edge]
+          if (next >= 0) visit(next,face)
+          else {
+            const peers = this.splitNeighbors.get(edge)
+            if (peers) for (const peer of peers) visit(peer,face)
+          }
+        }
+      }
+      end = kept
+      if (!area) continue
+      total += area
+      const piece = {start,end,area,key,red:red/area,green:green/area,blue:blue/area}
+      pieces.push(piece)
+      if (!largest || area > largest.area) largest = piece
+    }
+    if (pieces.length < 2) return []
+    const backgroundDistance = piece => .30*(piece.red-largest.red)**2 +
+      .59*(piece.green-largest.green)**2 + .11*(piece.blue-largest.blue)**2
+    if (pieces.every(piece => piece.key === largest.key && (!raw || backgroundDistance(piece) <= 16**2))) return []
+    const limit = total*percent/100, result = []
+    for (const piece of pieces) {
+      if (!(piece.area > 0 && piece.area < limit)) continue
+      const faces = queue.subarray(piece.start,piece.end)
+      // Ignore a larger patch when only its outer lip grazes the brush. Small
+      // enclosed islands remain selectable anywhere in the footprint.
+      const background = piece.key === largest.key &&
+        (!raw || backgroundDistance(piece) <= 30**2)
+      if ((background || !faces.some(face => brush.touches(face,center,(radius*.65)**2))) &&
+          !faces.every(face => brush.containsFace(face,center,radius*radius))) continue
+      for (const face of faces) if (this.selectable(face)) result.push(face)
+    }
+    return result
+  }
+  setExclusions(rows, colors, targets, materials) {
     this.excludedRows = rows.size ? rows : null
     this.excludedRGB = colors.size ? colors : null
+    this.excludedTargets = targets?.size ? targets : null
+    this.excludedMaterialOwners = materials?.size ? materials : null
     this.last = null
   }
   selectable(face) {
     const owner = this.owner[face]
     if (this.groups[owner].locked || this.excludedRows?.has(owner) || this.excludedRows?.has(this.base[face])) return false
+    if (this.excludedTargets?.has(this.target.ids[face]) || this.excludedMaterialOwners?.has(owner)) return false
     if (!this.excludedRGB) return true
     const k = face * 3
     return !this.excludedRGB.has((this.rgb[k] << 16) | (this.rgb[k+1] << 8) | this.rgb[k+2])
@@ -387,6 +520,7 @@ class LocalSelection {
     return count
   }
   refreshTarget() {
+    this.last = null
     this.regionColors = null
     if (!this.groups.some(group => group.sourceColor)) {
       this.target = this.originalTarget
@@ -525,46 +659,72 @@ class LocalSelection {
       }
     }
   }
-  candidate(seed, precision, draft = null, operation = 'add', sameColor = true, boundaryPrecision = 0) {
-    const owner = this.owner[seed]
-    if (owner === undefined || !this.selectable(seed)) return null
-    const subtract = operation === 'subtract'
-    if (subtract && !draft?.covered[seed]) return null
-    const rgb = this.rgb, k = seed * 3
-    const red = rgb[k], green = rgb[k+1], blue = rgb[k+2]
-    const boundary = sameColor ? this.groups[this.base[seed]].hex : '*'
-    const seedKey = precision === 100 ? seed : precision === 0 ? '*' : (red << 16) | (green << 8) | blue
-    boundaryPrecision = Math.max(0, Math.min(100, boundaryPrecision))
-    const key = [boundary,seedKey,precision,operation,boundaryPrecision].join(':')
-    const mask = subtract ? draft : null
-    if (this.last?.key === key && this.last.mask === mask && this.last.revision === mask?.revision && this.visited[seed] === this.generation)
-      return this.last
-    // Match the original face texture against the seed, so a gradual series
-    // of small changes cannot carry the selection beyond the color tolerance.
+  candidate(seed, precision, draft = null, operation = 'add', sameColor = true, pane = 'raw', materials = null) {
+    if (this.owner[seed] === undefined) return null
     const threshold = ((1 - precision / 100) * 140) ** 2
-    // The edge limit applies to each step, so smooth gradients remain connected.
-    // The smooth endpoint accepts the full RGB and dihedral ranges.
-    const smoothness = (1 - boundaryPrecision / 100) ** 2
-    const edgeThreshold = (255 * smoothness) ** 2
-    const minNormalDot = Math.cos((3 + 177 * smoothness) * Math.PI / 180)
-    const normals = boundaryPrecision && precision < 100 && this.geometry ? faceNormals(this.geometry) : null
+    if (pane !== 'raw') {
+      const target = pane === 'reduced'
+      const palette = target ? this.target.colors : pane === 'after' ? materials : null
+      const ids = target ? this.target.ids : this.owner
+      const hexOf = entry => target ? entry?.hex : entry
+      const hex = hexOf(palette?.[ids[seed]])
+      if (!hex) return null
+      const seedKey = precision === 100 ? seed : hex
+      const key = [pane,seedKey,precision,sameColor,operation].join(':')
+      // Compare palette entries once, even when the region spans millions of faces.
+      const source = parseInt(hex.slice(1),16)
+      const allowed = palette.map(entry => {
+        const other = hexOf(entry)
+        if (!other) return false
+        const value = parseInt(other.slice(1),16)
+        if (sameColor) return source === value
+        return !precision || weightedDistanceSquared((source>>16)-(value>>16),
+          ((source>>8)&255)-((value>>8)&255),(source&255)-(value&255)) <= threshold
+      })
+      return this.connectedCandidate(seed,draft,operation,key,precision === 100 ? null : n => allowed[ids[n]],palette)
+    }
+    const rgb = this.rgb, k = seed*3
+    const source = sameColor ? this.groups[this.base[seed]].hex : '*'
+    const seedKey = precision === 100 ? seed : precision === 0 ? '*' : (rgb[k]<<16) | (rgb[k+1]<<8) | rgb[k+2]
+    const key = ['color',source,seedKey,precision,operation].join(':')
+    // Compare to the seed so a gradual texture ramp cannot extend the tolerance.
+    const accepts = n => (!sameColor || this.groups[this.base[n]].hex === source) &&
+      (!precision || colorDistanceSquared(rgb,n*3,k) <= threshold)
+    return this.connectedCandidate(seed,draft,operation,key,precision === 100 ? null : accepts)
+  }
+  surfaceCandidate(seed, maxAngle, draft = null, operation = 'add') {
+    if (!this.geometry || !Number.isFinite(maxAngle) || this.owner[seed] === undefined) return null
+    const normals = faceNormals(this.geometry)
+    if (!Number.isFinite(normals[seed*3])) return null
+    const angle = Math.max(0,Math.min(180,maxAngle))
+    const key = ['surface',angle,operation].join(':')
+    // The tolerance includes equal angles despite Float32 normal rounding.
+    const minDot = Math.cos(angle * Math.PI / 180) - 1e-7
+    const crosses = (next,from) => {
+      const j = next*3
+      return normals[j]*normals[from] + normals[j+1]*normals[from+1] + normals[j+2]*normals[from+2] >= minDot
+    }
+    return this.connectedCandidate(seed,draft,operation,key,crosses)
+  }
+  connectedCandidate(seed,draft,operation,key,crosses,palette = null) {
+    if (!this.selectable(seed)) return null
+    const mask = operation === 'subtract' ? draft : null
+    if (operation === 'subtract' && !mask?.covered[seed]) return null
+    if (this.last?.key === key && this.last.palette === palette && this.last.mask === mask &&
+        this.last.revision === mask?.revision && this.visited[seed] === this.generation)
+      return this.last
     const mark = ++this.generation
     this.queue[0] = seed
     this.visited[seed] = mark
     let count = 1
     const visit = (n, from) => {
       if (n < 0 || this.visited[n] === mark || !this.selectable(n)) return
-      if (subtract && !draft.covered[n]) return
-      if (sameColor && this.groups[this.base[n]].hex !== boundary) return
-      const j = n * 3
-      if (precision > 0 && colorDistanceSquared(rgb,j,k) > threshold) return
-      if (boundaryPrecision && colorDistanceSquared(rgb,j,from) > edgeThreshold) return
-      if (normals && normals[j]*normals[from] + normals[j+1]*normals[from+1] + normals[j+2]*normals[from+2] < minNormalDot) return
+      if ((mask && !mask.covered[n]) || !crosses(n,from)) return
       // A rejected edge can still lead to this face through a gentler neighbor.
       this.visited[n] = mark
       this.queue[count++] = n
     }
-    for (let read = 0; precision < 100 && read < count; read++) {
+    for (let read = 0; crosses && read < count; read++) {
       const start = this.queue[read] * 3
       for (let edge = start; edge < start + 3; edge++) {
         const n = this.neighbors[edge]
@@ -585,7 +745,7 @@ class LocalSelection {
         if (!interior) edges[i] |= 1 << e
       }
     })
-    this.last = {key, mask, revision:mask?.revision, faces, edges}
+    this.last = {key, palette, mask, revision:mask?.revision, faces, edges}
     return this.last
   }
   originalColorSummaries() {
@@ -651,7 +811,7 @@ class LocalSelection {
     }
     return rows
   }
-  saveDraft(draft, preservedRows, sampleOriginal = false) {
+  saveDraft(draft, preservedRows, sampleColor = false) {
     if (draft.target >= 0) {
       if (!this.updateRegion(draft.target,draft,preservedRows)) return null
       return {id:draft.target}
@@ -661,7 +821,11 @@ class LocalSelection {
     if (!faces.length) return null
     const seed = draft.anchor >= 0 && !preservedRows?.has(this.owner[draft.anchor]) ? draft.anchor : faces[0]
     const parent = this.owner[seed]
-    return {id:this.commit(seed,{faces},sampleOriginal), parent}
+    // Keep the color sampled when the face was picked, even after a palette change or undo.
+    const picked = sampleColor && draft.parts.findLast(part => part.added.includes(seed))?.sampledHex
+    const id = this.commit(seed,{faces},sampleColor && !picked)
+    if (picked) this.redefineColor(id,picked)
+    return {id, parent}
   }
   commit(seed, candidate, sampleOriginal = false) {
     const parent = this.owner[seed], faces = candidate.faces

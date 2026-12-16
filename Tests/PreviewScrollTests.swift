@@ -92,12 +92,11 @@ private final class PreviewScrollInput: NSEvent {
       precondition(loaded)
       if !isMesh {
         _ = try await web.evaluateJavaScript(
-          "pathOK=true;viewer.radius=10;viewer.draw=()=>{};document.querySelector('#stage').style.cssText='position:fixed;inset:0;z-index:999';document.querySelector('#actions').hidden=true;void 0"
+          "pathOK=true;show();document.querySelector('#stage').style.cssText='position:fixed;inset:0;z-index:999';document.querySelector('#actions').hidden=true;void 0"
         )
       }
       let object = isMesh ? "subject" : "viewer"
-      let angles = isMesh ? ",NAME.az,NAME.el" : ""
-      let query = ("[NAME.zoom,...NAME.pan" + angles + "]").replacingOccurrences(of: "NAME", with: object)
+      let query = "[NAME.zoom,...NAME.pan,NAME.az,NAME.el]".replacingOccurrences(of: "NAME", with: object)
       func state() async throws -> [Double] { try await web.evaluateJavaScript(query) as! [Double] }
       let e = PreviewScrollInput()
       let start = try await state()
@@ -108,20 +107,18 @@ private final class PreviewScrollInput: NSEvent {
       e.scrollPhase = .changed
       window.onPreviewScroll!(e)
       let track = try await state()
-      precondition(
-        track[0] == wheel[0] && (isMesh ? track[4] != wheel[4] && track[2] == wheel[2] : track[2] != wheel[2]), "two-finger navigation")
-      if isMesh {
-        e.flags = .shift
-        window.onPreviewScroll!(e)
-        let panned = try await state()
-        precondition(panned[2] != track[2] && panned[4] == track[4], "Shift and two fingers pan")
-        e.flags = []
-      }
+      precondition(track[0] == wheel[0] && track[4] != wheel[4] && track[2] == wheel[2],
+                   "Two fingers orbit around the center on empty space")
+      e.flags = .shift
+      window.onPreviewScroll!(e)
+      let panned = try await state()
+      precondition(panned[2] != track[2] && panned[4] == track[4], "Shift and two fingers pan")
+      e.flags = []
       e.scrollPhase = []
       e.momentum = .changed
       window.onPreviewScroll!(e)
       let coast = try await state()
-      precondition(coast[0] == track[0] && (isMesh ? coast[4] != track[4] : coast[2] != track[2]), "momentum continues the gesture")
+      precondition(coast[0] == track[0] && coast[4] != track[4], "momentum continues the gesture")
       e.momentum = []
       window.onPreviewScroll!(e)
       let smooth = try await state()
@@ -138,16 +135,16 @@ private final class PreviewScrollInput: NSEvent {
         precondition(forwarded == "[[false,false,false,true,-6,-2],[false,true,false,false,-6,-2],[true,true,false,false,-6,-2],[false,true,true,false,-6,-2],[false,true,false,true,-6,-2]]",
                      "native wheel axes and modifiers must reach the picker")
       }
-      let target = isMesh ? "document.querySelector('canvas')" : "stage"
+      let target = "document.querySelector('canvas')"
       _ = try await web.evaluateJavaScript(
         "for(const [type,scale] of [['gesturestart',1],['gesturechange',1.2],['gestureend',1.2]]){const ev=new Event(type,{bubbles:true,cancelable:true});Object.assign(ev,{scale,clientX:200,clientY:200});"
           + target + ".dispatchEvent(ev)};void 0")
       let pinch = try await state()
       precondition(abs(pinch[0] / smooth[0] - 1.2) < 0.00001, "pinch must zoom once")
-      if isMesh {
+      do {
         _ = try await web.evaluateJavaScript("""
           window.orbitGestures = []
-          subject.canvas.addEventListener('wheel', event => orbitGestures.push(event.pandaKitGestureID))
+          document.querySelector('canvas').addEventListener('wheel', event => orbitGestures.push(event.pandaKitGestureID))
           """)
         for _ in 0..<2 {
           e.flags = []
@@ -166,17 +163,149 @@ private final class PreviewScrollInput: NSEvent {
         let ids = try await web.evaluateJavaScript("orbitGestures") as! [Int]
         precondition(ids.count == 4 && ids[0] == ids[1] && ids[2] == ids[3] && ids[0] != ids[2],
                      "each native gesture and its momentum must share a distinct pivot")
+      }
+      if isMesh {
         try await verifySelection(web)
         try await verifyOrbitPivot(web)
         if CommandLine.arguments.count > 2 {
           try await verifyTexturedMesh(web, at: URL(fileURLWithPath: CommandLine.arguments[2]))
         }
+      } else {
+        try await verifyPlateNavigation(web)
+        try await verifyNativeRightDrag(web, window)
       }
       print(
         "PASS", isMesh ? "Color editor" : "Print Color Check",
-        "mouse wheel, precise wheel, trackpad pan, momentum and pinch")
+        "mouse wheel, precise wheel, trackpad orbit, Shift-pan, momentum and pinch")
       window.orderOut(nil)
     }
+  }
+
+  @MainActor static func verifyPlateNavigation(_ web: WKWebView) async throws {
+    _ = try await web.evaluateJavaScript("""
+      (() => {
+        const assert = (ok, reason) => { if (!ok) throw Error(reason) }
+        const gl = viewer.canvas, box = gl.getBoundingClientRect(), half = box.width/2
+        // Two overlapping beads at different depths, plus a far elevated bead.
+        used = viewer.load(new Float32Array([
+          10,4,10,20,4,10,3,2,0, 10,10,10,20,10,10,3,2,1, 12,10,15,18,10,15,2,1,2
+        ]).buffer)
+        original = ['#ff0000','#00ff00','#0000ff']
+        cards.set(0,{slot:0, tray:'1',color:'#ff0000'})
+        const restore = () => {
+          viewer.reset()
+          viewer.az = -Math.PI/2; viewer.el = 0
+          viewer.panByPixels(7,-11)
+          viewer.changeZoom(1.18)
+          show()
+        }
+        restore()
+        const unit = 2*viewer.panUnit/(Math.min(half,box.height)*viewer.zoom)
+        const hit = {clientX:box.left+half*1.5+(16-viewer.center[0]-viewer.pan[0])/unit,
+                     clientY:box.top+box.height/2-(9.02-viewer.center[2]-viewer.pan[1])/unit}
+        const peer = {...hit,clientX:hit.clientX-half}, blank = {clientX:box.left+10,clientY:box.top+50}
+        assert(viewer.pick(hit.clientX,hit.clientY)===0 && viewer.pick(peer.clientX,peer.clientY)===0,
+               'front filament must be visible and pickable in both panes')
+        assert(viewer.orbitPivotAt(blank)===null,'background cannot supply a surface pivot')
+        const surface = viewer.orbitPivotAt(hit)
+        assert(surface[1]+viewer.center[1]<3 && Math.abs(surface[2]+viewer.center[2]-9.02)<.06,
+               'right-drag pivot must lie on the near face of the visible extrusion')
+        const fixed = event => {
+          const p=viewer.orbitPivotAt(event)
+          assert(p && Math.hypot(...p.map((v,i)=>v-surface[i]))<.004, 'visible surface pivot moved')
+        }
+        // Synthetic events in WebKit have no device capture token.
+        gl.setPointerCapture = () => {}
+        const fire = (type, point, button=2, mods={}) => gl.dispatchEvent(new PointerEvent(type,{
+          pointerId:1,pointerType:'mouse',button,bubbles:true,cancelable:true,...point,...mods}))
+        const gesture = (button, start, dx, dy, mods={}) => {
+          const end = {clientX:start.clientX+dx,clientY:start.clientY+dy}
+          fire('pointerdown',start,button,mods)
+          fire('pointermove',end,button,mods)
+          fire('pointerup',end,button,mods)
+        }
+        const wheel = (pt,dx,dy,attrs,mods={})=>{
+          const ev=new WheelEvent('wheel',{deltaX:dx,deltaY:dy,bubbles:true,cancelable:true,...pt,...mods})
+          Object.assign(ev,attrs)
+          gl.dispatchEvent(ev)
+        }
+        for (const mode of ['browse','inspect']) {
+          setMode(mode)
+          restore()
+          gesture(2,hit,15,-6)
+          fixed(hit); fixed(peer)
+          assert(Math.abs(viewer.az+Math.PI/2+.135)<1e-8 && Math.abs(viewer.el+.054)<1e-8,
+            'right-drag must orbit in either mode')
+          assert(document.activeElement===gl && selection===-1,'navigation must focus the canvas and preserve selection')
+          restore()
+          const x = viewer.pan[0], az = viewer.az
+          gesture(2,hit,15,7,{shiftKey:true})
+          gesture(1,hit,15,7)
+          assert(viewer.az===az && Math.abs(viewer.pan[0]-x+30*unit)<1e-7,'Shift+right and middle must pan')
+          restore()
+          gesture(0,hit,9,0,{shiftKey:true})
+          assert(viewer.az!==az && selection===-1,'Shift+left drag must orbit')
+          restore()
+          gesture(2,hit,0,0)
+          gesture(1,hit,0,0)
+          assert(selection===-1,'navigation clicks must never pick filament')
+          gesture(0,hit,1,0)
+          assert(selection===(mode==='inspect'?0:-1),'only inspect mode should select a clicked filament')
+          gesture(0,blank,0,0)
+          assert(selection===-1,'a blank inspect click should clear the filter')
+        }
+        restore()
+        wheel(hit,4,3,{pandaKitPan:true,pandaKitGestureID:1})
+        wheel(blank,3,1,{pandaKitPan:true,pandaKitGestureID:1})
+        fixed(hit); fixed(peer)
+        restore()
+        wheel(hit,0,-12,{pandaKitPan:false})
+        fixed(hit); fixed(peer)
+        const az = viewer.az
+        fire('pointerdown',hit)
+        fire('pointermove',{...hit,clientX:hit.clientX+16},2,{pointerId:2})
+        assert(viewer.az===az,'secondary pointers must not commandeer the camera')
+        fire('pointercancel',hit)
+        fire('pointermove',{...hit,clientX:hit.clientX+16})
+        fire('pointerdown',hit)
+        window.dispatchEvent(new Event('blur'))
+        fire('pointermove',{...hit,clientX:hit.clientX+16})
+        assert(viewer.az===az,'cancelled or unfocused drag must stop')
+        const ev = new MouseEvent('contextmenu',{bubbles:true,cancelable:true})
+        assert(!gl.dispatchEvent(ev),'the browser menu must not interrupt right drag')
+        delete gl.setPointerCapture
+      })()
+      """)
+    print("PASS Print Color Check real bead picking, both panes and modes, drag pivot, mouse buttons, zoom anchor, momentum, focus and cancellation")
+  }
+
+  @MainActor static func verifyNativeRightDrag(_ web: WKWebView, _ window: NSWindow) async throws {
+    let box = try await web.evaluateJavaScript("""
+      window.trustedCapture = false
+      canvas.addEventListener('gotpointercapture', e => { trustedCapture = e.isTrusted }, {once:true})
+      viewer.reset()
+      ;[canvas.clientWidth * .73, canvas.clientHeight / 2, viewer.az, viewer.el]
+      """) as! [Double]
+    func drag(shift: Bool) async throws -> [Double] {
+      for (kind, distance) in [(NSEvent.EventType.rightMouseDown, 0.0), (.rightMouseDragged, 20.0), (.rightMouseUp, 20.0)] {
+        let y = box[1] + distance/2
+        let point = NSPoint(x: box[0] + distance, y: web.isFlipped ? y : web.bounds.height-y)
+        let event = NSEvent.mouseEvent(with: kind, location: web.convert(point, to: nil),
+          modifierFlags: shift ? .shift : [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0.5)!
+        window.sendEvent(event)
+        try await Task.sleep(nanoseconds: 40_000_000)
+      }
+      return try await web.evaluateJavaScript("[viewer.az,viewer.el,...viewer.pan]") as! [Double]
+    }
+    let orbit = try await drag(shift: false)
+    let pan = try await drag(shift: true)
+    let captured = try await web.evaluateJavaScript("trustedCapture") as? Bool
+    precondition(captured == true && abs(orbit[0]-box[2]+0.18) < 0.0001 && abs(orbit[1]-box[3]-0.09) < 0.0001,
+                 "AppKit secondary mouse events must capture the pointer and rotate")
+    precondition(pan[0] == orbit[0] && pan[1] == orbit[1] && pan[2] != orbit[2] && pan[3] != orbit[3],
+                 "Native Shift + right drag must pan")
+    print("PASS AppKit right-button drag, trusted WebKit pointer capture and Shift + right pan")
   }
 
   // The optional fixture is a front-facing red/green OBJ imported by the packaged runtime.

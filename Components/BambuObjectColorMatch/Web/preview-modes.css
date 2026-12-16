@@ -20,3 +20,22 @@
   .modeSegments svg { display:none; }
   .modeSegments button { padding-inline:5px; white-space:normal; }
 }
+/* The solid center marks the hit point. A hollow ring only mirrors it. */
+canvas.hasPointer { cursor:none; }
+.previewPointer {
+  display:none; position:absolute; top:0; left:0; z-index:5;
+  pointer-events:none; width:0; height:0;
+}
+canvas.hasPointer + .previewPointer { display:block; }
+.previewPointer::before,#peerPointers .peerPointer,#stage #peerCursor {
+  box-sizing:border-box; width:8px; height:8px;
+  border:1.5px solid white; border-radius:50%;
+}
+.previewPointer::before {
+  content:''; position:absolute; left:-4px; top:-4px;
+  background:#08775e; box-shadow:0 0 0 1px #14392e;
+}
+#peerPointers .peerPointer,#stage #peerCursor {
+  background:transparent;
+  box-shadow:0 0 0 1px #14526c,inset 0 0 0 1px #14526c;
+}

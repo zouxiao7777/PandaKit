@@ -5,6 +5,33 @@ const mixCopy = {
   enableAndMatch:['启用并进行自动匹配','Enable and match automatically'], enableOnly:['仅启用','Enable only'],
   editMix:['手动调配…','Edit recipe…'], batchPending:['正在匹配单色与混色…','Matching filaments and recipes…'],
   openMix:['添加混色耗材','Add mixed filament'], closeMix:['关闭','Close'],
+  openGradient:['添加混色渐变耗材','Add gradient mixed filament'], editGradient:['编辑渐变配方','Edit gradient recipe'],
+  saveGradient:['保存并匹配','Save and assign'], gradientRatio:['配比','ratio'],
+  gradientPair:['双色渐变','Two colors'], gradientMulti:['多色渐变','Multi-color'],
+  gradientBetaHint:['多色渐变目前为实验功能。受拓竹官方切片算法限制，实际渐变效果可能不稳定，请按需尝试。','Multi-color gradients are experimental. Results may vary due to limitations in Bambu Studio’s slicing algorithm. Try this mode as needed.'],
+  gradientRatioHint:['默认两端为纯色。拖动端点或输入 0%–100% 调整配比。','Both ends default to solid colors. Drag an endpoint or enter a ratio from 0% to 100%.'],
+  gradientHeightAxis:['高度位置','Height'], gradientRatioAxis:['颜色比例','Color ratio'],
+  gradientSolid:['纯色区间','Solid interval'],
+  gradientPureEnds:['两端纯色','Solid ends'],
+  gradientSolidHint:['两端使用同一耗材，整个区间保持单色。更换一端颜色即可编辑渐变。','Both stops use the same filament. The interval stays solid. Change either stop to edit a gradient.'],
+  gradientAllSolid:['所有色标相同，将直接匹配该耗材。','All stops match. This filament will be assigned directly.'],
+  gradientCurve:['渐变曲线','Gradient curve'], gradientReverse:['反转方向','Reverse direction'], gradientLinear:['恢复默认渐变','Reset gradient'],
+  gradientAddPoint:['添加控制点','Add point'], gradientRemovePoint:['删除控制点','Remove point'],
+  gradientBottom:['底部','Bottom'], gradientTop:['顶部','Top'], gradientHeight:['打印高度','Print height'],
+  gradientScope:['高度范围','Height range'], gradientWhole:['整个对象','Whole object'], gradientPart:['各零件独立渐变','Each part independently'],
+  gradientCurveHelp:['左右拖动调配比。点击曲线加点，右键删除。中间点可上下调高度，比例范围为 10%–90%。','Drag horizontally to change ratios. Click to add a point, right-click to remove it. Drag interior points vertically for height. Their ratios span 10%–90%.'],
+  gradientMultiHelp:['左右拖动端点调配比。点击曲线加点，右键删除。每层按曲线选取混色配比。','Drag endpoints horizontally to adjust ratios. Click the curve to add points or right-click to remove them. Each layer uses a mix selected from this curve.'],
+  gradientOrder:['颜色与打印高度','Colors and print heights'], gradientAddColor:['添加颜色','Add color'],
+  gradientQuantile:['高度分位','Height (0–100)'], gradientEven:['平均分布','Space evenly'],
+  gradientMove:['拖动颜色排序，也可按上下方向键移动','Drag to reorder or use the up and down arrows'],
+  gradientDragHint:['悬停在色条上，拖动抓手调整区间。拖动颜色行可换序。','Hover over the color bar and drag a handle to resize an interval. Drag a color to reorder it.'],
+  gradientSliceHint:['Studio 的“准备”页显示各混色档位。切片后在“预览”页按耗材查看实际走线。','Prepare shows individual mix levels. After slicing, choose Filament in Preview to inspect the toolpaths.'],
+  gradientRemoveColor:['移除颜色','Remove color'], gradientStop:['颜色','Color'],
+  gradientSegment:['区间','Interval'], gradientSmooth:['恢复默认渐变','Reset gradient'],
+  gradientPickInterval:['点击色条选择区间','Click the color bar to select an interval'],
+  gradientRemoveConflict:['切换到双色渐变需要两种不同的耗材。','Two-color mode requires two different filaments.'],
+  gradientHeightsInvalid:['中间颜色的高度必须在相邻两色之间。','Each intermediate height must be between its neighbors.'],
+  gradientPreview:['底部至顶部的渐变预览','Bottom-to-top gradient preview'], gradientBases:['需要两种同材质、同口径的非支撑基料。','Two compatible non-support base filaments are required.'],
   addPhysical:['添加耗材','Add filament'], regenerate:['重新生成','Regenerate'], regenerateAll:['重新生成混色','Regenerate mixes'],
   presetSystem:['系统耗材','System filaments'], presetUser:['自定义耗材','Custom filaments'],
   vendor:['品牌','Vendor'], anyVendor:['全部品牌','All vendors'], presetSearch:['搜索预设','Search presets'],
@@ -113,6 +140,7 @@ const mixedFilaments = (() => {
     batch = null
     mixBusy = false
     physicalFilaments.close()
+    gradientEditor.close()
     if (!retainAssignments) {
       manualChoices = new WeakSet()
       $('recipeScope').value = 'all'
@@ -295,6 +323,11 @@ const mixedFilaments = (() => {
   function targetChanged() {
     const index = Number($('mixTarget').value)
     $('mixGoalChip').style.background = matchingTargetHex(groups[index])
+    if (item(choices[index])?.gradient) {
+      close()
+      gradientEditor.open(index, true)
+      return
+    }
     const assigned = assignedRecipe(item(choices[index]))
     if (!assigned) {request('auto'); return}
     parts = assigned.slots; weights = assigned.ratios
@@ -342,6 +375,7 @@ const mixedFilaments = (() => {
   }
   function bind() {
     bindRatios()
+    gradientEditor.bind()
     $('openMix').onclick=()=>open()
     $('regenerateMix').onclick=()=>plan({rematch:true})
     $('closeMix').onclick=()=>close()
@@ -373,5 +407,11 @@ const mixedFilaments = (() => {
     native('mix',{op:'catalog',token,palette:paletteID,group:groupID})
     return token
   }
-  return {bind,open,receive,close,plan,requestCatalog,invalidate,restoredMapping,receivePlan}
+  function requestGradientColors(index, slots, chain) {
+    const token = ++serial
+    native('mix',{op:'preview',token,palette:paletteID,group:groupID,target:matchingTargetHex(groups[index]),
+      slots,ratios:chain ? [] : [50,50],gradient:chain || {range:[0,1],points:[],perPart:false}})
+    return token
+  }
+  return {bind,open,receive,close,plan,assignedRecipe,requestCatalog,requestGradientColors,invalidate,restoredMapping,receivePlan}
 })()

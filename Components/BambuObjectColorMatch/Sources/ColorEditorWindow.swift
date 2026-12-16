@@ -7,6 +7,10 @@ struct Failure: LocalizedError {
   init(_ s: String) { reason = s }
   var errorDescription: String? { reason }
 }
+struct ProjectChangedOnDisk: LocalizedError {
+  let detail: String
+  var errorDescription: String? { detail }
+}
 func run(_ exe: URL, _ args: [String], cancellation: BlenderCancellation? = nil) throws -> Data {
   let process = Process()
   let pipe = Pipe()
@@ -31,6 +35,9 @@ func run(_ exe: URL, _ args: [String], cancellation: BlenderCancellation? = nil)
     let detail =
       lines.last(where: { $0.contains("Error: ") }) ?? lines.last(where: { !$0.isEmpty })
       ?? "Process failed"
+    if detail.hasPrefix("ProjectChangedError:") || detail.hasPrefix("project.ProjectChangedError:") {
+      throw ProjectChangedOnDisk(detail: detail)
+    }
     throw Failure(detail)
   }
   return data
@@ -75,7 +82,7 @@ final class LocalContent: NSObject, WKURLSchemeHandler {
     if parts.count == 1,
       [
         "import.html", "import.js", "import.css", "mesh.js", "preview-scroll.js", "preview-modes.js", "preview-modes.css",
-        "filament-picker.js", "filament-picker.css", "local-selection.js", "color-names.js", "mix.js", "physical-filaments.js",
+        "filament-picker.js", "filament-picker.css", "local-selection.js", "guided-selection.js", "color-names.js", "mix.js", "gradient-editor.js", "gradient-editor.css", "physical-filaments.js",
       ]
       .contains(parts[0])
     {
@@ -128,6 +135,8 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
   let queue = DispatchQueue(label: "local.bambu.object.colors", qos: .userInitiated)
   var web: WKWebView!, window: PandaKitWindow!, ready = false, dirty = false, drafting = false, pausedDraft = false, saving = false
   var project: URL?, selectedIDs: [String] = [], lastWritten: URL?, ticket = UUID()
+  // A standardized file URL can change its spelling after the file is moved.
+  private(set) var projectPath = ""
   var pendingObjectReload: PendingStudioReload?
   var objectTarget: EditTarget?
   var objects = [[String: Any]]()
@@ -330,7 +339,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     colors.cancelRead()
     try? files.removeItem(at: root)
   }
-  func canLeave() -> Bool {
+  func canLeave(clearChanges: Bool = true) -> Bool {
     if saving { return false }
     guard dirty || drafting || pausedDraft else { return true }
     let a = NSAlert()
@@ -338,9 +347,11 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     a.addButton(withTitle: t("继续编辑", "Keep editing"))
     a.addButton(withTitle: t("放弃更改", "Discard"))
     if a.runModal() == .alertSecondButtonReturn {
-      dirty = false
-      drafting = false
-      pausedDraft = false
+      if clearChanges {
+        dirty = false
+        drafting = false
+        pausedDraft = false
+      }
       return true
     }
     return false
@@ -397,6 +408,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     ticket = key
     colors = ColorWorkspace(self)
     project = u
+    projectPath = u.standardizedFileURL.path
     pendingObjectReload = nil
     let live = StudioProjectReload.matches(u)
     objectTarget = target ?? (live.count == 1 ? EditTarget(pid: live[0].pid, projectIdentity: live[0].identity, names: []) : nil)
@@ -404,7 +416,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     lastWritten = nil
     dirty = false
     objects = []
-    send("objectProject", ["name": u.lastPathComponent, "path": u.standardizedFileURL.path])
+    send("objectProject", ["name": u.lastPathComponent, "path": projectPath])
     let choice = colors.choice
     queue.async {
       do {
@@ -500,7 +512,7 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
     case "current": route(.edit(nil))
     case "choosingProjectObjects": canvasLookup?.cancel()
     case "select":
-      guard !importing, let project, msg["projectPath"] as? String == project.standardizedFileURL.path else { return }
+      guard !importing, project != nil, msg["projectPath"] as? String == projectPath else { return }
       let ids = msg["ids"] as? [String] ?? (msg["id"] as? String).map { [$0] } ?? []
       if !ids.isEmpty, canLeave() {
         selectObjects(ids)
@@ -511,6 +523,11 @@ final class ColorEditorWindow: NSObject, WKScriptMessageHandler, NSWindowDelegat
       drafting = msg["value"] as? Bool ?? false
       pausedDraft = msg["paused"] as? Bool ?? false
     case "dirty": dirty = msg["value"] as? Bool ?? false
+    case "reloadObjectProject":
+      guard !importing, let project, !selectedIDs.isEmpty,
+            msg["projectPath"] as? String == projectPath,
+            canLeave(clearChanges: false) else { return }
+      colors.loadObjects(project, ids: selectedIDs, saved: nil, reloading: true)
     case "retryObjectReload": colors.retryObjectReload()
     case "reopen", "openResult":
       if let url = lastWritten { openInNewStudio(url) }

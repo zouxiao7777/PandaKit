@@ -10,6 +10,11 @@ const copy = {
   chooseObject: ['请点「选择项目对象…」，勾选要配色的对象。', 'Use Choose project objects to select the objects to recolor.'],
   sharedInstances: ['个实例共用配色', 'instances share this paint'],
   applyObject: ['保存回项目', 'Save to project'], saveCopy: ['另存项目副本…', 'Save project copy…'],
+  projectChanged: ['磁盘上的项目已更改或移走','The project on disk was changed or moved'],
+  projectChangedHelp: ['另存副本可保留当前配色。重新载入会使用磁盘上的最新版本。','Save a copy to keep your current colors, or reload the latest version from disk.'],
+  reloadProject: ['重新载入项目','Reload project'], keepCopy: ['另存当前配色…','Save current colors as…'],
+  reloadingObject: ['正在重新载入项目…','Reloading project…'],
+  reloadFailed: ['重新载入失败，当前配色仍可另存。请检查原项目的位置及所选对象。','Reload failed. You can still save a copy. Check the project location and selected objects.'],
   savedObject: ['已保存到项目。','Saved to the project.'],
   retryObjectReload: ['在原窗口重试载入','Retry in original window'],
   pendingObjectReload: ['已写入 3MF。请处理 Studio 中的提示，然后重试载入。','Saved to the 3MF. Resolve any Studio dialog, then retry loading.'],
@@ -33,23 +38,37 @@ const copy = {
   cameraGestures: ['右键拖动或双指滑动，绕光标下的模型表面点旋转。Shift + 右键拖动或中键拖动平移','Right-drag or slide two fingers to orbit around the surface point under the pointer. Shift + right-drag or middle-drag to pan.'],
   pickMethod:['选取方式','Selection method'],
   colorRange:['按颜色范围','By color range'], boundaryRange:['按表面边界','By surface boundary'],
+  guided:['引导选取','Guided selection'], guideReach:['扩选范围','Growth range'],
+  guideInclude:['选取笔','Include'], guideProtect:['保护笔','Protect'],
+  applyGuide:['加入选区','Add to selection'], guideWorking:['计算预览中…','Updating preview…'],
+  guidePreview:['预览 {n} 个面','Preview · {n} faces'], guideNeed:['先在想选的位置画一笔','Mark the surface to include'],
+  guideHint:['在缝内画选取笔，在两侧画保护笔。调整范围后，可将预览加入选区。','Mark inside the gap with Include and its sides with Protect. Adjust the range, then add the preview.'],
+  guideGestures:['左键画引导线 · Shift + 左键临时保护 · 右键旋转','Drag to mark · Shift-drag to protect · Right-drag to orbit'],
+  guideClear:['清空引导线','Clear guides'], guideUndo:['撤销笔迹','Undo stroke'], guideRedo:['重做笔迹','Redo stroke'],
+  probeGaps:['探查缝隙','Find gaps'], gapPercent:['色块占比小于','Patch area below'],
+  gapHint:['扫过细线或碎色块，预览并选取在笔刷内占比小于设定值的连续色块。','Sweep over a line or speck to preview and select connected color patches below the chosen share of the brush area.'],
   manualBrush:['按手动涂抹','Manual brush'], brushDiameter:['球体大小','Sphere size'],
   smallBrush:['小','Small'], largeBrush:['大','Large'],
   brushUnits:['球径按模型外接球直径的千分比计算','Diameter in ‰ of the model’s bounding sphere diameter'],
+  showSelectionEdges:['显示边缘','Show edges'],
+  prepaint:['预上色','Preview paint'], prepaintColor:['预上色颜色','Preview paint color'],
   selectedRegions:['已选区域','Selected regions'], regionBlocks:['{n} 个独立区块','{n} connected regions'],
-  excludeColors:['排除色','Exclude colors'], chooseExclusions:['选择要排除的原色','Choose original colors to exclude'],
-  originalList:['原色列表','Original colors'], eyedropper:['取色针','Eyedropper'],
+  excludeColors:['排除色','Exclude colors'], chooseExclusions:['选择要排除的颜色','Choose colors to exclude'],
+  excludedCount:['已排除 {n} 种颜色','Excluded colors ({n})'], eyedropper:['取色针','Eyedropper'],
+  exclusionAdded:['已添加排除色：','Excluded color:'], alreadyExcluded:['已在排除色中：','Already excluded:'],
+  clear:['清空','Clear'], clearExcludedColors:['清空排除色','Clear excluded colors'],
+  clearExclusions:['清空选择','Clear selection'], similarGroup:['近似组','Color group'],
   endSampling:['完成取色','Finish sampling'], doneExclusions:['完成','Done'],
-  excludeHelp:['勾选要保护的原色或近似组。排除色只影响接下来的局部选取。','Check the original colors or groups to protect during subsequent local selections.'],
-  sampleHelp:['点击模型表面可连续添加原色，按 Esc 完成取色。','Click surfaces to add original colors. Press Esc to finish.'],
-  sampledColors:['表面取样（精确原色）','Surface samples (exact colors)'],
+  excludeHelp:['勾选的颜色会在后续局部选取中跳过。','Checked colors are protected during subsequent local selections.'],
+  sampleHelp:['点击当前视图中的颜色，按 Esc 完成取色。','Click a color in any view. Press Esc to finish.'],
+  sampledColors:['取色针取样','Eyedropper samples'],
   renameRegion:['重命名选区','Rename region'], regionName:['选区名称','Region name'],
   singleBlock:['1 个独立区块','1 connected region'],
   brushHint:['拖动蓝色球体，选取它接触的模型表面。','Drag the blue sphere to select the faces it touches.'],
   brushGestures:['左键涂抹 · {key} + 左键反选 · Shift + 左键擦除','Drag to paint · {key} + drag to toggle · Shift + drag to erase'],
   broad: ['宽泛','Broad'], fine: ['精细','Fine'],
-  boundary: ['边界判定','Boundary sensitivity'], strictEdge:['严格','Strict'], smoothEdge:['平滑','Smooth'],
-  boundaryTip: ['越严格，越容易在相邻面的颜色变化或折角处停止扩展。','Stricter settings stop growth at smaller color changes or folds between adjacent faces.'],
+  boundary: ['边界判定','Boundary sensitivity'], sharpEdge:['清晰','Sharp'], smoothEdge:['平滑','Smooth'],
+  boundaryTip: ['沿共边逐面扩展，折角大于设定值时停下。共面为 0°，直角为 90°。','Grow across shared edges up to this fold angle. Flat faces meet at 0°, a right-angle fold at 90°.'],
   pickRangeShortcut: ['{key} + 滚轮 · 向上增大，向下减小','{key} + scroll · Up to increase, down to decrease'],
   gestures: ['左键增加 · {key} + 左键反选 · Shift + 左键减选','Left click to add · {key} + click to toggle · Shift + click to subtract'],
   stepSimplify: ['简化颜色','Simplify colors'], colorMatch: ['颜色匹配','Color matching'],
@@ -61,19 +80,26 @@ const copy = {
   limitedPalette:['共 {n} 种原色，按面积显示前 {k} 种','{n} original colors · showing the top {k} by area'],
   regionPaletteTitle:['所选区域包含以下 {n} 种颜色','This region contains {n} colors'],
   existingTargets:['目前已有目标颜色','Existing target colors'],
+  existingTargetSource:['已有目标色','Existing target'], projectFilamentSource:['项目耗材','Project filament'],
   projectColors:['当前项目耗材颜色','Current project filament colors'],
   noProjectColors:['未读取到当前项目的耗材颜色','No filament colors available from the current project'],
   customColor:['自选颜色','Custom color'], useColor:['使用此色','Use color'],
   regionOverlapTitle:['如何处理重叠区域？','How should overlapping areas be saved?'],
-  regionOverlapMessage:['当前选区与{names}重叠。覆盖后，重叠部分归入本次保存的区域。保留已有时，只保存其余部分。','This selection overlaps {names}. Overwrite to include the shared area in this region, or keep existing regions and save only the rest.'],
-  keepExisting:['保留已有','Keep existing'], overwriteExisting:['覆盖已有','Overwrite existing'],
+  regionOverlapMessage:['当前选区与{names}重叠。','This selection overlaps {names}.'],
+  keepExisting:['仅保存非重叠区域','Save only the non-overlapping area'],
+  keepNewHint:['仅将本次选区中未重叠的部分保存为新区域。','Create a new region from the unshared part of this selection.'],
+  keepEditHint:['仅保存与其他区域不重叠的更改。','Save only changes outside the other regions.'],
+  splitRegion:['剥离为新区域','Split into a new region'],
+  splitRegionHint:['将整个选区保存为新区域，重叠部分从原区域移入。','Save the entire selection as a new region, moving the overlapping parts out of their original regions.'],
+  moveOverlap:['移入当前区域','Move into this region'],
+  moveOverlapHint:['将重叠部分从原区域移入正在编辑的区域。','Move the overlapping parts from their original regions into the region being edited.'],
   keptRegions:['已保留已有区域，本次没有需要保存的更改。','Existing regions kept. No changes to save.'],
   unassigned: ['暂未匹配耗材','No filament assigned'],
   undo: ['撤销','Undo'], redo: ['重做','Redo'],
   commitDraft: ['保存颜色对象','Save color object'], cancel: ['取消','Cancel'],
   draftHint: ['继续点击可扩大选区，保存后合为一个颜色对象。','Click to add more areas, then save them as one color object.'],
   resetPick:['重置','Reset'], resetPickTip:['恢复到本次选取或编辑开始时的选区','Restore the selection at the start of this edit'],
-  sameColorTip:['开启后，每次点击只在相同的简化颜色内扩展。关闭后可跨越简化颜色边界。','Each pick stays within one simplified color when enabled. Turn off to allow it to cross simplified color boundaries.'],
+  sameColorTip:['原模型窗格按原色取样，并限制在同一简化色内。目标和耗材窗格按各自显示的颜色匹配。关闭后，可按色差跨色选取。','In the original pane, sample the model color within one simplified color group. In the target and filament panes, match the displayed color. Turn off to include nearby colors within the tolerance.'],
   sameColor:['仅选择同色','Same color only'],
   editHint:['在当前对象上增加或减少选区，完成后保存。','Add or subtract areas, then save the object.'],
   undoObject:['撤销对象操作','Undo object change'], redoObject:['重做对象操作','Redo object change'],
@@ -144,8 +170,8 @@ const copy = {
     'Open a model to compare the original, simplified, and filament colors.',
   ],
   hint: [
-    '拖动旋转，双指滑动平移，捏合缩放。点颜色条目可高亮对应区域。',
-    'Drag to orbit. Pan with two fingers and pinch to zoom. Click a color entry to highlight its region.',
+    '右键拖动或双指滑动旋转，按住 Shift 双指滑动平移，滚轮或捏合缩放。点颜色条目可高亮对应区域。',
+    'Right-drag or slide two fingers to orbit. Hold Shift with two fingers to pan. Scroll the wheel or pinch to zoom. Click a color entry to highlight its region.',
   ],
   unavailable: ['尚未读到此 Studio 窗口的耗材。请在「耗材来源」里刷新。','This Studio window’s filament list is unavailable. Refresh under Filament source.'],
   noPalette: ['请选择一个 Bambu 项目作为耗材来源。', 'Choose a Bambu project for its filament list.'],
@@ -190,6 +216,7 @@ let en = false,
   selected = -1,
   meshReady = null
 let pendingObjectReload = false
+let projectConflict = false
 let phase = '',
   msg = '',
   err = false,
@@ -207,11 +234,15 @@ const paneOrder = ['raw', 'reduced', 'after']
 const defaultPanes = {1:['raw','reduced'], 2:['reduced','after']}
 const preferences = {1:[...defaultPanes[1]], 2:[...defaultPanes[2]]}
 const previousPair = {1:[...defaultPanes[1]], 2:[...defaultPanes[2]]}
+let materialColorsByRow = []
 let geometryData = null
 let stage, selection = null, picking = false, revision = 0
 let draft = null, mergeRows = null, reportedDraft = false
-const excludedRowKeys = new Set(), sampledColors = new Set()
+const excludedRowKeys = new Set()
+const sampledColors = {raw:new Set(), reduced:new Set(), after:new Set()}
 let samplingExclusions = false
+let prepaintChoice = null
+let exclusionToastTimer
 // Object snapshots copy symbol properties. Native edit payloads omit them.
 const rowIdentity = Symbol('pick row')
 let pausedPick = null, reportedPaused = false
@@ -226,7 +257,57 @@ const selectionModifier = mac ? '⌘' : 'Ctrl'
 function modeAvailable() { return !!selection && !mixBusy && !phase && !exporting && !mergeRows }
 function pickEnabled() { return modeAvailable() && picking }
 function localEnabled() { return pickEnabled() && $('pickScope').value === 'local' }
-function brushEnabled() { return localEnabled() && !samplingExclusions && $('pickRangeMode').value === 'brush' }
+function guidedMode() { return $('pickRangeMode').value === 'guided' }
+function brushEnabled() { return localEnabled() && !samplingExclusions && (guidedMode() || $('pickRangeMode').value === 'brush') }
+let guidePen = 1, guideTicket = 0, guidePaintFrame = 0
+function renderGuide() {
+  const guide = draft?.guide
+  stage?.showGuide(guide?.preview,guide?.faces)
+}
+function computeGuide() {
+  const ticket = ++guideTicket, guide = draft?.guide
+  if (!guide) return
+  guide.preview = new Uint32Array()
+  guide.pending = true
+  renderGuide()
+  pickControls()
+  const solver = guidedFaces(selection,guide.faces,stage.radius * $('guideReach').valueAsNumber / 1000)
+  function next() {
+    if (ticket !== guideTicket || draft?.guide !== guide) return
+    const deadline = performance.now()+7
+    do {
+      const part = solver.next()
+      if (part.done) {
+        guide.preview = part.value
+        guide.pending = false
+        renderGuide()
+        pickControls()
+        return
+      }
+    } while (performance.now() < deadline)
+    setTimeout(next,0)
+  }
+  setTimeout(next,0)
+}
+function clearGuide() {
+  guideTicket++
+  if (draft) delete draft.guide
+  stage?.showGuide(null,null)
+}
+for (const [id,pen] of [['guideInclude',1],['guideProtect',2]]) $(id).onclick = () => {
+  guidePen = pen
+  pickControls()
+  canvas.focus({preventScroll:true})
+}
+$('applyGuide').onclick = () => {
+  const guide = draft?.guide
+  if (!guide || guide.pending || !guide.preview.length) return
+  const faces = guide.preview
+  clearGuide()
+  draft.add(faces[0],{faces})
+  refreshDraft()
+}
+
 function modelScope() { return $('pickScope').value === 'object' }
 function countObjects(n) { return t('objectsCount').replace('{n}',n) }
 function pickControls() {
@@ -248,17 +329,32 @@ function pickControls() {
   $('pickScope').setAttribute('aria-label', t('scope'))
   const local = localEnabled()
   if (!local) samplingExclusions = false
+  $('selectionEdgesControl').hidden = $('prepaintTools').hidden = !local
+  stage?.setSelectionEdgesVisible(!local || $('showSelectionEdges').checked)
+  $('prepaintColor').hidden = !$('prepaint').checked
+  stage?.setDraftPaint(local && draft && $('prepaint').checked ? prepaintChoice?.hex : null)
   $('exclusionTools').hidden = !local
   const excluding = $('excludeColors').checked
-  $('chooseExclusions').hidden = $('sampleExclusion').hidden = !excluding
-  $('sampleExclusion').textContent = t(samplingExclusions ? 'endSampling' : 'eyedropper')
+  $('chooseExclusions').hidden = $('sampleExclusion').hidden = $('clearExcludedColors').hidden = !excluding
+  $('clearExcludedColors').title = t('clearExcludedColors')
+  $('clearExcludedColors').setAttribute('aria-label', t('clearExcludedColors'))
+  $('sampleExclusion').querySelector('span').textContent = t(samplingExclusions ? 'endSampling' : 'eyedropper')
   $('sampleExclusion').setAttribute('aria-pressed',String(samplingExclusions))
   $('model').classList.toggle('samplingExclusions',samplingExclusions)
   const method = $('pickRangeMode').value
   $('sameColorControl').hidden = !local || method !== 'color'
   $('precisionPanel').hidden = method !== 'color'
   $('boundaryPanel').hidden = method !== 'boundary'
+  $('gapTools').hidden = !local || method !== 'brush'
+  $('gapSettings').hidden = !$('probeGaps').checked
   $('brushPanel').hidden = $('brushUnits').hidden = method !== 'brush'
+  const guiding = local && guidedMode(), guide = draft?.guide
+  $('guidePanel').hidden = $('guideActions').hidden = !guiding
+  $('guideInclude').setAttribute('aria-pressed',String(guidePen === 1))
+  $('guideProtect').setAttribute('aria-pressed',String(guidePen === 2))
+  $('applyGuide').disabled = !guide?.preview.length || guide.pending
+  $('pickRangeMode').disabled = !!guide?.faces.size
+  $('model').classList.toggle('brushing',brushEnabled() && !guiding)
   $('precisionControl').hidden = $('selectedRegions').hidden = !local
   if (local) {
     const count = draft ? selection.countRegions(draft) : 0
@@ -267,6 +363,7 @@ function pickControls() {
   if ($('pickTools').hidden || $('sameColorControl').hidden) hideSameColorTip()
   $('selectionGestures').hidden = !active || (!modelScope() && !localEnabled())
   $('selectionGestures').textContent = t(brushEnabled() ? 'brushGestures' : 'gestures').replace('{key}',selectionModifier)
+  if (guiding) $('selectionGestures').textContent = t('guideGestures')
   if (samplingExclusions) $('selectionGestures').textContent = t('sampleHelp')
   if (!localEnabled()) $('wheelValue').hidden = true
   stage?.setSelectionVisible(picking || !!mergeRows)
@@ -277,18 +374,33 @@ function pickControls() {
     $('resetPick').title = t('resetPickTip')
     $('undoPick').disabled = !draft.parts.length
     $('redoPick').disabled = !draft.redoParts.length
-    $('commitDraft').disabled = !draft.changedFaces
+    $('commitDraft').disabled = !canSaveRegionDraft()
+    for (const [id,key] of [['undoPick',guide?'guideUndo':'undo'],['redoPick',guide?'guideRedo':'redo'],['resetPick',guide?'guideClear':'resetPick']])
+      $(id).textContent = t(key)
+    if (guide) {
+      $('undoPick').disabled = !guide.undoStack.length
+      $('redoPick').disabled = !guide.redoStack.length
+      $('resetPick').disabled = false
+      $('resetPick').title = t('guideClear')
+    }
   }
   $('model').classList.toggle('picking',active)
   let hint = step === 1 ? 'simplifyHint' : 'hint'
   if (mergeRows) hint = 'mergeHint'
   else if (active) {
     if (samplingExclusions) hint = 'sampleHelp'
-    else if (brushEnabled()) hint = 'brushHint'
+    else if (guiding) hint = 'guideHint'
+    else if (brushEnabled()) hint = $('probeGaps').checked ? 'gapHint' : 'brushHint'
+    else if (local && method === 'boundary' && !draft) hint = 'boundaryTip'
     else if (draft) hint = draft.target >= 0 ? 'editHint' : 'draftHint'
     else hint = modelScope() ? 'objectPickHint' : localEnabled() ? 'localHint' : 'globalHint'
   }
   $('hint').textContent = t(hint)
+  if (guiding && !samplingExclusions) {
+    const feedback = guide?.pending ? t('guideWorking') : guide?.preview.length ?
+      t('guidePreview').replace('{n}',guide.preview.length.toLocaleString()) : t('guideNeed')
+    $('guideStatus').textContent = feedback
+  }
 }
 function setPreviewMode(pick) {
   if (picking === pick) return
@@ -298,6 +410,8 @@ function setPreviewMode(pick) {
   if (!pick) {
     const row = groups[selected]
     const globalFace = row && !row.region && !row.modelObject ? selection.base.indexOf(selected) : -1
+    guideTicket++
+    stage?.showGuide(null,null)
     pausedPick = {draft, models:pickedModels, target:rowKey(draft?.target), selected:rowKey(selected), globalFace}
     draft = null
     pickedModels = new Set()
@@ -322,30 +436,32 @@ function setPreviewMode(pick) {
     }
   } else selected = -1
   picking = pick
+  if (pick && draft?.guide) computeGuide()
   if (pickedModels.size) showPickedModels()
   else rows()
   if (pickEnabled()) stage?.queueHover()
 }
-function localCandidate(face, operation = 'add') {
-  const colorRange = $('pickRangeMode').value === 'color'
-  const value = $(colorRange ? 'precision' : 'boundary').valueAsNumber
-  // Both sliders run from strictest (1) to broadest (100). The flood fill uses 100 to 0.
-  const precision = Math.round((100 - value) * 100 / 99)
-  return selection.candidate(face, colorRange ? precision : 0, draft, operation,
-    colorRange && $('sameColor').checked, colorRange ? 0 : precision)
+function localCandidate(face, pane, operation = 'add') {
+  if ($('pickRangeMode').value === 'boundary')
+    return selection.surfaceCandidate(face,$('boundary').valueAsNumber,draft,operation)
+  if (!pane) return null
+  const precision = Math.round((100 - $('precision').valueAsNumber) * 100 / 99)
+  return selection.candidate(face,precision,draft,operation,$('sameColor').checked,pane,materialColorsByRow)
 }
 function brushContact(face, pointer) {
   if (!brushEnabled() || face < 0 || !pointer) return null
   const point = stage.surfacePoint(face,pointer)
   if (!point) return null
   const radius = selection.brushRadius($('brushDiameter').valueAsNumber)
-  return {point, radius, faces:selection.brushFaces(point,radius)}
+  if (!$('probeGaps').checked) return {point,radius,faces:selection.brushFaces(point,radius)}
+  const pane = stage.panes[stage.pointerPixel(pointer).pane]
+  return {point,radius,faces:selection.probeGaps(point,radius,$('gapPercent').valueAsNumber,pane,materialColorsByRow)}
 }
 function mirrorPointer(pointer) {
   const layer = $('peerPointers'), count = stage?.panes.length || 0
   const box = layer.parentElement.getBoundingClientRect()
   const x = pointer?.clientX - box.left, y = pointer?.clientY - box.top
-  layer.hidden = !(stage?.ranges.length && count > 1 && x >= 0 && x < box.width && y >= 0 && y < box.height)
+  layer.hidden = samplingExclusions || !(stage?.ranges.length && count > 1 && x >= 0 && x < box.width && y >= 0 && y < box.height)
   if (layer.hidden) return
   const width = box.width / count, active = Math.floor(x / width)
   while (layer.childElementCount < count) {
@@ -362,6 +478,14 @@ const canvas = $('model')
 for (const event of ['pointerenter','pointermove']) canvas.addEventListener(event,e => mirrorPointer(e.pointerType === 'touch' ? null : e))
 for (const event of ['pointerleave','pointercancel']) canvas.addEventListener(event,() => mirrorPointer(null))
 window.addEventListener('blur',() => mirrorPointer(null))
+function matchedFilament(row) {
+  return filaments.find(f => f.id === choices[row]) || groups[row]?.lockedMaterial
+}
+function paneColor(pane, face) {
+  if (pane === 'after') return matchedFilament(selection.owner[face])?.hex?.toUpperCase()
+  if (pane === 'reduced') return selection.target.colors[selection.target.ids[face]].hex.toUpperCase()
+  if (pane === 'raw') return selection.faceHex(face)
+}
 function hover(face, pointer) {
   if (!stage) return
   const owner = pickEnabled() && face >= 0 ? selection.owner[face] : undefined
@@ -378,10 +502,11 @@ function hover(face, pointer) {
     hoveredModel = {id:object.id, faces, edges:new Uint8Array(faces.length)}
   }
   const brush = brushEnabled()
-  const contact = brush ? brushContact(face,pointer) : null
+  const activePane = stage.pointerPixel(pointer)?.pane
+  const contact = brush && !guidedMode() ? brushContact(face,pointer) : null
   stage.setBrushCursor(contact?.point,contact?.radius,pointer)
   const candidate = contact ? {faces:contact.faces, edges:new Uint8Array(contact.faces.length)} :
-    local && !brush && !samplingExclusions ? localCandidate(face) : null
+    local && !brush && !samplingExclusions ? localCandidate(face,stage.panes[activePane]) : null
   stage.previewRegion(object ? hoveredModel : candidate)
   const cards = $('pickCards')
   cards.hidden = owner === undefined || !pointer || brush
@@ -389,33 +514,26 @@ function hover(face, pointer) {
   const box = stage.canvas.getBoundingClientRect()
   const paneWidth = box.width / stage.panes.length
   const offsetX = (pointer.clientX - box.left) % paneWidth
-  const group = groups[owner]
-  const slot = filaments.find(f => f.id === choices[owner]) || group.lockedMaterial
   if (cards.childElementCount !== stage.panes.length)
     cards.replaceChildren(...stage.panes.map(() => filamentPicker.createCard('preview-color-card')))
   stage.panes.forEach((pane,i) => {
+    const card = cards.children[i]
+    card.hidden = samplingExclusions && i !== activePane
+    if (card.hidden) return
     let info
-    if (samplingExclusions) {
-      const hex = selection.faceHex(face)
-      info = {hex,name:colorName(hex,en)}
-    } else if (pane === 'after') {
+    if (pane === 'after') {
+      const slot = matchedFilament(owner)
       info = slot ? filamentPicker.details(slot,filaments) : {name:t('unassigned')}
     } else {
-      let hex = selection.target.colors[selection.target.ids[face]].hex
-      if (pane === 'raw') {
-        const rgb = geometryData.rgb
-        const k = face * 3
-        hex = '#' + ((rgb[k] << 16) | (rgb[k+1] << 8) | rgb[k+2]).toString(16).padStart(6,'0').toUpperCase()
-      }
+      const hex = paneColor(pane,face)
       info = {hex, name:colorName(hex,en), series:object?.name}
     }
-    const card = cards.children[i]
     filamentPicker.fillCard(card,info)
     card.style.maxWidth = Math.min(250,paneWidth-8) + 'px'
     const paneLeft = box.left + i*paneWidth
     const left = Math.max(4,Math.min(offsetX-card.offsetWidth/2,paneWidth-card.offsetWidth-4))
     card.style.left = (paneLeft + left) + 'px'
-    card.style.top = Math.max(3,pointer.clientY-card.offsetHeight-12) + 'px'
+    card.style.top = Math.max(3,pointer.clientY-card.offsetHeight-(samplingExclusions ? 34 : 12)) + 'px'
   })
 }
 function filterRow(id, scroll) {
@@ -438,10 +556,29 @@ function refreshDraft() {
   pickControls()
 }
 function brushStart(face,event) {
+  if (guidedMode()) {
+    if (!selection.selectable(face)) return
+    if (!draft) startDraft(-1)
+    const guide = draft.guide ??= new GuideMarks()
+    guideTicket++
+    guide.pending = true
+    guide.preview = new Uint32Array()
+    guide.begin(event.shiftKey ? 2 : guidePen)
+    brushMove(face,event)
+    pickControls()
+    return
+  }
   brushStroke = {operation:pickOperation(event), started:false, created:false}
   brushMove(face,event)
 }
 function brushMove(face,event) {
+  const guide = draft?.guide
+  if (guide?.stroke) {
+    if (selection.selectable(face) && guide.paint(face) && !guidePaintFrame) {
+      guidePaintFrame = requestAnimationFrame(() => { guidePaintFrame = 0; renderGuide() })
+    }
+    return
+  }
   if (!brushStroke) return
   const contact = brushContact(face,event)
   if (!contact?.faces.length) return
@@ -459,6 +596,14 @@ function brushMove(face,event) {
     brushUpdateFrame = requestAnimationFrame(() => { brushUpdateFrame = 0; refreshDraft() })
 }
 function brushEnd(cancelled) {
+  const guide = draft?.guide
+  if (guide?.stroke) {
+    cancelAnimationFrame(guidePaintFrame)
+    guidePaintFrame = 0
+    guide.end(cancelled)
+    computeGuide()
+    return
+  }
   const stroke = brushStroke
   brushStroke = null
   cancelAnimationFrame(brushUpdateFrame)
@@ -474,11 +619,16 @@ function brushEnd(cancelled) {
 }
 function commitFace(face, event) {
   if (!pickEnabled() || brushEnabled()) return
+  const pane = stage.panes[stage.pointerPixel(event)?.pane]
   if (samplingExclusions) {
-    if (face >= 0) {
-      sampledColors.add(parseInt(selection.faceHex(face).slice(1),16))
-      updateExclusions()
-    }
+    if (face < 0 || !pane) return
+    const hex = paneColor(pane,face)
+    if (!hex) { showExclusionToast('unassigned'); return }
+    const samples = sampledColors[pane], duplicate = samples.has(hex)
+    samples.add(hex)
+    updateExclusions()
+    if (draft?.guide) computeGuide()
+    showExclusionToast(duplicate ? 'alreadyExcluded' : 'exclusionAdded',hex)
     return
   }
   const operation = pickOperation(event)
@@ -498,11 +648,12 @@ function commitFace(face, event) {
       select(operation !== 'add' && selected === row ? -1 : row,true)
     return
   }
-  const candidate = localCandidate(face,operation)
+  const candidate = localCandidate(face,pane,operation)
   if (!candidate) return
   if (!draft && operation === 'subtract') return
   if (!draft) startDraft(-1)
-  draft.add(face, candidate, operation)
+  const sampledHex = $('pickRangeMode').value === 'color' && pane !== 'raw' ? paneColor(pane,face) : null
+  draft.add(face, candidate, operation, sampledHex)
   stage.markFaces(draft.covered,draft.size)
   pickControls()
 }
@@ -617,9 +768,18 @@ function undoObject(redo) {
 }
 function materialIdentity(f, palette) {
   const identity = row => [row.name,row.hex,!!row.support,row.mixFamily || '']
+  if (f.gradient?.chain) {
+    const {slots,positions} = f.gradient.chain
+    const bases = slots.map(id => palette.find(row => row.id === id)).map(row => row && identity(row))
+    const key = ['gradientChain',bases,positions,f.gradient.perPart]
+    if (f.gradient.chain.curves) key.push(f.gradient.chain.curves)
+    return JSON.stringify(key)
+  }
   const parts = f.mixed && f.components ? f.components.split(',').map((slot,i) =>
     [palette.find(row => row.id === Number(slot)), Number(f.ratios.split(',')[i])]) : []
-  return JSON.stringify([identity(f),parts.map(([row,weight]) => [row && identity(row),weight])])
+  const key = [identity(f),parts.map(([row,weight]) => [row && identity(row),weight])]
+  if (f.gradient) key.push([f.gradient.range,f.gradient.points,f.gradient.perPart])
+  return JSON.stringify(key)
 }
 function rowButton(key, action, disabled) {
   const button = document.createElement('button')
@@ -639,10 +799,13 @@ function closeTargetMenu(restoreFocus = false) {
   button.setAttribute('aria-expanded','false')
   if (restoreFocus) button.focus({preventScroll:true})
 }
-function applyTargetColor(hex) {
+function applyTargetColor(choice) {
   if (!targetEditor) return
-  const {i,group} = targetEditor
+  const {apply} = targetEditor
   closeTargetMenu(true)
+  apply(choice)
+}
+function changeRowColor(i,group,hex) {
   if (groups[i] !== group || group.locked || (group.sourceColor && group.hex === hex)) return
   const before = objectState()
   selection.redefineColor(i,hex)
@@ -658,7 +821,20 @@ function namedColor(name,hex) {
   named.append(name,code)
   return named
 }
-function targetOption(hex,name,detail = '') {
+function existingTargetChoice(hex,group,colors) {
+  return {hex:hex.toUpperCase(),source:'existingTargetSource',region:colors.length === 1 ? group.region : null}
+}
+function targetChoiceDetails(choice) {
+  if (choice.filament) {
+    const {name,series} = filamentPicker.details(choice.filament,choice.palette)
+    return {name,detail:['#'+choice.filament.id,series].filter(Boolean).join(' · ')}
+  }
+  const name = choice.region ? groupName(choice,[choice.hex]) : colorName(choice.hex,en)
+  return {name,detail:''}
+}
+function targetOption(choice) {
+  const {hex} = choice
+  const {name,detail} = targetChoiceDetails(choice)
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'colorOption'
@@ -668,14 +844,13 @@ function targetOption(hex,name,detail = '') {
     note.textContent = detail
     button.append(note)
   }
-  button.onclick = () => applyTargetColor(hex)
+  button.onclick = () => applyTargetColor(choice)
   return button
 }
 function showProjectColors(items) {
-  const options = items.map(f => {
-    const {hex,name,series} = filamentPicker.details(f,items)
-    return targetOption(hex.toUpperCase(),name,['#'+f.id,series].filter(Boolean).join(' · '))
-  })
+  const options = items.filter(f => !f.gradientOwner).map(filament => targetOption({
+    hex:filament.hex.toUpperCase(),source:'projectFilamentSource',filament,palette:items
+  }))
   $('projectColors').replaceChildren(...(options.length ? options : [t('noProjectColors')]))
 }
 function positionTargetMenu() {
@@ -687,22 +862,24 @@ function positionTargetMenu() {
   targetMenu.style.left = Math.max(margin,Math.min(rect.left,innerWidth - targetMenu.offsetWidth - margin)) + 'px'
   targetMenu.style.top = (up ? rect.top - margin - targetMenu.offsetHeight : rect.bottom + margin) + 'px'
 }
-function openTargetMenu(i,button) {
+function openRowTargetMenu(i,button) {
+  const group = groups[i], colors = selection.colorsForRegion(group)
+  openTargetMenu(button,(colors[0] || group.hex).toUpperCase(),'source',choice => changeRowColor(i,group,choice.hex))
+}
+function openTargetMenu(button,hex,label,apply) {
   if (targetEditor?.button === button) { closeTargetMenu(true); return }
   closeTargetMenu()
-  const group = groups[i], colors = selection.colorsForRegion(group)
-  const hex = (colors[0] || group.hex).toUpperCase()
-  targetEditor = {i,group,button,request:++projectColorRequest}
+  targetEditor = {button,apply,request:++projectColorRequest}
   const existing = new Map()
   for (const g of groups) {
     const assigned = selection.colorsForRegion(g)
     if (g.modelObject && !g.sourceColor) continue
     for (const value of assigned.length ? assigned : [g.hex]) {
       const key = value.toUpperCase()
-      if (!existing.has(key)) existing.set(key,assigned.length === 1 && g.region ? groupName(g,assigned) : colorName(key,en))
+      if (!existing.has(key)) existing.set(key,existingTargetChoice(key,g,assigned))
     }
   }
-  $('existingTargets').replaceChildren(...Array.from(existing,([color,name]) => targetOption(color,name)))
+  $('existingTargets').replaceChildren(...Array.from(existing.values(),targetOption))
   if (!mixWorkspace && !extendedPalette && (objectEntry ? sourceID === 'object' : targetID && sourceID === targetID)) {
     showProjectColors(filaments)
   } else {
@@ -711,13 +888,46 @@ function openTargetMenu(i,button) {
   }
   $('targetHex').value = $('targetSwatch').value = hex
   $('targetName').textContent = colorName(hex,en)
-  targetMenu.setAttribute('aria-label',t('source'))
+  targetMenu.setAttribute('aria-label',t(label))
   targetMenu.hidden = false
   targetMenu.showPopover?.()
   button.setAttribute('aria-expanded','true')
   positionTargetMenu()
   targetMenu.scrollTop = 0
   targetMenu.querySelector('button')?.focus({preventScroll:true})
+}
+function updatePrepaintButton() {
+  if (!prepaintChoice) return
+  const button = $('prepaintColor'), {hex,source} = prepaintChoice
+  const {name,detail} = targetChoiceDetails(prepaintChoice)
+  const origin = [t(source),detail].filter(Boolean).join(' · ')
+  button.querySelector('.swatch').style.backgroundColor = hex
+  button.querySelector('strong').textContent = name
+  button.querySelector('.code').textContent = hex
+  button.querySelector('small').textContent = origin
+  button.title = [t('prepaintColor'),name,hex,origin].join(' · ')
+  button.setAttribute('aria-label',button.title)
+}
+$('prepaintColor').onclick = () => openTargetMenu($('prepaintColor'),prepaintChoice.hex,'prepaintColor',choice => {
+  prepaintChoice = choice
+  updatePrepaintButton()
+  pickControls()
+})
+$('showSelectionEdges').onchange = () => stage?.setSelectionEdgesVisible($('showSelectionEdges').checked)
+$('prepaint').onchange = () => {
+  if ($('prepaint').checked) {
+    if (!prepaintChoice) {
+      const row = groups[draft?.target] || groups[selected] || groups[0]
+      const colors = selection.colorsForRegion(row)
+      prepaintChoice = existingTargetChoice(colors[0] || row.hex,row,colors)
+    }
+    updatePrepaintButton()
+    pickControls()
+    $('prepaintColor').click()
+  } else {
+    closeTargetMenu()
+    pickControls()
+  }
 }
 $('targetSwatch').oninput = () => {
   const hex = $('targetSwatch').value.toUpperCase()
@@ -733,7 +943,8 @@ $('targetHex').oninput = () => {
 }
 $('customColorForm').onsubmit = event => {
   event.preventDefault()
-  applyTargetColor('#' + $('targetHex').value.replace(/^#/,'').toUpperCase())
+  const hex = '#' + $('targetHex').value.replace(/^#/,'').toUpperCase()
+  applyTargetColor({hex,source:'customColor'})
 }
 targetMenu.onkeydown = event => {
   if (event.key === 'Escape') { event.preventDefault(); closeTargetMenu(true); return }
@@ -991,19 +1202,50 @@ function renameRegion(i) {
   input.select()
 }
 $('cancelRename').onclick = () => $('renameDialog').close('cancel')
+function showExclusionToast(message, hex) {
+  const toast = $('exclusionToast')
+  clearTimeout(exclusionToastTimer)
+  toast.replaceChildren(document.createTextNode(t(message)))
+  if (hex) {
+    const code = document.createElement('code')
+    code.textContent = hex
+    toast.append(swatch(hex),code)
+  }
+  toast.hidden = false
+  exclusionToastTimer = setTimeout(() => { toast.hidden = true },2000)
+}
+function clearExclusions() {
+  excludedRowKeys.clear()
+  for (const samples of Object.values(sampledColors)) samples.clear()
+  clearTimeout(exclusionToastTimer)
+  $('exclusionToast').hidden = true
+}
 function updateExclusions() {
-  const ids = new Set()
-  if (excludedRowKeys.size) groups.forEach((g,i) => {
-    if (excludedRowKeys.has(g[rowIdentity])) ids.add(i)
-  })
-  $('chooseExclusions').textContent = t('originalList') + ' (' + (ids.size + sampledColors.size) + ')'
+  const rows = new Set(), targets = new Set(), materials = new Set()
   const on = $('excludeColors').checked
-  selection?.setExclusions(on ? ids : new Set(),on ? sampledColors : new Set())
+  if (excludedRowKeys.size) groups.forEach((g,i) => {
+    if (excludedRowKeys.has(g[rowIdentity])) rows.add(i)
+  })
+  const count = rows.size + paneOrder.reduce((n,pane) => n + sampledColors[pane].size,0)
+  $('chooseExclusions').textContent = t('excludedCount').replace('{n}',count)
+  $('clearExcludedColors').disabled = $('clearExclusions').disabled = !count
+  if (!selection) return
+  if (on && sampledColors.reduced.size) selection.target.colors.forEach((color,i) => {
+    if (sampledColors.reduced.has(color.hex.toUpperCase())) targets.add(i)
+  })
+  if (on && sampledColors.after.size) groups.forEach((_,i) => {
+    if (sampledColors.after.has(matchedFilament(i)?.hex?.toUpperCase())) materials.add(i)
+  })
+  const raw = new Set()
+  if (on) for (const hex of sampledColors.raw) raw.add(parseInt(hex.slice(1),16))
+  selection.setExclusions(on ? rows : new Set(),raw,targets,materials)
 }
 function refreshExclusionPreview() {
   updateExclusions()
+  if (draft?.guide) computeGuide()
   stage?.clearHover(false)
   pickControls()
+  mirrorPointer(stage?.pointer)
   stage?.queueHover()
 }
 $('excludeColors').onchange = () => {
@@ -1015,12 +1257,10 @@ $('sampleExclusion').onclick = () => {
   refreshExclusionPreview()
   if (samplingExclusions) canvas.focus({preventScroll:true})
 }
-$('chooseExclusions').onclick = () => {
-  samplingExclusions = false
-  refreshExclusionPreview()
+function renderExclusionOptions() {
   const list = $('exclusionOptions')
   list.replaceChildren()
-  const option = (set,key,name,colors) => {
+  const option = (set,key,title,hex,detail) => {
     const label = document.createElement('label'), check = document.createElement('input')
     check.type = 'checkbox'
     check.checked = set.has(key)
@@ -1029,25 +1269,43 @@ $('chooseExclusions').onclick = () => {
       else set.delete(key)
       refreshExclusionPreview()
     }
-    label.append(check,swatch(colors[0]))
-    label.append(document.createTextNode(name))
+    const name = document.createElement('span'), code = document.createElement('code')
+    name.className = 'exclusionName'
+    name.textContent = title
+    code.textContent = hex
+    label.append(check,swatch(hex),name,code)
+    if (detail) {
+      const meta = document.createElement('small')
+      meta.textContent = detail
+      name.append(meta)
+    }
     list.append(label)
   }
   const summaries = selection.originalColorSummaries()
   groups.forEach((g,i) => {
-    if (g.modelObject || !summaries[i].colors.length) return
-    const name = originalColorName(g,summaries[i])
-    option(excludedRowKeys,rowKey(i),String(i+1).padStart(2,'0') + ' · ' + name,summaries[i].colors)
+    const summary = summaries[i], hex = summary.colors[0]
+    if (g.modelObject || !hex) return
+    const name = summary.approximate ? colorName(hex,en) : originalColorName(g,summary)
+    const detail = [String(i+1).padStart(2,'0'), summary.approximate ? t('similarGroup') : ''].filter(Boolean).join(' · ')
+    option(excludedRowKeys,rowKey(i),name,hex,detail)
   })
-  if (sampledColors.size) {
+  if (paneOrder.some(pane => sampledColors[pane].size)) {
     const heading = document.createElement('strong')
     heading.textContent = t('sampledColors')
     list.append(heading)
-    for (const rgb of sampledColors) {
-      const hex = '#' + rgb.toString(16).padStart(6,'0').toUpperCase()
-      option(sampledColors,rgb,colorName(hex,en) + ' · ' + hex,[hex])
-    }
+    for (const pane of paneOrder) for (const hex of sampledColors[pane])
+      option(sampledColors[pane],hex,colorName(hex,en),hex,t(pane))
   }
+}
+$('clearExcludedColors').onclick = $('clearExclusions').onclick = () => {
+  clearExclusions()
+  refreshExclusionPreview()
+  if ($('exclusionsDialog').open) renderExclusionOptions()
+}
+$('chooseExclusions').onclick = () => {
+  samplingExclusions = false
+  refreshExclusionPreview()
+  renderExclusionOptions()
   $('exclusionsDialog').showModal()
 }
 function rows() {
@@ -1056,7 +1314,8 @@ function rows() {
   hideObjectSnapshot()
   hideRegionPalette()
   filamentPicker.close()
-  const available = $('allowMix').checked ? filaments : filaments.filter(f=>!f.mixed)
+  const selectable = filaments.filter(f => !f.gradientOwner)
+  const available = $('allowMix').checked ? selectable : selectable.filter(f=>!f.mixed)
   const body = $('rows')
   body.replaceChildren()
   const rawRows = selection?.originalColorSummaries()
@@ -1086,7 +1345,7 @@ function rows() {
         if (mergeRows) toggleMergeRow(i)
         else filterRow(i, false)
       }
-      b.onclick = edit ? () => { selectRow(); openTargetMenu(i,b) } : selectRow
+      b.onclick = edit ? () => { selectRow(); openRowTargetMenu(i,b) } : selectRow
       if (edit) {
         b.classList.add('targetTrigger')
         b.setAttribute('aria-haspopup','dialog')
@@ -1146,11 +1405,13 @@ function rows() {
       const pick = document.createElement('select')
       pick.filamentActions = {
         addLabel:t('addPhysical'), add:() => physicalFilaments.open(i),
-        mixLabel:t('openMix'), regenerateLabel:t('regenerate'), mix:$('allowMix').checked ? () => mixedFilaments.open(i) : null
+        mixLabel:t('openMix'), regenerateLabel:t('regenerate'), mix:$('allowMix').checked ? () => mixedFilaments.open(i) : null,
+        gradientLabel:t('openGradient'), editGradientLabel:t('editGradient'),
+        gradient:$('allowMix').checked ? edit => gradientEditor.open(i,edit) : null
       }
       pick.setAttribute('aria-label',label + ' · ' + t('filament'))
       pick.add(new Option(t('choose'), '0'))
-      const options = g.locked ? filaments : available
+      const options = g.locked ? selectable : available
       for (const f of options) {
         const label = f.name.replace(/\s*@BBL.*$/, '')
         pick.add(
@@ -1219,15 +1480,18 @@ function mergeControls() {
   if (!mergeRows) return
   const menu = $('mergeColor'), value = menu.value
   menu.replaceChildren(new Option(t('chooseColor'), ''))
+  const summaries = selection.originalColorSummaries()
   const objects = Array.from(mergeRows, i => {
     const g = groups[i]
     const slot = filaments.find(f => f.id === choices[i])
     const material = slot ? filamentPicker.details(slot,filaments) : {name:t('unassigned')}
     const colors = selection.colorsForRegion(g)
-    const title = sourceLabel(g,colors)
+    const hex = colors[0] || g.hex
+    const targetColor = colors.length > 1 ? t('multipleOriginal') : colorName(hex,en) + ' · ' + hex
+    const title = g.region ? originalColorName(g,summaries[i]) + ' · ' + targetColor : targetColor
     const detail = [material.series, material.name, material.hex].filter(Boolean).join(' · ')
     menu.add(new Option([i+1,title,detail].join(' · '),String(i)))
-    return {value:i, source:{id:i+1,hex:colors[0] || g.hex,colors:colors.length > 1 ? colors : null}, slot, title, detail}
+    return {value:i, source:{id:i+1,hex,colors:colors.length > 1 ? colors : null}, slot, title, detail}
   })
   menu.value = value !== '' && mergeRows.has(Number(value)) ? value : ''
   menu.disabled = mergeRows.size < 2
@@ -1273,12 +1537,14 @@ function select(id, scroll) {
     stage.panes = preferences[step]
     if (groups.length && selection) {
       const displayed = filaments.slice()
-      const mapped = choices.map((id,i) => {
-        if (id || !groups[i].lockedMaterial) return id
-        displayed.push(groups[i].lockedMaterial)
-        return displayed.length
+      const slots = new Map(displayed.map((material,i) => [material.id,i+1]))
+      const mapped = groups.map((group,i) => {
+        const slot = slots.get(choices[i])
+        if (slot || !group.lockedMaterial) return slot || 0
+        return displayed.push(group.lockedMaterial)
       })
-      stage.colors(selection.target.colors, mapped, displayed)
+      materialColorsByRow = mapped.map(slot => displayed[slot-1]?.hex.toUpperCase())
+      stage.colors(selection.target.colors,mapped,displayed)
     }
     stage.draw()
   }
@@ -1348,7 +1614,8 @@ function state() {
   $('step1').disabled = exporting || editingSelection
   $('next').hidden = step === 2
   $('next').disabled = $('step2').disabled
-  $('add').hidden = $('back').hidden = $('save').hidden = step === 1
+  $('back').hidden = step === 1
+  $('add').hidden = $('save').hidden = step === 1 || projectConflict
   $('back').disabled = exporting || editingSelection
   $('height').parentNode.hidden = step === 1 || objectEntry
   $('sourcePicker').hidden = step === 1
@@ -1410,6 +1677,9 @@ function state() {
   $('save').textContent = t(objectEntry ? 'saveCopy' : 'save')
   $('add').textContent = t(objectEntry ? 'applyObject' : mixWorkspace ? 'openMixedProject' : 'add')
   $('add').disabled = $('save').disabled || (!objectEntry && !mixWorkspace && (!targetID || insertionKey() === sentKey))
+  $('projectConflict').hidden = !projectConflict
+  $('reloadProject').disabled = exporting || editingSelection || !!phase || paletteBusy
+  $('keepCopy').disabled = $('save').disabled
   $('add').title = objectEntry ? projectFile : mixWorkspace ? t('mixHandoff') : targetName || t('noTarget')
   for (const id of ['open', 'projects', 'count', 'height','refine','openResult']) $(id).disabled = exporting || editingSelection
   $('count').disabled = exporting || editingSelection || !!phase || hasLocks || $('auto').checked
@@ -1632,6 +1902,7 @@ $('chooseModels').onclick = () => chooseObjects(info.modelObjects,pickedModels,'
 function language() {
   document.documentElement.lang = en ? 'en' : 'zh-CN'
   document.title = t(objectEntry ? 'objectTitle' : 'title')
+  updatePrepaintButton()
   objectMenu()
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t)
   $('pickRangeShortcut').textContent = t('pickRangeShortcut').replace('{key}',selectionModifier)
@@ -1641,6 +1912,7 @@ function language() {
   $('previewModes').title = t('cameraGestures')
   destinationMenu()
   $('loadKit').title = t('kitHint')
+  gradientEditor.language()
   projectMenu()
   rows()
 }
@@ -1654,6 +1926,7 @@ async function receive(m) {
     case 'mixResult':
       if (mixBusy) mixedFilaments.receivePlan(m)
       else if ($('physicalDialog').open) physicalFilaments.receive(m)
+      else if ($('gradientDialog').open) gradientEditor.receive(m)
       else mixedFilaments.receive(m)
       return
     case 'language':
@@ -1707,12 +1980,15 @@ async function receive(m) {
       objectMenu()
       break
     case 'reading':
+      projectConflict = false
       pendingObjectReload = false
       sourceFileName = m.name || ''
       sourceFilePath = m.path || ''
       for (const id of ['chooseObjectsDialog','replacePaintDialog','regionOverlapDialog','deleteDialog','renameDialog','exclusionsDialog']) if ($(id).open) $(id).close('cancel')
-      excludedRowKeys.clear(); sampledColors.clear()
+      clearExclusions()
       $('excludeColors').checked = samplingExclusions = false
+      $('prepaint').checked = false
+      prepaintChoice = null
       exporting = false
       $('allowMix').checked = false
       mixedFilaments.close()
@@ -1796,7 +2072,7 @@ async function receive(m) {
         const {v, f, rgb} = geometryData
         const ids = groups.length > 256 ? new Uint32Array(labels) : new Uint8Array(labels)
         selection = new LocalSelection(ids,new Int32Array(adjacent),new Float32Array(area),groups,base ? new Uint32Array(base) : null,rgb, new Uint32Array(splitNeighbors),info.modelObjects || [],target ? new Uint8Array(target) : null,geometryData)
-        stage.geometry(v,f,ids,info.bounds,rgb,hasGeometry,selection.base,groups,selection.target.ids)
+        stage.geometry(v,f,ids,info.bounds,rgb,hasGeometry,selection.base,groups,selection.target.ids,info.printParts || info.modelObjects)
         hasGeometry = true
         stats = m.stats
         if (m.recovered) step = 2
@@ -1880,6 +2156,12 @@ async function receive(m) {
       err = false
       suggest()
       break
+    case 'reloadingObject':
+      exporting = true
+      msg = t('reloadingObject')
+      err = false
+      rows()
+      break
     case 'adding':
     case 'saving':
       writingToStudio = m.type === 'adding'
@@ -1912,11 +2194,17 @@ async function receive(m) {
       rows()
       break
     case 'error':
-      if (m.channel === 'export') exporting = false
+      if (m.channel === 'export' || m.channel === 'objectReload') exporting = false
       if (m.channel === 'palette') paletteBusy = false
       if (m.channel === 'model' || m.channel === 'group') setPhase('')
-      msg = m.message
-      err = true
+      if (objectEntry && m.code === 'projectChanged') {
+        projectConflict = true
+        msg = ''
+        err = false
+      } else {
+        msg = m.channel === 'objectReload' ? t('reloadFailed') : m.message
+        err = true
+      }
       rows()
       break
   }
@@ -1970,7 +2258,11 @@ function updateFilterButtons() {
   const filtered = picking ? selected >= 0 && !draft && !pickedModels.size : (stage?.browseFilter ?? -1) >= 0
   $('allPreview').hidden = $('all').hidden = !filtered || !!mergeRows
 }
-$('allPreview').onclick = $('all').onclick = () => { stage?.clearHover(); filterRow(-1,false) }
+function showAllColors() { stage?.clearHover(); filterRow(-1,false) }
+$('allPreview').onclick = $('all').onclick = showAllColors
+$('tableArea').addEventListener('click', event => {
+  if (event.target === event.currentTarget && !$('all').hidden) showAllColors()
+})
 $('reset').onclick = () => { stage?.clearHover(); stage?.reset() }
 $('browseMode').onclick = () => setPreviewMode(false)
 $('pickMode').onclick = () => setPreviewMode(true)
@@ -1999,14 +2291,22 @@ document.addEventListener('scroll',hideSameColorTip,true)
 $('sameColor').onchange = () => { selection.last = null; stage?.queueHover() }
 $('pickRangeMode').onchange = () => {
   stage?.cancelBrushStroke()
+  if (!guidedMode() && draft?.guide) clearGuide()
   stage?.clearHover(false)
   pickControls()
   $('wheelValue').hidden = true
   stage?.queueHover()
 }
-for (const id of ['precision','boundary','brushDiameter']) {
+$('probeGaps').onchange = () => {
+  stage?.cancelBrushStroke()
+  stage?.clearHover(false)
+  pickControls()
+  stage?.queueHover()
+}
+for (const id of ['precision','boundary','brushDiameter','gapPercent','guideReach']) {
   $(id).oninput = () => {
     $(id + 'Value').value = $(id).value
+    if (id === 'guideReach' && draft?.guide) computeGuide()
     stage?.queueHover()
   }
 }
@@ -2027,6 +2327,17 @@ function startDraft(target) {
   rows()
 }
 for (const [id,action] of [['undoPick','undo'],['redoPick','redo'],['resetPick','reset']]) $(id).onclick = () => {
+  if (draft.guide) {
+    if (action === 'reset') {
+      clearGuide()
+      if (draft.target < 0 && !draft.parts.length && !draft.redoParts.length) draft = null
+      rows()
+    } else {
+      draft.guide[action]()
+      computeGuide()
+    }
+    return
+  }
   draft[action]()
   stage.markFaces(draft.covered,draft.size)
   pickControls()
@@ -2034,14 +2345,23 @@ for (const [id,action] of [['undoPick','undo'],['redoPick','redo'],['resetPick',
 }
 $('cancelDraft').onclick = () => {
   const target = draft.target
+  clearGuide()
   draft = null
   stage.clearHover()
   stage.markFaces(null)
   selected = target
   rows()
 }
+function draftPaintChange() {
+  if (!draft?.size || !$('prepaint').checked || !prepaintChoice) return false
+  const group = groups[draft.target]
+  return !group?.sourceColor || group.hex !== prepaintChoice.hex
+}
+function canSaveRegionDraft() {
+  return draft && !draft.guide && (draft.changedFaces || draftPaintChange())
+}
 $('commitDraft').onclick = () => {
-  if (!draft?.changedFaces) return
+  if (!canSaveRegionDraft()) return
   if (groups[draft.target]?.locked || draft.faces().some(face => groups[selection.owner[face]].locked)) {
     msg = t('selectionLocked'); err = true; state(); return
   }
@@ -2052,7 +2372,16 @@ $('commitDraft').onclick = () => {
     const name = groups[i].regionName || groupName(groups[i])
     return en ? '“'+name+'”' : '「'+name+'」'
   }).join(en ? ', ' : '、')
-  $('regionOverlapMessage').textContent = t('regionOverlapMessage').replace('{names}',names)
+  $('regionOverlapMessage').textContent = t('regionOverlapMessage').replace('{names}',() => names)
+  const editing = current.target >= 0
+  for (const [id,key] of [
+    ['keepOverlapHint', editing ? 'keepEditHint' : 'keepNewHint'],
+    ['moveOverlapLabel', editing ? 'moveOverlap' : 'splitRegion'],
+    ['moveOverlapHint', editing ? 'moveOverlapHint' : 'splitRegionHint'],
+  ]) {
+    $(id).dataset.t = key
+    $(id).textContent = t(key)
+  }
   dialog.returnValue = ''
   dialog.onclose = () => {
     if (current !== draft) return
@@ -2063,8 +2392,13 @@ $('commitDraft').onclick = () => {
 }
 function saveRegionDraft(preservedRows) {
   const before = objectState()
-  const sampleOriginal = !objectEntry && (($('pickRangeMode').value === 'color' && $('sameColor').checked) || draft.parts.length === 1)
-  const saved = selection.saveDraft(draft,preservedRows,sampleOriginal)
+  const sampleColor = !objectEntry && (($('pickRangeMode').value === 'color' && $('sameColor').checked) || draft.parts.length === 1)
+  const paint = $('prepaint').checked && draft.size ? prepaintChoice?.hex : null
+  let saved = selection.saveDraft(draft,preservedRows,!paint && sampleColor)
+  if (!saved && draft.target >= 0 && draftPaintChange() && groups[draft.target].faces)
+    saved = {id:draft.target}
+  if (saved && paint && groups[saved.id].faces && draftPaintChange())
+    selection.redefineColor(saved.id,paint)
   selected = draft.target
   draft = null
   stage.clearHover()
@@ -2080,6 +2414,8 @@ function saveRegionDraft(preservedRows) {
     const slot = group.sourceColor ? nearestFilament(group.hex) : inheritedFilament(group,saved.parent)
     choices.push(slot)
     if (!group.sourceColor && slot === choices[saved.parent] && manualChoices.has(groups[saved.parent])) manualChoices.add(group)
+  } else if (paint && !manualChoices.has(groups[saved.id])) {
+    choices[saved.id] = nearestFilament(paint)
   }
   recordObjectChange(before)
   regionChanged(saved.id)
@@ -2087,9 +2423,11 @@ function saveRegionDraft(preservedRows) {
 $('multiRows').onclick = () => {
   stage.clearHover()
   $('mergeColor').value = ''
+  const initialRow = selected
   mergeRows = new Set()
   selected = -1
   rows()
+  if (initialRow >= 0) toggleMergeRow(initialRow)
 }
 $('cancelMerge').onclick = () => {
   mergeRows = null
@@ -2113,13 +2451,13 @@ function adjustWheel(event, dx, dy) {
   const adjust = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
   if (!localEnabled() || !adjust || event.shiftKey || event.altKey || (!dx && !dy)) return false
   if (!dy || Math.abs(dx) > Math.abs(dy)) return true
-  const id = {color:'precision', boundary:'boundary', brush:'brushDiameter'}[$('pickRangeMode').value]
+  const id = {color:'precision', boundary:'boundary', brush:'brushDiameter', guided:'guideReach'}[$('pickRangeMode').value]
   const slider = $(id)
   const steps = -Math.sign(dy) * Math.max(1,Math.min(5,Math.round(Math.abs(dy)/32)))
   slider.valueAsNumber += steps
   slider.dispatchEvent(new Event('input', {bubbles:true}))
   const tip = $('wheelValue'), box = canvas.getBoundingClientRect()
-  tip.value = t(id) + (en ? ': ' : '：') + slider.value + (id === 'brushDiameter' ? '‰' : '')
+  tip.value = t(id) + (en ? ': ' : '：') + slider.value + (id === 'boundary' ? '°' : ['brushDiameter','guideReach'].includes(id) ? '‰' : '')
   tip.hidden = false
   tip.style.left = Math.max(0,Math.min(box.width-tip.offsetWidth,event.clientX-box.left+14)) + 'px'
   tip.style.top = Math.max(0,Math.min(box.height-tip.offsetHeight,event.clientY-box.top+6)) + 'px'
@@ -2134,12 +2472,8 @@ window.addEventListener('keydown',e => {
     $('sampleExclusion').click()
     return
   }
-  if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
-    const focus = document.activeElement
-    const inPreview = focus === canvas || $('previewModes').contains(focus) ||
-      ((canvas.matches(':hover') || $('previewModes').matches(':hover')) &&
-       !focus?.matches('input,select,textarea,[contenteditable],:focus-visible'))
-    if (inPreview && modeAvailable()) {
+  if (e.key === 'Tab') {
+    if (modeAvailable() && isPreviewModeTab(e, canvas)) {
       e.preventDefault()
       if (!e.repeat) setPreviewMode(!picking)
     }
@@ -2263,6 +2597,8 @@ function finish(action) {
   })
 }
 $('add').onclick = () => finish(objectEntry ? 'applyObject' : mixWorkspace ? 'mixProject' : 'add')
+$('reloadProject').onclick = () => native('reloadObjectProject', {projectPath})
+$('keepCopy').onclick = () => finish('copyObject')
 $('save').onclick = () => finish(objectEntry ? 'copyObject' : 'export')
 mixedFilaments.bind()
 physicalFilaments.bind()

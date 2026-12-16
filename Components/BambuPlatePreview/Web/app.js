@@ -228,8 +228,13 @@ by('refresh').onclick=()=>post('refresh');
 by('capture').onclick=()=>post('ams');by('screenSettings').onclick=()=>post('screenSettings');
 by('sources').onchange=e=>{post('select',{id:e.target.value});e.target.value=active;};
 function setLanguage(value){language=value;localizeControls();setSources({list:sources,id:active});if(picker)renderPicker();show();}
-function setMode(value){mode=value;modeShortcut.reset();selection=-1;hideCursor();show();}
-const modeShortcut=bindPreviewModes(by('gl'),()=>pathOK&&!working&&!picker,()=>setMode(mode==='browse'?'inspect':'browse'));
+function setMode(value){mode=value;selection=-1;hideCursor();show();}
+const canvas=by('gl');
+window.addEventListener('keydown', event=>{
+  if (!pathOK || working || picker || !isPreviewModeTab(event, canvas)) return;
+  event.preventDefault();
+  if (!event.repeat) setMode(mode==='browse'?'inspect':'browse');
+}, true);
 by('browseMode').onclick=()=>setMode('browse');
 by('pickMode').onclick=()=>setMode('inspect');
 const stage=by('stage');
@@ -240,7 +245,7 @@ function hideCursor(){cancelAnimationFrame(hoverFrame);peerCursor.hidden=true;in
 function cursor(e){
   const rect=stage.getBoundingClientRect();
   const x=e.clientX-rect.left,y=e.clientY-rect.top,half=rect.width/2;
-  if(!pathOK||picker||e.pointerType==='touch'||x<0||x>=rect.width||y<0||y>=rect.height||
+  if(!pathOK||picker||e.pointerType==='touch'||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>=rect.width||y<0||y>=rect.height||
      e.target.closest('#previewTools,#actions')){hideCursor();return;}
   peerCursor.style.left=(x<half ? x+half : x-half)+'px';
   peerCursor.style.top=y+'px';
@@ -250,29 +255,38 @@ function cursor(e){
     hoverFrame=requestAnimationFrame(()=>inspectFilament(viewer.pick(e.clientX,e.clientY)));
   }
 }
-function zoom(factor){if(viewer){viewer.zoom=Math.min(30,Math.max(.15,viewer.zoom*factor));viewer.draw();}}
-function pan(dx,dy){
-  const unit=1.76*viewer.radius/(viewer.zoom*Math.max(1,Math.min(stage.clientHeight,stage.clientWidth/2)));
-  viewer.pan[0]-=dx*unit;viewer.pan[1]+=dy*unit;viewer.draw();
-}
-by('full').onclick=()=>post('fullscreen');by('minus').onclick=()=>zoom(.8);by('plus').onclick=()=>zoom(1.25);
+by('full').onclick=()=>post('fullscreen');
+by('minus').onclick=()=>viewer?.changeZoom(.8);
+by('plus').onclick=()=>viewer?.changeZoom(1.25);
 by('home').onclick=()=>{selection=-1;viewer?.reset();show();};
-let drag,pinch=null;
-stage.onpointerdown=e=>{if(e.target.closest('button,#previewTools')||!pathOK)return;drag={ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY,pan:e.shiftKey||e.button!==0};stage.setPointerCapture(e.pointerId);};
-stage.onpointermove=e=>{cursor(e);if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
-  if(drag.pan)pan(dx,dy);else if(mode==='browse'){viewer.az-=dx*.009;viewer.el=Math.max(-1.565,Math.min(1.565,viewer.el+dy*.009));viewer.draw();}
+
+let drag=null;
+function cancelDrag(){
+  if(drag && canvas.hasPointerCapture(drag.pointer)) canvas.releasePointerCapture(drag.pointer);
+  drag=null;
+  hideCursor();
+}
+canvas.onpointerdown=e=>{
+  if(drag || !pathOK || picker || e.button<0 || e.button>2)return;
+  drag=viewer.startCameraDrag(e);
 };
-stage.onpointerup=e=>{if(drag&&!drag.pan&&mode==='inspect'&&Math.hypot(e.clientX-drag.ox,e.clientY-drag.oy)<4){selection=viewer.pick(e.clientX,e.clientY);show();}drag=null;};
-stage.onpointercancel=()=>{drag=null;hideCursor();};stage.onpointerleave=hideCursor;stage.oncontextmenu=e=>e.preventDefault();
-bindPreviewScroll(stage, (event, shouldPan, dx, dy) => {
-  if (pinch !== null || !pathOK) return;
-  if (shouldPan) pan(-dx, -dy);
-  else zoom(Math.exp(-Math.max(-100, Math.min(100, dy)) * 0.008));
-});
-stage.addEventListener('gesturestart',e=>{e.preventDefault();pinch=1;},{passive:false});
-stage.addEventListener('gesturechange',e=>{e.preventDefault();if(pinch!==null&&e.scale>0){zoom(e.scale/pinch);pinch=e.scale;}},{passive:false});
-stage.addEventListener('gestureend',e=>{e.preventDefault();pinch=null;},{passive:false});
-window.addEventListener('blur',hideCursor);
+stage.onpointermove=e=>{
+  if(drag && drag.pointer!==e.pointerId)return;
+  cursor(e);
+  if(drag)viewer.moveCameraDrag(drag,e);
+};
+canvas.onpointerup=e=>{
+  if(!drag || drag.pointer!==e.pointerId)return;
+  if(mode==='inspect' && viewer.isPickClick(drag,e)){selection=viewer.pick(e.clientX,e.clientY);show();}
+  drag=null;
+  cursor(e);
+};
+canvas.onlostpointercapture=canvas.onpointercancel=e=>{if(drag?.pointer===e.pointerId)cancelDrag();};
+stage.onpointerleave=hideCursor;
+canvas.oncontextmenu=e=>e.preventDefault();
+viewer?.bindCameraScroll({available:()=>pathOK&&!picker, afterMove:cursor, pinchStart:cancelDrag});
+window.addEventListener('blur',cancelDrag);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelDrag();});
 new ResizeObserver(()=>{hideCursor();viewer?.draw();}).observe(stage);
 function saveImage(options={}){
   const focus=options.focus??-1,single=options.single??false;

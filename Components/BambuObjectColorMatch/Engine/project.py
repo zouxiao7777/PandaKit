@@ -1,6 +1,7 @@
 """Read and edit Bambu's saved face paint in its original mesh and project."""
 
 from array import array
+import gradient_paint
 from collections import defaultdict
 from functools import lru_cache
 from itertools import count
@@ -37,6 +38,11 @@ def dump(path, value):
 
 def load(path):
     return json.loads(path.read_bytes())
+
+
+class ProjectChangedError(ValueError):
+    def __init__(self):
+        super().__init__("磁盘上的项目已更改或移走 / Project changed on disk or was moved")
 
 
 def fail(zh, en):
@@ -138,8 +144,13 @@ def catalog(z):
             )
         if keep:
             instances = [i for i in items if i.get("objectid") == id_]
+            # One physical paint tree is shared by all instances. Translation and
+            # uniform print-Z scaling preserve normalized height, a new tilt does not.
+            axes = np.array([np.fromstring(i.get("transform", IDENTITY), sep=" ").reshape(4, 3)[:3, 2] for i in instances])
+            axes /= np.maximum(np.linalg.norm(axes, axis=1, keepdims=True), 1e-20)
             result.append(
                 dict(
+                    differentInstanceZ=not np.allclose(axes, axes[0], atol=1e-6),
                     id=id_,
                     name=md.get("name") or node.get("name") or "Object " + id_,
                     instances=len(instances),
@@ -205,7 +216,7 @@ def leaf_code(slot):
     return format(n % 15, "X") + "F" * (n // 15) + "C"
 
 
-def split_mesh(xml, part, offset):
+def split_mesh(xml, part, offset, reader=None):
     vertices = array("f")
     faces = array("I")
     slots = array("B")
@@ -267,7 +278,11 @@ def split_mesh(xml, part, offset):
             source_count += 1
             if min(t) < 0 or max(t) >= original_vertices:
                 raise ValueError("Invalid vertex index")
-            info = tokens(attrs.get("paint_color", ""))
+            raw = attrs.get("paint_color") or "0"
+            code = reader.logical(raw, attrs.get("pkpaint:source"), part["slot"]) if reader else raw
+            if code != raw or "pkpaint:source" in attrs:
+                part["gradientPaint"] = True
+            info = tokens(code)
             if len(info) == 1:
                 leaf(t, info[0][1])
             else:
@@ -314,6 +329,7 @@ def extract(src, object_id, out, *, regions=True):
     stamp = fingerprint(src)
     with ZipFile(src) as z:
         objects, palette = catalog(z)
+        reader = gradient_paint.PaintReader(json.loads(z.read("Metadata/project_settings.config")))
         ids = json.loads(object_id) if isinstance(object_id, str) and object_id.lstrip().startswith("[") else object_id
         if not isinstance(ids, list):
             ids = [ids]
@@ -338,9 +354,12 @@ def extract(src, object_id, out, *, regions=True):
                 face_hash, vertex_hash = hashlib.sha256(), hashlib.sha256()
                 for part in obj["parts"]:
                     with z.open(part["path"]) as xml:
-                        verts, faces, slots, mids, total, explicit = split_mesh(xml, part, offset)
+                        verts, faces, slots, mids, total, explicit = split_mesh(xml, part, offset, reader)
                     if max(slots) > len(palette):
                         raise ValueError("Paint refers to missing project filament")
+                    world = np.fromstring(obj["transform"], sep=" ").reshape(4, 3)[:3]
+                    local = np.fromstring(part["transform"], sep=" ").reshape(4, 3)[:3]
+                    part["reflected"] = bool(np.linalg.det(local) * np.linalg.det(world) < 0)
                     verts = affine(affine(verts, part["transform"]), obj["transform"]).astype("<f4")
                     if not np.isfinite(verts).all():
                         raise ValueError("Invalid mesh transform")
@@ -389,52 +408,45 @@ def extract(src, object_id, out, *, regions=True):
     dump(out / "session.json", session)
 
 
-def rewrite_object(body, part, desired, original):
+def rewrite_object(body, part, desired, original, reader, gradients, owners):
     leaf = 0
     parents = 0
 
     def replace(mt):
         nonlocal leaf, parents
         line = mt[0]
-        a = PAINT.search(line)
-        old = a[1].decode() if a else ""
-        events = tokens(old)
-        n = 1 if len(events) == 1 else sum(count == 0 for count, _ in events)
-        start = leaf
-        leaf += n
+        attr = PAINT.search(line)
+        raw = attr[1].decode() if attr else "0"
+        marker = gradient_paint.SOURCE.search(line)
+        source = reader.logical(raw, ".".join(x.decode() for x in marker.groups()) if marker else None, part["slot"])
+        events = tokens(source)
+        logical, printed = [], []
+        preserve_split = False
+        for count, value in events:
+            if count:
+                node = format((value << 2) | count, "X")
+                logical.append(node)
+                printed.append(node)
+            else:
+                if len(events) > 1 and int(desired[leaf]) in owners:
+                    preserve_split = True
+                keep = leaf_code(value if desired[leaf] == original[leaf] else int(desired[leaf]))
+                logical.append(keep)
+                printed.append((gradients[leaf] if gradients is not None else None) or keep)
+                leaf += 1
         parents += 1
-        if n == 1:
-            idx = start
-            if desired[idx] == original[idx]:
-                return line
-            code = leaf_code(int(desired[idx]))
-        else:
-            if np.array_equal(desired[start:leaf], original[start:leaf]):
-                return line
-            pieces = []
-            i = start
-            for count, value in events:
-                if count:
-                    pieces.append(format((value << 2) | count, "X"))
-                else:
-                    region = i
-                    i += 1
-                    pieces.append(
-                        leaf_code(
-                            value
-                            if desired[region] == original[region]
-                            else int(desired[region])
-                        )
-                    )
-            code = "".join(reversed(pieces))
-        attr = b' paint_color="' + code.encode() + b'"'
-        if a:
-            return line[: a.start()] + attr + line[a.end() :]
-        return (
-            line.replace(b"/>", attr + b"/>")
-            if line.endswith(b"/>")
-            else line[:-1] + attr + b">"
-        )
+        logical, printed = "".join(reversed(logical)), "".join(reversed(printed))
+        needs_marker = logical != printed or preserve_split
+        if raw == printed and source == logical and (marker or not needs_marker):
+            return line
+        if attr:
+            line = line[:attr.start()] + line[attr.end():]
+        line = gradient_paint.SOURCE.sub(b"", line).replace(gradient_paint.NS, b"")
+        attributes = b' paint_color="' + printed.encode() + b'"' if printed != "0" else b""
+        if needs_marker:
+            attributes += gradient_paint.annotation(logical, printed)
+        end = -2 if line.endswith(b"/>") else -1
+        return line[:end] + attributes + line[end:]
 
     updated = TRIANGLE.sub(replace, body)
     if parents != part["triangles"] or leaf != part["leaves"]:
@@ -455,7 +467,7 @@ def map_objects(xml, callback):
     return OBJECT.sub(transform, xml)
 
 
-def paint_members(archive, objects, paint, original, entries):
+def paint_members(archive, objects, paint, original, entries, reader, gradients, owners):
     """Isolate edits to individual component references before patching their mesh."""
     root = archive.read(MAIN)
     tree = ET.fromstring(root)
@@ -474,7 +486,8 @@ def paint_members(archive, objects, paint, original, entries):
         for part in obj["parts"]:
             span = slice(offset, offset + part["leaves"])
             offset = span.stop
-            if np.any(paint[span] != original[span]):
+            if (np.any(paint[span] != original[span]) or part.get("gradientPaint") or
+                    (gradients is not None and any(gradients[span]))):
                 ref = (obj["id"], part["component"])
                 edited[(part["path"], part["id"])][ref] = (part, span)
 
@@ -548,7 +561,8 @@ def paint_members(archive, objects, paint, original, entries):
         def patch(ident, body):
             if ident in pending:
                 part, span = pending.pop(ident)
-                return rewrite_object(body, part, paint[span], original[span])
+                return rewrite_object(body, part, paint[span], original[span], reader,
+                                      gradients[span] if gradients is not None else None, owners)
         data = map_objects(data, patch)
         if pending:
             raise ValueError("Missing project part")
@@ -638,7 +652,7 @@ def apply_extruders(archive, objects, extruders, original, explicit, entries):
     return expected
 
 
-def write_edited(src, dest, out, edits=None, *, paint=None, entries=None, extruders=None):
+def write_edited(src, dest, out, edits=None, *, paint=None, entries=None, extruders=None, paint_config=None):
     session = load(out / "session.json")
     objects = session["objects"]
     original = np.fromfile(out / "slots.bin", "u1")
@@ -657,22 +671,41 @@ def write_edited(src, dest, out, edits=None, *, paint=None, entries=None, extrud
                 fail("没有改动", "No changes to apply")
         if paint.shape != original.shape:
             raise ValueError("Paint does not match selected object")
+        old_config = json.loads(z.read("Metadata/project_settings.config"))
+        reader = gradient_paint.PaintReader(old_config)
+        from gradient import paint_recipes
+        owners = paint_recipes(paint_config or old_config)
+        compiled, gradients = gradient_paint.compile_paint(paint_config or old_config,
+                        np.memmap(out / "vertices.bin", "<f4", "r").reshape(-1, 3),
+                        np.memmap(out / "faces.bin", "<u4", "r").reshape(-1, 3), paint, objects,
+                        protected_slots=len(old_config["filament_colour"]))
+        from filament_order import FilamentOrder
+        order = FilamentOrder(compiled if compiled is not old_config else None)
+        if order.config is not None:
+            entries["Metadata/project_settings.config"] = json.dumps(order.config, ensure_ascii=False)
         if extruders:
             explicit = np.memmap(out / "explicit.bin", "u1", "r")
             original = apply_extruders(z, objects, extruders, original, explicit, entries)
         with ZipFile(dest, "w", allowZip64=True) as target:
             target.comment = z.comment
             rewritten = set()
-            for path, data in paint_members(z, objects, paint, original, entries):
+            for path, data in paint_members(z, objects, paint, original, entries, reader, gradients, owners):
+                if order and order.needs(path):
+                    data = order.member(path, data)
                 target.writestr(path, data, compress_type=ZIP_DEFLATED)
                 rewritten.add(path)
             for entry in z.infolist():
                 if entry.filename not in entries and entry.filename not in rewritten:
-                    with z.open(entry) as source, target.open(copy.copy(entry), "w") as writer:
-                        shutil.copyfileobj(source, writer, 1024 * 1024)
+                    if order and order.needs(entry.filename):
+                        target.writestr(copy.copy(entry), order.member(entry.filename, z.read(entry)))
+                    else:
+                        with z.open(entry) as source, target.open(copy.copy(entry), "w") as writer:
+                            shutil.copyfileobj(source, writer, 1024 * 1024)
             for path, value in entries.items():
                 if value is None:
                     continue
+                if order and order.needs(path):
+                    value = order.member(path, value.read_bytes() if isinstance(value, Path) else value)
                 if isinstance(value, Path):
                     target.write(value, path, compress_type=ZIP_DEFLATED)
                 else:
@@ -680,7 +713,7 @@ def write_edited(src, dest, out, edits=None, *, paint=None, entries=None, extrud
 
 
 def apply(src, out, request, destination=None, writer=None, *, staged=None):
-    src = src.resolve(strict=True)
+    src = src.resolve()
     destination = destination.resolve() if destination else src
     # All assistant windows for a project share the lock. Recheck the actual archive
     # immediately before replacing it to catch edits saved by Studio in the meantime.
@@ -694,11 +727,12 @@ def apply(src, out, request, destination=None, writer=None, *, staged=None):
         stamp = load(out / "session.json")["hash"]
 
         def check():
-            if fingerprint(src) != stamp:
-                fail(
-                    "项目已被改写，请重新载入后再调色",
-                    "Project changed on disk. Reopen it before editing",
-                )
+            try:
+                current = fingerprint(src)
+            except FileNotFoundError:
+                raise ProjectChangedError() from None
+            if current != stamp:
+                raise ProjectChangedError()
 
         check()
         if staged is None:
@@ -726,7 +760,7 @@ def apply(src, out, request, destination=None, writer=None, *, staged=None):
                 backup = src.with_name(src.stem + "-调色前-" + uuid.uuid4().hex[:8] + src.suffix)
                 shutil.copy2(src, backup)
                 if fingerprint(backup) != stamp:
-                    fail("保存时项目发生更改", "Project changed during save")
+                    raise ProjectChangedError()
             check()
             os.replace(tmp, destination)
             dump(out / "saved.json", dict(backup=str(backup) if backup else None))

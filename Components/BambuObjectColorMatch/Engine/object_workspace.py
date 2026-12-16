@@ -1,5 +1,6 @@
 """Adapt selected Studio objects to the common color workspace and back."""
 import json
+import shutil
 from pathlib import Path
 import sys
 import uuid
@@ -233,7 +234,10 @@ def color_stats(rgb, groups):
     return dict(source=len(np.unique(colors)), colors=len({r["hex"] for r in groups if "parent" not in r}))
 
 
-def prepare(src, object_id, mesh, grouping, palette):
+def prepare(source, object_id, mesh, grouping, palette):
+    # Face labels belong to this exact archive, including the unselected objects.
+    src = mesh / "source.3mf"
+    shutil.copyfile(source, src)
     project.extract(src, object_id, mesh, regions=False)
     match.palette(src, palette)
     session = project.load(mesh / "session.json")
@@ -312,7 +316,13 @@ def prepare(src, object_id, mesh, grouping, palette):
     info = project.load(mesh / "mesh.json")
     height = info["bounds"][5] - info["bounds"][2]
     name = "、".join(obj["name"] for obj in selected)
-    info.update(name=name, height=height, rawHeight=height, unitless=False, modelObjects=model_objects,
+    print_parts = []
+    for obj in selected:
+        start = obj["start"]
+        for part in obj["parts"]:
+            print_parts.append(dict(object=obj["id"], start=start, count=part["leaves"]))
+            start += part["leaves"]
+    info.update(name=name, height=height, rawHeight=height, unitless=False, modelObjects=model_objects, printParts=print_parts,
                 splitNeighbors=split_edge_neighbors(mesh, faces))
     project.dump(mesh / "mesh.json", info)
     stats = record.get("stats") if len(selected) == 1 else None
@@ -323,26 +333,155 @@ def prepare(src, object_id, mesh, grouping, palette):
     if len(selected) == 1:
         session.update(object=selected[0], prefix=selected[0]["prefix"], geometry=selected[0]["geometry"])
     project.dump(mesh / "session.json", session)
-    if project.fingerprint(src) != session["hash"]:
+    if project.fingerprint(source) != session["hash"]:
         project.fail("读取期间项目发生变化，请重新打开", "Project changed while loading. Reopen it")
 
 
 def project_filaments(original, source, choices):
     """Resolve chosen slots and recipe dependencies without renumbering existing paint."""
+    from gradient import (bridge_slots, chain_native_bands, chain_slot_ids, guard_slots, native_print_bands, read_chains, transition_count,
+                          remap_chain, smooth_chain, write_chains)
+    from mixing import (DEFAULT_STUDIO, catalog, chain_band_recipes, compact_chain_recipes,
+                        recipe_identity, set_recipe)
     slots = [(original, i, i) for i in range(len(original["filament_colour"]))]
     resolved, visiting = {}, set()
+    source_chains = read_chains(source)
+    owners = {s: owner for owner, chain in source_chains.items() for s in chain_slot_ids(chain)}
+    target_chains = read_chains(original)
+    reserved = {s for chain in target_chains.values() for s in chain_slot_ids(chain)}
     def signature(cfg, i):
-        return (slot_value(cfg, "filament_colour", i).upper(), slot_value(cfg, "filament_settings_id", i),
+        color = slot_value(cfg, "filament_colour", i).upper()
+        # Adding the first mixed slot materializes filament_multi_colour for every spool.
+        # An ordinary physical spool still represents its original single color.
+        colors = slot_value(cfg, "filament_multi_colour", i) or color
+        return (color, slot_value(cfg, "filament_settings_id", i),
                 slot_value(cfg, "filament_type", i), slot_value(cfg, "filament_ids", i),
-                slot_value(cfg, "filament_is_support", i, "0"), slot_value(cfg, "filament_multi_colour", i),
+                slot_value(cfg, "filament_is_support", i, "0"), colors.upper(),
                 tuple(slot_value(cfg, key, i, default) for key, default in MIX_DEFAULTS.items()))
     donors = dict(source)
     donors["filament_mixed_components"] = list(source.get("filament_mixed_components", []))
+
+    def count_mixed():
+        return sum(str(slot_value(cfg, "filament_is_mixed", i, "0")).lower() in ("true", "1")
+                   for cfg,i,_ in slots)
+
+    def append(index, mixed, donor=donors):
+        mixed_count = count_mixed()
+        if (mixed and mixed_count >= 64) or (not mixed and len(slots) - mixed_count >= 32):
+            raise ValueError("项目耗材数量已达上限 / Project filament limit reached")
+        slots.append((donor, index, None))
+        return len(slots)
+
+    owner_requests = {owners[s] for s in choices if s in owners}
+    def minimum_slots(chain):
+        if chain.get("rampVersion") in (5, 6, 7):
+            return transition_count(chain["slots"])
+        if "curves" not in chain or chain.get("rampVersion") in (3, 4):
+            return len(chain_slot_ids(dict(chain,copies=[])))
+        return len({tuple(sorted(pair)) for pair in zip(chain["slots"],chain["slots"][1:]) if pair[0] != pair[1]})
+
+    def matching_chain(owner,bases):
+        chain = source_chains[owner]
+        def identity(record, physical):
+            return recipe_identity(physical, [], dict(chain=dict(record, slots=physical, layerCoverage=False),
+                                                      perPart=record.get("perPart", False)))
+        key = identity(chain,bases)
+        extra_ids = {s for _,s in chain.get("coverage",[])} | {s for _,_,s in chain.get("midpoints",[])}
+        extra_ids.update(s for _,_,_,s in chain.get("levels",[]))
+        candidates = [record for record in target_chains.values() if identity(record,record["slots"]) == key]
+        if chain.get("layerCoverage") or extra_ids.intersection(choices):
+            candidates = [r for r in candidates if r.get("layerCoverage") or
+                          (not chain.get("layerCoverage") and r == chain)]
+        return next((r for r in candidates if r.get("layerCoverage") == chain.get("layerCoverage")),
+                    next(iter(candidates),None))
+
+    def resolve_chain(owner):
+        chain = source_chains[owner]
+        bases = [resolve(s) for s in chain["slots"]]
+        owner_requests.discard(owner)
+        candidate = matching_chain(owner,bases)
+        if candidate is None and "curves" in chain and chain.get("rampVersion") not in (3, 4, 7):
+            # Rebuild the representation for the destination's available slots.
+            old_by_target = dict(zip(bases,chain["slots"]))
+            color_for = lambda s: source["filament_colour"][old_by_target[s]-1]
+            # Reserve the minimum for all other requested gradients first.
+            free = 64-count_mixed()
+            pending = sum(minimum_slots(source_chains[k]) for k in owner_requests)
+            budget = min(free-pending,max(minimum_slots(chain),free//(len(owner_requests)+1)))
+            if chain.get("rampVersion") in (5, 6):
+                candidate = smooth_chain(dict(chain, slots=bases), budget)
+                bands = list(chain_native_bands(candidate))
+                recipes = list(chain_band_recipes(bands, color_for, catalog(DEFAULT_STUDIO), True))
+                candidate["segments"] = list(range(len(slots)+1, len(slots)+1+len(recipes)))
+            else:
+                candidate, recipes = compact_chain_recipes(dict(chain,slots=bases),len(slots)+1,color_for,
+                                                            catalog(DEFAULT_STUDIO),budget)
+            base_rows = [(source,old_by_target[parts[0]]-1,None) for parts,_,_,_ in recipes]
+            portable = expand(source,base_rows)
+            for index,recipe in enumerate(recipes):
+                set_recipe(portable,index,*recipe)
+                append(index,True,portable)
+        elif candidate is None:
+            # Portable native recipes depend on pair order, not on the
+            # destination's physical IDs. Keep their ranges and tangents.
+            subset = dict(chain)
+            subset.pop("copies",None)
+            ids = dict(zip(chain["slots"],bases))
+            for s in chain_slot_ids(subset):
+                component_ids = map(int,source["filament_mixed_components"][s-1].split(","))
+                donors["filament_mixed_components"][s-1] = ",".join(str(ids[v]) for v in component_ids)
+                ids[s] = append(s-1,True)
+            candidate = remap_chain(subset,ids)
+        reserved.update(chain_slot_ids(candidate))
+        target_chains[candidate["segments"][0]] = candidate
+        # Restore a saved helper reference by position when the target's native
+        # decomposition differs. Public paint and assignment rows use the owner.
+        cuts, _ = native_print_bands(chain)
+        target_cuts, target_ids = native_print_bands(candidate)
+        midpoints = (np.array([0., *cuts]) + np.array([*cuts, 1.])) / 2
+        indices = np.searchsorted(target_cuts, midpoints)
+        for bank in [chain["segments"], *chain.get("copies", [])]:
+            resolved.update((slot, target_ids[i]) for slot, i in zip(bank, indices))
+        if chain.get("bridgeStops"):
+            bridges = bridge_slots(candidate)
+            for stop, slot in bridge_slots(chain).items():
+                resolved[slot] = bridges.get(stop, bases[stop])
+        if chain.get("guardedSegments"):
+            guards = dict(guard_slots(candidate))
+            for i, helpers in guard_slots(chain):
+                target = guards.get(i)
+                for k, slot in enumerate(helpers[1:], 1):
+                    resolved[slot] = target[k] if target else resolved[helpers[0]]
+        target_pure = dict(candidate.get("coverage",[]))
+        for base,alias in chain.get("coverage",[]):
+            resolved[alias] = target_pure.get(resolved[base], resolved[base])
+        target_mid = {tuple(sorted((a,b))):s for a,b,s in candidate.get("midpoints",[])}
+        if candidate.get("layerCoverage"):
+            target_mid.update({tuple(sorted((a,b))):s for (a,b),s in
+                               zip(((a,b) for a,b in zip(bases,bases[1:]) if a != b),candidate["segments"])})
+        for a,b,s in chain.get("midpoints",[]):
+            pair = tuple(sorted((resolved[a],resolved[b])))
+            if pair in target_mid:
+                resolved[s] = target_mid[pair]
+        target_levels = {}
+        for a,b,step,s in candidate.get("levels",[]):
+            target_levels[a,b,step] = target_levels[b,a,8-step] = s
+        for a,b,step,s in chain.get("levels",[]):
+            level = target_levels.get((resolved[a],resolved[b],step))
+            if level is not None:
+                resolved[s] = level
+            elif s in choices:
+                raise ValueError("目标项目没有此渐变档位的可用混色槽。 / Mixed filament limit reached.")
+        resolved[owner] = target_ids[0]
+
     def resolve(slot):
         if slot in resolved:
             return resolved[slot]
         if not 1 <= slot <= len(source["filament_colour"]) or slot in visiting:
             raise ValueError("Invalid mixed filament components")
+        if slot in owners:
+            resolve_chain(owners[slot])
+            return resolved[slot]
         visiting.add(slot)
         index = slot - 1
         mixed = str(slot_value(source, "filament_is_mixed", index, "0")).lower() in ("true", "1")
@@ -351,18 +490,25 @@ def project_filaments(original, source, choices):
             donors["filament_mixed_components"][index] = ",".join(map(str, parts))
         key = signature(donors, index)
         # Prefer the identical slot for projects with visually identical spools.
-        if index < len(slots) and signature(slots[index][0], slots[index][1]) == key:
+        if slot not in reserved and index < len(slots) and signature(slots[index][0], slots[index][1]) == key:
             chosen = slot
         else:
-            chosen = next((n for n, (cfg, i, _) in enumerate(slots, 1) if signature(cfg, i) == key), None)
+            chosen = next((n for n, (cfg, i, _) in enumerate(slots, 1)
+                           if n not in reserved and signature(cfg, i) == key), None)
         if chosen is None:
-            if len(slots) >= 128:
-                raise ValueError("项目耗材数量已达上限 / Project filament limit reached")
-            slots.append((donors, index, None))
-            chosen = len(slots)
+            chosen = append(index, mixed)
         resolved[slot] = chosen
         visiting.remove(slot)
         return chosen
+    if owner_requests:
+        for slot in choices:
+            if slot not in owners:
+                resolve(slot)
+        # Recipes already present in the open project cost no new slots.
+        for owner in sorted(owner_requests):
+            bases = [resolve(s) for s in source_chains[owner]["slots"]]
+            if matching_chain(owner,bases) is not None:
+                resolve_chain(owner)
     mapping = [resolve(slot) for slot in choices]
     mixed_used = any(str(slot_value(source, "filament_is_mixed", n-1, "0")).lower() in ("true", "1") for n in choices)
     if len(slots) == len(original["filament_colour"]):
@@ -370,6 +516,8 @@ def project_filaments(original, source, choices):
             return mapping, dict(original, enable_mixed_color_sublayer="1")
         return mapping, None
     cfg = expand(original, slots)
+    if target_chains:
+        write_chains(cfg, target_chains)
     if mixed_used:
         cfg["enable_mixed_color_sublayer"] = "1"
     return mapping, cfg
@@ -460,7 +608,11 @@ def model_extruders(objects, groups, mapping):
     return updates
 
 
-def save(src, mesh, grouping, palette, request, destination):
+def save(src, mesh, grouping, palette, request, destination, *, copy=False):
+    if copy:
+        if destination.resolve() == src.resolve() or (destination.exists() and src.exists() and destination.samefile(src)):
+            project.fail("请给项目副本选择新的文件名", "Choose a new filename for the copy")
+        src = mesh / "source.3mf"
     receipt = {}
 
     def write(checked, temp):
@@ -485,10 +637,8 @@ def save(src, mesh, grouping, palette, request, destination):
                 ET.SubElement(types, "{%s}Default" % ns, Extension=ext, ContentType=mime)
         if not {"json", "bin"} <= present:
             entries["[Content_Types].xml"] = ET.tostring(types, encoding="utf-8", xml_declaration=True)
-        if config is not None:
-            entries["Metadata/project_settings.config"] = json.dumps(config, ensure_ascii=False)
         extruders = model_extruders(session["objects"], groups, mapping)
-        project.write_edited(checked, temp, mesh, paint=paint, entries=entries, extruders=extruders)
+        project.write_edited(checked, temp, mesh, paint=paint, entries=entries, extruders=extruders, paint_config=config)
     project.apply(src, mesh, request, destination, writer=write)
     project.dump(mesh / "reload.json", receipt)
 
@@ -497,7 +647,7 @@ if __name__ == "__main__":
     command, source, *args = sys.argv[1:]
     if command == "prepare":
         prepare(Path(source), args[0], *map(Path, args[1:]))
-    elif command == "save":
-        save(Path(source), *map(Path, args))
+    elif command in ("save", "save-copy"):
+        save(Path(source), *map(Path, args), copy=command == "save-copy")
     else:
         raise ValueError("Unknown object workspace command")

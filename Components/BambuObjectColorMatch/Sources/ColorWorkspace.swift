@@ -63,7 +63,9 @@ final class ColorWorkspace {
   }
   func error(_ err: Error, _ channel: String) {
     guard app.colors === self else { return }
-    send("error", ["message": err.localizedDescription, "channel": channel])
+    var payload = ["message": err.localizedDescription, "channel": channel]
+    if channel == "export", err is ProjectChangedOnDisk { payload["code"] = "projectChanged" }
+    send("error", payload)
     if err is MissingBlender { app.showDependencies?() }
   }
   private var devices = [[String: Any]]()
@@ -215,17 +217,45 @@ final class ColorWorkspace {
       }
     }
   }
-  func loadObjects(_ project: URL, ids: [String], saved: URL?, applied: Bool = false) {
+  func loadObjects(_ project: URL, ids: [String], saved: URL?, applied: Bool = false, reloading: Bool = false) {
     model = project
     followsTarget = false
-    send("selection", ["ids": ids])
-    send("reading")
+    if reloading {
+      app.saving = true
+      send("reloadingObject")
+    } else {
+      send("selection", ["ids": ids])
+      send("reading")
+    }
     app.queue.async {
       do {
         let selection = try JSONEncoder().encode(ids)
         let loaded = try self.recover(project, objectID: String(decoding: selection, as: UTF8.self))
+        var refreshedCatalog: [[String: Any]]?
+        if reloading {
+          let out = try self.app.folder()
+          try Engine(self.choice).perform(["list", loaded.mesh.appendingPathComponent("source.3mf").path, out.path])
+          let catalog = try json(out.appendingPathComponent("catalog.json")) as? [String: Any]
+          refreshedCatalog = catalog?["objects"] as? [[String: Any]]
+        }
+        let catalog = refreshedCatalog
         DispatchQueue.main.async {
           guard self.app.colors === self else { return }
+          if reloading {
+            self.app.saving = false
+            self.app.dirty = false
+            self.app.drafting = false
+            self.app.pausedDraft = false
+            self.app.lastWritten = nil
+            self.app.pendingObjectReload = nil
+            self.undoPalettes.removeAll()
+            self.send("reading")
+            if let catalog {
+              self.app.objects = catalog
+              self.send("objects", ["objects": catalog.map { $0.filter { ["id", "name", "instances", "thumbnail"].contains($0.key) } }])
+            }
+            self.send("selection", ["ids": ids])
+          }
           self.mesh = loaded.mesh
           self.groups = loaded.groups
           self.palette = loaded.palette
@@ -240,7 +270,13 @@ final class ColorWorkspace {
           message["pendingReload"] = self.app.pendingObjectReload != nil
           self.send("groups", message)
         }
-      } catch { DispatchQueue.main.async { self.error(error, "model") } }
+      } catch {
+        DispatchQueue.main.async {
+          guard self.app.colors === self else { return }
+          if reloading { self.app.saving = false }
+          self.error(error, reloading ? "objectReload" : "model")
+        }
+      }
     }
   }
 
@@ -459,6 +495,33 @@ final class ColorWorkspace {
       }
     }
   }
+  // A finer grid affects the entire print. Offer it only when saving a
+  // separate project and the current nozzle profile supplies its limits.
+  private func fineGradientOption(_ palette: URL, mapping: [Int]) -> (button: NSButton, height: Double)? {
+    guard let rows = try? json(palette.appendingPathComponent("palette.json")) as? [[String: Any]],
+          mapping.contains(where: { slot in
+            guard rows.indices.contains(slot - 1),
+                  let gradient = rows[slot - 1]["gradient"] as? [String: Any] else { return false }
+            return gradient["chain"] != nil
+          }),
+          let config = try? json(palette.appendingPathComponent("project.config")) as? [String: Any],
+          let raw = config["min_layer_height"] as? [Any],
+          let current = config["layer_height"].flatMap({ Double(String(describing: $0)) })
+    else { return nil }
+    let limits = raw.compactMap { Double(String(describing: $0)) }
+    guard limits.count == raw.count, limits.allSatisfy({ $0 > 0 && $0.isFinite }),
+          let minimum = limits.max(), current.isFinite else { return nil }
+    let height = max(0.08, minimum)
+    guard height < current else { return nil }
+    let button = NSButton(checkboxWithTitle: app.t(
+      "精细渐变（整盘层高 \(height) mm，保留首层，耗时增加）",
+      "Fine gradient (\(height) mm for the plate, same first layer, longer print)"),
+      target: nil, action: nil)
+    button.state = .off
+    button.sizeToFit()
+    return (button, height)
+  }
+
   func finish(_ msg: [String: Any], adding: Bool, openProject: Bool = false) {
     guard !app.saving, let m = mesh, let g = groups, let p = palette,
       msg["group"] as? String == g.lastPathComponent,
@@ -471,7 +534,7 @@ final class ColorWorkspace {
     ]
     if !app.importing {
       guard let source = app.project, source == model,
-            msg["projectPath"] as? String == source.standardizedFileURL.path else { return }
+            msg["projectPath"] as? String == app.projectPath else { return }
       saveObject(source, mesh: m, groups: g, palette: p, settings: settings, copy: !adding)
       return
     }
@@ -572,6 +635,10 @@ final class ColorWorkspace {
     dialog.nameFieldStringValue =
       (model?.deletingPathExtension().lastPathComponent ?? "Model")
       + app.t("-已配色.3mf", "-matched.3mf")
+    let fine = fineGradientOption(p, mapping: mapping)
+    if let fine {
+      dialog.accessoryView = fine.button
+    }
     dialog.beginSheetModal(for: app.window) { response in
       guard response == .OK, let dest = dialog.url else { return }
       if [self.model, self.paletteSource].compactMap({
@@ -582,6 +649,9 @@ final class ColorWorkspace {
             self.app.t("请选择新的文件名以保留来源项目。", "Choose a new filename to keep the source project.")),
           "export")
       } else {
+        if let fine, fine.button.state == .on {
+          settings["gradientLayerHeight"] = fine.height
+        }
         write(dest, to: nil)
       }
     }
@@ -598,7 +668,7 @@ final class ColorWorkspace {
           try JSONSerialization.data(withJSONObject: settings).write(to: request)
           let engine = try Engine(self.choice)
           func generate(_ url: URL) throws {
-            _ = try run(engine.python, [engine.scripts.appendingPathComponent("object_workspace.py").path, "save",
+            _ = try run(engine.python, [engine.scripts.appendingPathComponent("object_workspace.py").path, copy ? "save-copy" : "save",
                                          source.path, mesh.path, groups.path, palette.path, request.path, url.path])
           }
           var reloaded: StudioProject?
@@ -626,7 +696,7 @@ final class ColorWorkspace {
             self.app.lastWritten = destination
             if copy {
               self.result = destination
-              self.send("saved", ["name": destination.lastPathComponent])
+              self.send("saved", ["name": destination.path])
             } else {
               self.app.pendingObjectReload = nil
               if let confirmed {

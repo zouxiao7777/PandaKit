@@ -99,6 +99,7 @@
   color: #14604c;
 }
 
+.fp-recipe { flex-wrap:wrap; }
 .fp-recipe, .fp-recipe > span {display:inline-flex; align-items:center; gap:4px;}
 .fp-recipe {flex-wrap:wrap; font-size:12px; font-variant-numeric:tabular-nums;}
 .fp-recipe .fp-chip {width:21px; height:20px; font-size:11px;}
@@ -122,4 +123,5 @@
 .fp-object > span { display:flex; align-items:center; gap:7px; min-width:0; font-size:12px; }
 .fp-object > span:last-child { color:#52665c; font-size:11px; }
 .fp-object .fp-chip { width:23px; height:17px; font-size:10px; }
+.fp-option .fp-object > span > span:last-child { min-width:0; overflow-wrap:anywhere; }
 .fp-trigger .fp-object > span > span:last-child { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }

@@ -28,8 +28,8 @@ mkdir -p "$src"
 cd "$root"
 shopt -s nullglob
 files=(README.md README.en.md LICENSE .gitignore Info.plist build.sh Assets/PandaKit.png Sources/*.swift Scripts/package.sh Scripts/builtin-runtime.sh Scripts/signing.sh Scripts/sparkle.sh Scripts/publish-update.sh Scripts/verify-release.sh Scripts/render-app-icon.swift)
-files+=(Assets/{en,zh-Hans}.lproj/ServicesMenu.strings Installer/{build.sh,*.swift} Tests/{*.m,*.sh,*.swift} Tests/Fixtures/*.png Components/AutoSave/{*.h,*.m,LICENSE})
-files+=(Docs/screenshots/*.png Docs/screenshots/panda/*.webp Examples/Harbor-Light/* Integrations/AppKit/{README.md,PandaKitStudioMenu.mm,studio-v02.09.01.70.patch,export-patch.py} Integrations/AppKit/Tests/placement.mm)
+files+=(Assets/{en,zh-Hans}.lproj/ServicesMenu.strings Installer/{build.sh,*.swift} Tests/{*.m,*.sh,*.swift,print_sublayers.py} Tests/Fixtures/*.png Components/AutoSave/{*.h,*.m,LICENSE})
+files+=(Docs/upgrade-0.8.103.zh-CN.md Docs/screenshots/*.png Docs/screenshots/panda/*.webp Examples/Harbor-Light/* Integrations/AppKit/{README.md,PandaKitStudioMenu.mm,studio-v02.09.01.70.patch,export-patch.py} Integrations/AppKit/Tests/placement.mm)
 color=Components/BambuObjectColorMatch
 check=Components/BambuPlatePreview
 files+=("$color"/{build.sh,setup-step.sh} "$color"/Sources/*.swift "$color"/Engine/*.{py,cpp,hpp,mm,config} "$color"/Web/*.{js,css,html} "$color"/Tests/test_*.{py,js})
