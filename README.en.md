@@ -1,8 +1,8 @@
 # PandaKit
 
-[简体中文](README.md) · [Installation and updates](#install) · [Bambu Studio Services menu](#studio-services) · [macOS 0.8.68 installer](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.68/PandaKit-0.8.68-macOS-arm64.dmg) · [Windows 0.8.68 x64 installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.68/PandaKit-0.8.68-Windows-x64-Setup.exe) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
+[简体中文](README.md) · [Installation and updates](#install) · [Bambu Studio Services menu](#studio-services) · [macOS 0.8.103 installer](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.103/PandaKit-0.8.103-macOS-arm64.dmg) · [Windows 0.8.103 x64 installer](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.103/PandaKit-0.8.103-Windows-x64-Setup.exe) · [Report an issue](https://github.com/zouxiao7777/PandaKit/issues)
 
-On Windows 10 version 1809 or later, or Windows 11 x64, run the Windows installer and open PandaKit from Start. The Windows edition supports model coloring, 3MF object editing, print color checks and Studio project AutoSave. To change a print job’s slot assignment after checking it, use the Studio send dialog. The walkthrough below uses the macOS interface. [Windows installation and usage](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.68/Windows/README.md) · [Windows release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.68)
+On Windows 10 version 1809 or later, or Windows 11 x64, run the Windows installer and open PandaKit from Start. The Windows edition supports model coloring, 3MF object editing, print color checks and Studio project AutoSave. To change a print job’s slot assignment after checking it, use the Studio send dialog. The walkthrough below uses the macOS interface. [Windows installation and usage](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.103/Windows/README.md) · [Windows release notes and checksum](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.103)
 
 > 🐼 “Ever since I was little, I’ve wanted to have my photo taken in color.”
 
@@ -13,6 +13,14 @@ When I used Bambu Studio on my Mac, I wanted to click the red part of the waterm
 Follow the watermelon flesh from left to right. It’s bright red in the original texture, stays red after simplification to eight colors, and turns pink when matched to the closest single filament I have.
 
 ![The same panda in three linked views, showing the original texture, eight target colors, and five single filaments used by the suggested mapping](Docs/screenshots/panda/overview-en.webp)
+
+## What’s new in 0.8.103
+
+- Use **Guided selection** to separate fine details, exclude colors from a selection and preview a new color as you paint.
+- Start with a **two-color gradient**. Switch to **Multi-color Beta** to add more stops. Repeat a filament at neighboring heights to keep that band solid.
+- Save your current colors separately if the 3MF changes in Studio. Editing one plate now preserves shared geometry on other plates.
+
+[macOS release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.103) · [Windows release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.103) · [Upgrade guide and demos (Chinese)](Docs/upgrade-0.8.103.zh-CN.md)
 
 <a id="studio-services"></a>
 ## Open PandaKit from Bambu Studio’s Services menu
@@ -25,8 +33,8 @@ In the color editor, you can also [change just the flesh, rind, or a whole objec
 <a id="install"></a>
 ## Install, update, and choose a project
 
-1. On an **Apple silicon Mac running macOS 14 or later**, download and open the DMG. Launch **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [Download PandaKit-0.8.68-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.68/PandaKit-0.8.68-macOS-arm64.dmg) · [v0.8.68 release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.68)
-   **PandaKit 0.8.68** includes the built-in engine and selects it on fresh installations. Choose Blender during setup or switch engines under **3D rendering engine** on the home screen. Choosing Blender checks for a usable Blender 4.5+ installation and offers a dismissible setup dialog if needed.
+1. On an **Apple silicon Mac running macOS 14 or later**, download and open the DMG. Launch **PandaKit Installer** and choose **Install PandaKit**. The installer puts the app in `~/Applications/PandaKit.app` and can also update or uninstall it. [Download PandaKit-0.8.103-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.103/PandaKit-0.8.103-macOS-arm64.dmg) · [v0.8.103 release notes](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.103)
+   **PandaKit 0.8.103** includes the built-in engine and selects it on fresh installations. Choose Blender during setup or switch engines under **3D rendering engine** on the home screen. Choosing Blender checks for a usable Blender 4.5+ installation and offers a dismissible setup dialog if needed.
 
 2. This release uses ad-hoc signing and has no Apple notarization. macOS may display a developer verification warning on first launch. Accessibility lets PandaKit invoke Studio’s save command and change slot selections. Screen Recording lets it read filament cards and identify selections on the Studio canvas. Open **App permissions** in the workspace to see the two statuses separately. A red **Needs access** marks a permission to enable in macOS System Settings. Opening the permissions panel or switching back to it from System Settings checks Screen Recording access and updates the workspace. Click **Refresh** on the Screen Recording row to check again at any time. Once both are enabled, the workspace button reads **Permissions granted**. macOS may ask again after an update.
 3. **Version 0.8.44 and later** can **Check for Updates** from the lower-left corner of the workspace. Automatic download and installation are available under **Software Updates** in the app menu. **Starting with 0.8.45**, the adjacent **Source** control tries GitHub first in automatic mode, then `gh-proxy.com` and `ghproxy.net` on connection failures. You can also select a source manually. Sparkle verifies the signatures on the feed and update archive. [Stable feed](Updates/stable.xml)
@@ -66,7 +74,7 @@ Other sources include a running project, a connected printer, and the built-in P
 
 In **Object Color Match**, the project object chooser opens at half the window’s width and height. Long names wrap, and the list scrolls vertically.
 
-In **3D navigation**, the preview uses the standard arrow pointer. Clicking the model filters it just like clicking a color row in the list. A saved local color object takes priority when you click its surface. Click **All colors** inside the preview to show the full model again.
+In **3D navigation**, dots mark corresponding points in the linked views. Clicking the model filters it just like clicking a color row in the list. A saved local color object takes priority when you click its surface. Click **All colors** inside the preview to show the full model again.
 
 Choose **Pick color** at the lower left to select a global color, a connected surface, or a whole object. The face counts below come from the panda example shown in the screenshots.
 
@@ -78,22 +86,43 @@ Choose **Pick color** at the lower left to select a global color, a connected su
 
 Under **Local selection**, use the **Selection method** dropdown. The default is **By color range**. Hold **⌘** on macOS or **Ctrl** on Windows and scroll over the preview. Scrolling up increases the active value and scrolling down decreases it. The shortcut appears below the slider. **Selected regions** shows the number of connected patches in the current selection.
 
+**Show edges** is on by default. Turn it off to hide the animated outline and keep the selection fill visible.
+
+Turn on **Preview paint** to choose an existing target color, a project filament color, or a custom color. The target print color pane previews the chosen color on the current selection as you work. The original model and matched filament panes show the same selection with their usual highlight. Confirm the selection to save its target color, or cancel to discard the changes.
+
 | What you want to select | Control |
 | --- | --- |
-| Surfaces close to the original color you clicked | In **By color range**, enable **Same color only** to stay within the picked simplified color. Set **Color tolerance** from **1 (Fine)** to **100 (Broad)**. A higher value includes a wider range of colors. |
-| A broad stretch of surface, or a patch bounded by a subtle edge | In **By surface boundary**, set **Boundary sensitivity** from **1 (Strict)** to **100 (Smooth)**. Higher values cross larger color changes and folds between adjoining faces. |
-| Paint details by hand | Select **Manual brush** and drag the translucent blue sphere across the surface. The preview highlights the triangles it touches. Set its diameter to **1–500 thousandths** of the model’s bounding sphere diameter. Undo reverses one stroke. Hold Shift and paint to erase. Right-drag anywhere to orbit. |
+| Connected surfaces close to the color under the pointer | **By color range** samples the original, target or matched filament color in the pane under the main pointer. **Same color only** limits the original pane to one simplified group and the target and filament panes to the same displayed color. Set **Color tolerance** from **1 (Fine)** to **100 (Broad)**. A higher value includes a wider range of colors. |
+| A broad stretch of surface, or a patch bounded by a subtle edge | In **By surface boundary**, move **Boundary sensitivity** toward **Sharp** to stop at smaller folds or toward **Smooth** to cross larger folds. The selection grows across shared edges within this angle, including differently colored faces on the same plane. |
+| Paint details by hand | Select **Manual brush** and drag the translucent blue sphere across the surface. The preview highlights the triangles it touches. Set its diameter to **1–500 thousandths** of the model’s bounding sphere diameter. Undo reverses one stroke. Hold Shift and paint to erase. Right-drag anywhere to orbit. Enable **Find gaps** to pick small connected patches below the specified share of the brush area. |
+| Separate a narrow detail from its surroundings | Choose **Guided selection**. Mark the detail with **Include** and the sides with **Protect**. Adjust **Growth range**, then add the preview to the selection. |
 
-Left-click to add a patch, hold **⌘** on macOS or **Ctrl** on Windows and click to toggle it, or Shift-click to subtract. Toggling a patch removes its selected faces and adds its unselected faces. Switching to **3D navigation** pauses the selection while you inspect the model, apply simplification or move to the next step. Switch back to **Pick color** to resume. You can undo, redo, or reset a draft. When regions overlap, you can keep the old assignment or overwrite the shared area.
+Use **Exclude colors** to skip original colors you select from the list or sample on the model. Clearing the exclusions keeps the current selection. Double-click a saved region name or click its pencil to rename it. The 3MF stores the name.
+
+Left-click to add a patch, hold **⌘** on macOS or **Ctrl** on Windows and click to toggle it, or Shift-click to subtract. Toggling a patch removes its selected faces and adds its unselected faces. Switching to **3D navigation** pauses the selection while you inspect the model, apply simplification or move to the next step. Switch back to **Pick color** to resume. You can undo, redo, or reset a draft. When regions overlap, save only the unshared area or move the overlap into the new region or the region being edited.
 
 ![Outline of the local selection in the original panda example](Docs/screenshots/panda/local-en.webp)
 
-The list has a **Color matching** heading at the same level as **Simplify colors**. Choose **Select color objects** in the heading row to merge several rows, or **All colors** to clear a filter. Rows can also be locked or deleted. PandaKit asks before assigning a filament to a whole object with existing surface paint. **Undo object change** and **Redo object change** in the footer share one history across simplification and matching.
+The list has a **Color matching** heading at the same level as **Simplify colors**. Choose **Select color objects** in the heading row to start with the currently selected eligible row checked. Check more rows, then use the region name, target color, and filament shown under **Use color** to identify the object to keep. Click the blank space below the color rows or choose **All colors** to clear a filter. Rows can also be locked or deleted. PandaKit asks before assigning a filament to a whole object with existing surface paint. **Undo object change** and **Redo object change** in the footer share one history across simplification and matching.
 
 <a id="mix"></a>
 ## Mix a color and export an editable 3MF
 
 Turning on **Enable color mixing** gives you a choice. Enable it alone to keep your assignments and select or create blends manually, or run automatic matching once with blended filaments included. **Use official mixing kit** adds any missing colors from the five PLA Palette bases. If mixing was off, you get the same choice.
+
+To vary a color object along its print height, open its filament menu and choose **Add gradient mixed filament**. Pick two compatible bases, set the bottom and top ratios, and add points to shape the transition. Choose **Each part independently** to span the full gradient on parts of different heights. **Create and assign** immediately updates the model in the matched-filament pane. The exported 3MF carries the editable gradient recipe into Bambu Studio for slicing.
+
+New recipes start in **Two colors** mode. Drag an endpoint horizontally to adjust the color ratio or an interior point vertically to change its height. For three or more stops, switch to **Multi-color Beta**. Multi-color gradients are experimental. Results may vary due to limitations in Bambu Studio’s slicing algorithm. Try this mode as needed. Existing multi-color recipes retain every stop. In this mode, drag either endpoint horizontally to change the starting or ending ratio for that interval. The interval heights and number of points stay the same. Set each interval independently. Click the curve to add a point. Assign the same filament to consecutive stops for a solid interval.
+
+Choose **Add color** for more stops. Height runs from 0 at the bottom to 100 at the top. Hover over the color bar and drag a handle to move a boundary, or choose **Space evenly**. Drag a color row to reorder the filaments while keeping heights and interval curves in place. Click an interval button or the full color bar to select an interval. The vertical bar beside the curve previews that interval. Under **Height range**, choose the whole object or each part independently.
+
+Two-color gradients use Studio’s native gradient. For multi-color gradients, PandaKit samples the curve at each layer, selects a fixed mix of the two neighboring filaments and carries the rounding error to the next layer. Each interval starts fresh. When enough mix slots are available, full exports use 6.25 percentage point steps between 12.5% and 87.5%. This keeps the configured layer height.
+
+Both ends default to solid colors. Repeat the blue stop in red → blue → gold to extend the solid blue interval. Choose **Solid ends** to restore pure endpoints while keeping the interior points of the selected interval. **Reset gradient** restores the entire curve. Manually set mixed endpoints keep their ratios. In two-color mode, interior points are limited to 10% through 90%. Short intervals, sloping surfaces and high-contrast colors can still show stripes.
+
+On Mac, after assigning a multi-stop gradient in Import and Match, choose **Save 3MF**. If the print profile supports a finer layer height, the save dialog offers **Fine gradient**. It recalculates the transitions at the displayed height for the whole plate, keeping the original first layer. Print time and filament changes may increase. This option is off by default. Adding a model to an existing project preserves its layer height.
+
+To update an older recipe, open **Edit gradient recipe** in PandaKit, choose **Save and match**, then save a new 3MF. Studio shows a representative color for each mix in Prepare. After slicing, choose Filament in Preview to inspect the actual toolpaths. Export and slice again after changing model size or layer height.
 
 Select the red flesh and open **Edit recipe**. Choose the bases from the numbered color swatches. Drag the slider for two filaments or drag the point toward a base in the triangle for three. The percentages add up to 100%. One recipe for this project was **45% yellow (filament 5), 15% white (8), and 40% magenta (10)**, shown as coral (`#D76E4C`). Click **Create and assign** to apply it to the selected color object.
 
@@ -108,6 +137,8 @@ OBJ coordinates have no inherent length unit. Check **Model height** at the bott
 2. Open the panda’s demo 3MF. The editor starts at filament matching with the saved assembly (`组合体`) and its existing surface paint. You can also return to simplification. In this example we changed the surfaces assigned to **filament 4, pink**, to **filament 6, red PLA Sparkle**. The preview isolates the small pink area by the panda’s mouth. [See the edited area](Docs/screenshots/panda/edited-en.webp)
 3. Choose **Save project copy** to keep both versions. To update the source, save any pending Studio edits first, then choose **Save to project**. PandaKit keeps a backup alongside the source on write-back. For a project bound to an open Studio window, PandaKit loads the saved colors in that same window. You can then slice it again. On macOS, allow Accessibility access and keep the file in Studio’s Recent Projects menu. If the file was saved and the window refresh was interrupted, choose **Retry in original window**. Reopening the copy in this example confirmed that the edited row now uses filament 6.
 
+If the project changes in Studio, use **Save current colors as…** to keep an editable copy before you choose **Reload project**.
+
 ![Reopened Studio assembly in the object editor, with its saved surface paint and existing project filament assignments](Docs/screenshots/panda/existing-en.webp)
 
 <a id="check"></a>
@@ -115,7 +146,7 @@ OBJ coordinates have no inherent length unit. Check **Model height** at the bott
 
 1. In Studio, choose **Slice plate**, then **Print plate**. With the required permissions enabled, **Check colors** appears above the model thumbnail the first time the send dialog opens. Click it, or open **Print Color Check** from the PandaKit workspace. The left pane draws the exterior toolpaths in project colors. After reading the send dialog, the right pane uses the slot colors selected for that task.
 2. In Bambu Studio 2.9.1.70, the send dialog for plate 1 of the panda project estimated **9 h 59 min**. PandaKit read **618 layers and a height of 123.60 mm** from the matching slice and **eight filament cards** from the dialog. Look at the rind and ears below. Green project filament 3 maps to **slot 3**, registered as orange. Black project filament 7 maps to **slot 6**, registered as dark blue. The right pane shows those registered colors.
-3. Leave the send dialog open and click **Read filaments**. In either **3D navigation** or **Inspect color**, move the pointer over the watermelon flesh in the left pane. The system arrow stays on the left and a dot marks the same spot on the right. Move to the right pane and they swap sides. The dot disappears over the controls or outside the preview. In **Inspect color**, click the model to identify its project filament and AMS slot.
+3. Leave the send dialog open and click **Read filaments**. Move over a surface to locate it in both views. Right-drag to orbit around that point, Shift + right-drag to pan, and scroll to zoom. In **Inspect color**, click a surface to identify its project filament and AMS slot.
 4. Click a filament card to isolate its surfaces in both panes. Click **All colors** to restore the full model. A blue badge flags a color difference. Hover for the filament name, color code, and remaining level. If you open a slice on its own, the right pane waits for slot data. [Offline slice of the same project](Docs/screenshots/panda/slice-en.webp)
 
 ![The v0.8.47 preview shows a dot in the right pane at the pointer’s position in the left pane, with the project filament and its assigned slot below](Docs/screenshots/panda/pointer-en.webp)

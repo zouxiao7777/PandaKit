@@ -27,7 +27,7 @@ const messages = {
   chooseSlot: ['尚未分配槽位，请核对并手动选择耗材。', 'No slot is assigned. Check and select a filament manually.'],
   unreadableAssignments: ['耗材 {ids} 的槽号待核对。点该卡下方的更改按钮可手动选择耗材。','Check the slot for filament {ids}. Use the edit button below the card to choose a filament.'],
   optionChanged: ['耗材信息已变化，请重新选择。','The filament has changed. Select a slot again.'],
-  modeShortcut: ['轻按 {key} 切换','Tap {key} to switch'],
+  modeShortcut: ['按 Tab 切换','Press Tab to switch'],
   appName: ['打印配色核对', 'Print Color Check'],
   language: ['界面语言', 'Interface language'],
   pendingJobs: ['待打印任务', 'Pending print jobs'],
@@ -59,7 +59,7 @@ const messages = {
   start: ['在 Bambu Studio 中完成切片，再点「刷新」。', 'Slice a plate in Bambu Studio, then click Refresh.'],
   readInstructions: ['正在等待读取此盘的耗材槽位。', 'Waiting for the filament assignments for this plate.'],
   noPlate: ['这份切片没有可确认的盘面原图。', 'No plate image is available for this slice.'],
-  orbitHint: ['点模型查看该位置的耗材 · 点下方耗材突出其区域 · 拖动旋转 · 滚轮缩放 · 触控板双指平移，捏合缩放 · Shift 拖动平移', 'Click the model to identify a filament or a swatch to highlight its area. Drag to orbit, use the wheel to zoom, or Shift-drag to pan. On a trackpad, slide two fingers to pan or pinch to zoom.'],
+  orbitHint: ['右键拖动或双指滑动，绕光标下的切片表面点旋转。Shift + 右键拖动、中键拖动或 Shift + 双指滑动平移。滚轮或捏合缩放。', 'Right-drag or slide two fingers to orbit around the surface under the pointer. Shift + right-drag, middle-drag, or Shift + two fingers to pan. Scroll the wheel or pinch to zoom.'],
   photoHint: ['项目盘面原图 · 双指或拖动平移，捏合缩放', 'Original plate image · Scroll or drag to pan and pinch to zoom'],
   checkingMismatch: ['{slots} 的项目配色与所选耗材配色差异较明显。', 'The project and selected filament colors differ for {slots}.'],
   slotsRead: ['已读槽位颜色', 'Slot colors verified'],
@@ -116,5 +116,6 @@ function localizeControls() {
   }
   document.querySelector('#browseMode span').textContent = t('browse');
   document.getElementById('pickLabel').textContent = t('inspect');
-  document.getElementById('pickShortcut').textContent = t('modeShortcut', {key: modeShortcut.keyLabel});
+  document.getElementById('pickShortcut').textContent = t('modeShortcut');
+  previewModes.title = t('orbitHint');
 }

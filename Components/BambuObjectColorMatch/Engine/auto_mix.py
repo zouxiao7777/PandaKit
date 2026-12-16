@@ -4,8 +4,7 @@ import shutil
 import numpy as np
 
 from match import palette, read_json, write_json
-from mix_config import expand, slot_value
-from mixing import RecipeSearch, add_kit, catalog, check, delta_e, lab, predictions, set_recipe
+from mixing import RecipePlan, RecipeSearch, add_kit, catalog, delta_e, lab, manual_recipe, recipe_weights
 
 
 def palette_items(config, out, studio, old_rows, remap):
@@ -19,10 +18,6 @@ def palette_items(config, out, studio, old_rows, remap):
             if key in old:
                 new[key] = old[key]
     return items
-
-
-def recipe_identity(slots, ratios):
-    return tuple(sorted(zip(slots, ratios)))
 
 
 def match_objects(source, out, studio, current, current_rows, req):
@@ -44,43 +39,36 @@ def match_objects(source, out, studio, current, current_rows, req):
     rows = palette_items(base, out, studio, baseline_rows, remap) if expanded else baseline_rows
     allowed = req["enabled"]
     rematch = req.get("rematch", not (req.get("kit") or req.get("manual") or physical))
-    table = catalog(studio) if allowed and (rematch or req.get("manual")) else {}
+    table = catalog(studio)
     scope = "palette" if req.get("scope") == "palette" else "all"
     search = RecipeSearch(rows, table, scope) if allowed and rematch else None
     targets = req["targets"]
     goals = lab([target["hex"] for target in targets])
-    slots = [row["id"] for row in rows if not row["support"] and (allowed or not row["mixed"])]
+    slots = [row["id"] for row in rows if not row["support"] and not row.get("gradient") and (allowed or not row["mixed"])]
     slots.sort(key=lambda s: rows[s-1]["mixed"])  # Physical wins equal distances.
     slot_labs = lab([rows[s-1]["hex"] for s in slots]) if slots else None
-    capacity = min(64 - sum(r["mixed"] for r in rows), 96 - len(rows))
-    virtual = []
-    known = {}
-    for row in rows:
-        if not row["mixed"] or str(slot_value(base, "filament_mixed_gradient", row["id"]-1, "0")).lower() in ("1", "true"):
-            continue
-        try:
-            parts = [int(v) for v in row["components"].split(",")]
-            weights = [round(100*float(v), 4) for v in row["ratios"].split(",")]
-        except (KeyError, ValueError):
-            continue
-        known.setdefault(recipe_identity(parts, weights), row["id"])
-
-    def assign_recipe(parts, weights, color):
-        key = recipe_identity(parts, weights)
-        if key not in known:
-            if len(virtual) >= capacity:
-                return None
-            virtual.append((parts, weights, color))
-            known[key] = len(rows) + len(virtual)
-        return known[key]
+    plan = RecipePlan(rows, table)
 
     def keep_slot(old):
+        row = current_rows[old-1]
+        if row.get("gradientOwner"):
+            return keep_slot(row["gradientOwner"])
         if old in remap:
             return remap[old]
-        row = current_rows[old-1]
-        parts = [remap[int(v)] for v in row["components"].split(",")]
-        weights = [round(100*float(v)) for v in row["ratios"].split(",")]
-        slot = assign_recipe(parts, weights, row["hex"])
+        gradient = row.get("gradient")
+        budget = None
+        if gradient and "chain" in gradient:
+            chain = gradient["chain"]
+            if chain.get("layerCoverage") or chain.get("rampVersion") in (5, 6):
+                from gradient import chain_slot_ids
+                budget = len(chain_slot_ids(chain))
+            parts = [remap[s] for s in chain["slots"]]
+            gradient = dict(gradient, chain=dict(chain, slots=parts, segments=[]))
+            weights = []
+        else:
+            parts = [remap[int(v)] for v in row["components"].split(",")]
+            weights = recipe_weights(row["ratios"], len(parts))
+        slot = plan.assign(parts, weights, row["hex"], gradient, budget=budget)
         if slot is None:
             raise ValueError("项目已达混色数量上限。 / Mixed filament limit reached.")
         return slot
@@ -99,11 +87,31 @@ def match_objects(source, out, studio, current, current_rows, req):
         locked[physical["index"]] = True
     if manual and allowed:
         i = manual["index"]
+        if (not isinstance(manual["slots"], list)
+                or any(type(s) is not int or s not in remap for s in manual["slots"])):
+            raise ValueError("请选择项目中的基料。 / Choose existing base filaments.")
         parts = [remap[s] for s in manual["slots"]]
         weights = manual["ratios"]
-        check(parts, weights, rows)
-        (color, _), = predictions([(parts, weights)], rows, table)
-        mapping[i] = assign_recipe(parts, weights, color)
+        color, _, gradient = manual_recipe(manual, parts, rows, table)
+        mapping[i] = plan.assign(parts, weights, color, gradient)
+        old = manual.get("replaceChain")
+        if (mapping[i] != old and not rematch and saved_base.is_file()
+                and type(old) is int and size < old <= len(current_rows)
+                and (current_rows[old-1].get("gradient") or {}).get("chain")):
+            previous = current_rows[old-1]["gradient"]["chain"]
+            from gradient import chain_slot_ids
+            owned = set(chain_slot_ids(previous))
+            in_use = any(target.get("pinned", target.get("keep")) in owned
+                         for j,target in enumerate(targets) if j != i)
+            if not in_use:
+                # The source workspace remains an undo snapshot. Only replace a
+                # chain explicitly edited here, created after the immutable
+                # project palette, and no longer used by any other target.
+                plan = RecipePlan(rows, table)
+                for row in current_rows[size:]:
+                    if row["id"] not in owned:
+                        keep_slot(row["id"])
+                mapping[i] = plan.assign(parts, weights, color, gradient)
         if mapping[i] is None:
             raise ValueError("项目已达混色数量上限。 / Mixed filament limit reached.")
         locked[i] = True
@@ -128,25 +136,22 @@ def match_objects(source, out, studio, current, current_rows, req):
             continue
         recipe = search.closest(goals[i])
         if recipe and recipe[4] < distances[best] - 1e-10:
-            new = assign_recipe(*recipe[:3])
+            new = plan.assign(*recipe[:3])
             if new is None:
                 deferred.append(i)
             else:
                 mapping[i] = new
     # At the slot limit, already awarded recipes are still usable by smaller areas.
-    if deferred and virtual:
-        pool = np.vstack([slot_labs, lab([v[2] for v in virtual])])
-        available = slots + list(range(len(rows)+1, len(rows)+len(virtual)+1))
+    fixed = [(len(rows)+i, v[2]) for i, v in enumerate(plan.virtual, 1) if v[3] is None]
+    if deferred and fixed:
+        pool = np.vstack([slot_labs, lab([color for _, color in fixed])])
+        available = slots + [slot for slot, _ in fixed]
         for i in deferred:
             mapping[i] = available[int(np.argmin(delta_e(goals[i], pool)))]
 
     config = base
-    if virtual:
-        donors = [(base, i, i) for i in range(len(rows))]
-        donors.extend((base, parts[0]-1, None) for parts, _, _ in virtual)
-        config = expand(base, donors)
-        for i, (parts, weights, color) in enumerate(virtual, len(rows)):
-            set_recipe(config, i, parts, weights, color)
+    if plan.virtual:
+        config = plan.config(base)
     elif any(s and rows[s-1]["mixed"] for s in mapping):
         config = dict(base, enable_mixed_color_sublayer="1")
     derived = config != base

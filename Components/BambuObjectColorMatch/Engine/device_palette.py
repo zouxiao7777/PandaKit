@@ -126,16 +126,57 @@ def remap_to_project(source, target, request):
     """Paint IDs refer to project positions, which can differ from physical tray order."""
     src, dst = (json.loads((d / "project.config").read_bytes()) for d in (source, target))
     def slots(cfg):
-        count = len(cfg["filament_colour"])
-        return [(cfg["filament_colour"][i][:7].upper(), cfg["filament_settings_id"][i],
-                 str(cfg.get("filament_is_support", ["0"] * count)[i]),
-                 str(cfg.get("filament_is_mixed", ["0"] * count)[i]) if i < len(cfg.get("filament_is_mixed", [])) else "0")
-                for i in range(count)]
+        from gradient import read_chains, read_gradient
+        from mixing import recipe_identity, recipe_weights
+        def at(key, i, default=""):
+            values = cfg.get(key, [])
+            return values[i] if i < len(values) else default
+        physical = [(color[:7].upper(), at("filament_settings_id", i),
+                     str(at("filament_is_support", i, "0")).lower() in ("1", "true"))
+                    for i, color in enumerate(cfg["filament_colour"])]
+        chains = read_chains(cfg)
+        segments = {}
+        for owner, chain in chains.items():
+            bases = [physical[s-1] for s in chain["slots"]]
+            key = recipe_identity(bases, [], dict(chain=dict(chain, slots=bases, layerCoverage=False), perPart=chain.get("perPart", False)))
+            if chain.get("layerCoverage"):
+                pairs = zip(chain["slots"], chain["slots"][1:])
+                for (a,b),s in zip((p for p in pairs if p[0] != p[1]), chain["segments"]):
+                    segments[s] = (key,"half",tuple(sorted((physical[a-1],physical[b-1]))))
+            else:
+                for bank in [chain["segments"], *chain.get("copies", [])]:
+                    segments.update({s:(key,"band",i) for i,s in enumerate(bank)})
+            for base,alias in chain.get("coverage",[]):
+                segments[alias] = (key,"pure",physical[base-1])
+            for a,b,s in chain.get("midpoints",[]):
+                segments[s] = (key,"half",tuple(sorted((physical[a-1],physical[b-1]))))
+            for a,b,step,s in chain.get("levels",[]):
+                parts = tuple(sorted(((physical[a-1],8-step),(physical[b-1],step))))
+                segments[s] = (key,"level",parts)
+            segments[owner] = (key,"owner")
+        result = []
+        for i, identity in enumerate(physical):
+            if i+1 in segments:
+                result.append(segments[i+1])
+                continue
+            if str(at("filament_is_mixed", i, "0")).lower() not in ("1", "true"):
+                result.append(identity)
+                continue
+            try:
+                ids = [int(v) for v in at("filament_mixed_components", i).split(",")]
+                ratios = recipe_weights(at("filament_mixed_sublayer_ratios", i), len(ids))
+                if not all(1 <= s <= len(physical) for s in ids):
+                    raise ValueError
+                bases = [physical[s-1] for s in ids]
+                result.append((identity, recipe_identity(bases, ratios, read_gradient(cfg, i))))
+            except ValueError:
+                result.append(None)
+        return result
     origin, destination = slots(src), slots(dst)
     settings = json.loads(request.read_bytes())
     mapped = []
     for slot in settings["mapping"]:
-        if not 1 <= slot <= len(origin) or origin[slot-1] not in destination:
+        if not 1 <= slot <= len(origin) or origin[slot-1] is None or origin[slot-1] not in destination:
             raise ValueError("目标项目缺少所选设备耗材。请在 Studio 同步耗材后刷新。 / Sync the selected filaments to the project in Studio and refresh.")
         mapped.append(slot if slot <= len(destination) and destination[slot-1] == origin[slot-1]
                       else destination.index(origin[slot-1]) + 1)

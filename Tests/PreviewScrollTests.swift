@@ -75,11 +75,11 @@ private final class PreviewScrollInput: NSEvent {
       precondition(loaded)
       if !isMesh {
         _ = try await web.evaluateJavaScript(
-          "pathOK=true;viewer.radius=10;viewer.draw=()=>{};document.querySelector('#stage').style.cssText='position:fixed;inset:0;z-index:999';document.querySelector('#actions').hidden=true;void 0"
+          "pathOK=true;show();document.querySelector('#stage').style.cssText='position:fixed;inset:0;z-index:999';document.querySelector('#actions').hidden=true;void 0"
         )
       }
       let object = isMesh ? "subject" : "viewer"
-      let query = "[NAME.zoom,...NAME.pan]".replacingOccurrences(of: "NAME", with: object)
+      let query = "[NAME.zoom,...NAME.pan,NAME.az,NAME.el]".replacingOccurrences(of: "NAME", with: object)
       func state() async throws -> [Double] { try await web.evaluateJavaScript(query) as! [Double] }
       let e = PreviewScrollInput()
       let start = try await state()
@@ -91,17 +91,17 @@ private final class PreviewScrollInput: NSEvent {
       window.onPreviewScroll!(e)
       let track = try await state()
       precondition(
-        track[0] == wheel[0] && track[2] != wheel[2], "two-finger vertical scroll must pan")
+        track[0] == wheel[0] && track[4] != wheel[4], "two-finger vertical scroll must orbit")
       e.scrollPhase = []
       e.momentum = .changed
       window.onPreviewScroll!(e)
       let coast = try await state()
-      precondition(coast[0] == track[0] && coast[2] != track[2], "momentum must pan")
+      precondition(coast[0] == track[0] && coast[4] != track[4], "momentum must orbit")
       e.momentum = []
       window.onPreviewScroll!(e)
       let smooth = try await state()
       precondition(smooth[0] > coast[0], "phase-less high-resolution wheel must zoom")
-      let target = isMesh ? "document.querySelector('canvas')" : "stage"
+      let target = "document.querySelector('canvas')"
       _ = try await web.evaluateJavaScript(
         "for(const [type,scale] of [['gesturestart',1],['gesturechange',1.2],['gestureend',1.2]]){const ev=new Event(type,{bubbles:true,cancelable:true});Object.assign(ev,{scale,clientX:200,clientY:200});"
           + target + ".dispatchEvent(ev)};void 0")
@@ -109,7 +109,7 @@ private final class PreviewScrollInput: NSEvent {
       precondition(abs(pinch[0] / smooth[0] - 1.2) < 0.00001, "pinch must zoom once")
       print(
         "PASS", isMesh ? "Color editor" : "Print Color Check",
-        "mouse wheel, precise wheel, trackpad pan, momentum and pinch")
+        "mouse wheel, precise wheel, trackpad orbit, momentum and pinch")
       window.orderOut(nil)
     }
   }

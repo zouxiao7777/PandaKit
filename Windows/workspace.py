@@ -170,8 +170,8 @@ class ColorSession:
         return [("palette", slots), ("mesh", dict(id=mesh.name, info=project.load(mesh / "mesh.json"))),
                 ("groups", self.groups_message(kind in ("object", "restore")))]
 
-    def catalog(self):
-        with ZipFile(self.source) as archive:
+    def catalog(self, source=None):
+        with ZipFile(source or self.source) as archive:
             objs, _ = project.chooser_catalog(archive)
         return [{k: o[k] for k in ("name", "id", "instances", "thumbnail") if k in o} for o in objs]
 
@@ -185,13 +185,13 @@ class ColorSession:
             data["id"] = out.name
         return out, dict(data, token=msg["token"])
 
-    def save(self, dest, msg, edit):
+    def save(self, dest, msg, edit, *, copy=False):
         if msg["palette"] != self.palette.name or msg["group"] != self.groups.name:
             raise ValueError("配色已变动，请重试 / Selection changed. Try again.")
         req = folder(self.root) / "request.json"
         project.dump(req, msg)
         if edit:
-            object_workspace.save(self.source, self.mesh, self.groups, self.palette, req, dest)
+            object_workspace.save(self.source, self.mesh, self.groups, self.palette, req, dest, copy=copy)
         else:
             match.export(self.mesh, self.groups, self.palette, req, dest)
 

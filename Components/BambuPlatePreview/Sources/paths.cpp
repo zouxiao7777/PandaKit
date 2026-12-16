@@ -81,7 +81,11 @@ public:
             if (begins(s,"; FEATURE: ")) visible=exterior(s.substr(11));
             else if (begins(s,";TYPE:")) visible=exterior(s.substr(6));
             else if (begins(s,"; LINE_WIDTH: ")) width=std::clamp(std::atof(s.c_str()+14),.03,5.);
-            else if (begins(s,"; LAYER_HEIGHT: ")) height=std::clamp(std::atof(s.c_str()+16),.015,3.);
+            else if (begins(s,"; LAYER_HEIGHT: ")) {
+                // Studio emits sublayers much thinner than ordinary extrusion layers at gradient stops.
+                const double h = std::atof(s.c_str()+16);
+                if (std::isfinite(h) && h > 0) height = std::min(h,3.);
+            }
             else if (s=="; CP TOOLCHANGE START") toolchange=true;
             else if (s=="; CP TOOLCHANGE END") toolchange=false;
             else if (s=="; WIPE_START") wipe=true;

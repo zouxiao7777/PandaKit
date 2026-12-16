@@ -72,6 +72,12 @@ def expand(cfg, slots):
     """slots contains (donor config, zero-based donor index, original index or None)."""
     size = len(cfg["filament_colour"])
     result = cfg.copy()
+    from gradient import chain_slot_ids, read_chains, remap_chain, write_chains
+    chains = read_chains(cfg)
+    if chains:
+        ids = {old+1: i for i, (_, _, old) in enumerate(slots, 1) if old is not None}
+        write_chains(result, {ids[owner]: remap_chain(chain, ids) for owner, chain in chains.items()
+                              if all(s in ids for s in chain["slots"] + chain_slot_ids(chain))})
     owners = {id(src): [int(v)-1 for v in src.get("filament_self_index", [])] for src, _, _ in slots}
     for key in PER_SLOT | VARIANT | MIX_DEFAULTS.keys():
         if not isinstance(cfg.get(key), list) and key not in MIX_DEFAULTS:

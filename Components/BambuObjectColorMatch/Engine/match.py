@@ -497,7 +497,7 @@ def palette(src, out, studio=None):
     from filament_names import add_project_names
     add_project_names(rows, cfg, studio)
     from mixing import annotate
-    annotate(rows, cfg)
+    annotate(rows, cfg, studio)
     (out / "project.config").write_bytes(data)
     write_json(out / "palette.json", rows)
 
@@ -548,6 +548,8 @@ def restore(project, mesh, grouping):
             (grouping / "target.bin").write_bytes(data)
         else:
             (grouping / "target.bin").unlink(missing_ok=True)
+        from gradient_paint import PaintReader
+        reader = PaintReader(json.loads(archive.read("Metadata/project_settings.config")))
         codes = [paint_code(i) for i in record["mapping"]]
         total = len(labels)
         ranges = model_objects(record, total)
@@ -589,7 +591,7 @@ def restore(project, mesh, grouping):
                     if len(points) == 16384:
                         flush_points()
                 elif active and tag == "triangle":
-                    paint = a.get("paint_color")
+                    paint = reader.logical(a.get("paint_color"), a.get("pkpaint:source"), part_slots[part_id])
                     if paint in (None, "", "0"):
                         paint = default_paint
                     if count[1] >= total or paint != codes[labels[count[1]]]:
@@ -678,11 +680,17 @@ def check_target(palette_dir, target, request, studio=None):
         recipe = tuple((k, at(k)) for k in sorted(cfg) if k.startswith("filament_mixed_")) if mixed else ()
         return (colors[slot-1].upper(), at("filament_settings_id"), at("filament_type"), support, mixed, recipe)
 
+    from gradient import chain_slot_ids, read_chains
+    source_chains, target_chains = read_chains(source), read_chains(current)
     pending = set(read_json(request)["mapping"])
     checked = set()
     while pending:
         slot = pending.pop()
         checked.add(slot)
+        if source_chains.get(slot) != target_chains.get(slot):
+            raise ValueError(f"目标项目中的 {slot} 号多色渐变与预览不同。 / Sequential gradient {slot} differs in the destination project.")
+        if slot in source_chains:
+            pending.update(i for i in chain_slot_ids(source_chains[slot]) if i not in checked)
         expected = signature(source, slot)
         if expected is None or signature(current, slot) != expected:
             raise ValueError(f"当前项目的 {slot} 号耗材与预览不同，请在耗材来源中选择目标项目并重新核对。 / Filament {slot} differs. Choose the destination project’s palette and review the mapping.")
@@ -710,7 +718,7 @@ def edited_colors(mesh, grouping, setting, palette_size):
     return groups, labels, base, choices, target
 
 
-def write_part(xml, part_id, obj, vertices, faces, owners, paint, center, scale, material=""):
+def write_part(xml, part_id, obj, vertices, faces, owners, paint, center, scale, material="", gradients=None):
     start = obj["start"]
     end = start + obj["count"]
     if len(faces) != obj["count"]:
@@ -728,8 +736,15 @@ def write_part(xml, part_id, obj, vertices, faces, owners, paint, center, scale,
     for offset in range(0, len(triangles), 16000):
         rows = triangles[offset:offset + 16000].tolist()
         ids = owners[start + offset:start + offset + len(rows)].tolist()
-        xml.write("".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"{paint[col]}/>\n'
-                          for (a, b, c), col in zip(rows, ids)).encode())
+        attributes = [paint[col] for col in ids]
+        if gradients is not None:
+            from gradient_paint import annotation
+            for i, code in enumerate(gradients[start+offset:start+offset+len(rows)]):
+                if code is not None:
+                    old = attributes[i].split('"')[1] if attributes[i] else "0"
+                    attributes[i] = f' paint_color="{code}"' + annotation(old, code).decode()
+        xml.write("".join(f'<triangle v1="{a}" v2="{b}" v3="{c}"{attr}/>\n'
+                          for (a, b, c), attr in zip(rows, attributes)).encode())
     xml.write(b"</triangles></mesh></object>")
 
 
@@ -747,6 +762,22 @@ def studio_color_group(palette):
         colors.append(f'<m:color color="{rgb}{alpha}"/>')
         occurrences[rgb] = duplicate + 1
     return "".join(colors)
+
+
+def gradient_print_config(config, setting, choices, model_only):
+    """Only a standalone, explicitly selected fine export may change the layer grid."""
+    if model_only or "gradientLayerHeight" not in setting:
+        return config
+    from gradient import paint_recipes
+    if not set(choices).intersection(paint_recipes(config)):
+        return config
+    height = setting["gradientLayerHeight"]
+    minima = config.get("min_layer_height", [])
+    if (type(height) not in (int, float) or not isinstance(minima, list) or not minima
+            or not 0 < height < float(config["layer_height"])
+            or not all(0 < float(limit) <= height for limit in minima)):
+        raise ValueError("精细渐变层高与当前打印配置不匹配。 / Invalid fine gradient layer height.")
+    return dict(config, layer_height=str(height))
 
 
 def export(mesh, grouping, palette_dir, request, dest, model_only=False):
@@ -768,6 +799,13 @@ def export(mesh, grouping, palette_dir, request, dest, model_only=False):
     bed_mid = (bed.min(0) + bed.max(0)) * 0.5
     name = meta["name"]
     objects = model_objects(meta, len(f))
+    from gradient_paint import compile_paint
+    print_config = gradient_print_config(config, setting, choices, model_only)
+    compiled, gradients = compile_paint(print_config, v, f, np.asarray(choices, dtype="u1")[labels],
+                                        [dict(start=0, count=len(f), parts=objects)], scale=scale, bed_z=low[2],
+                                        expand_palette=not model_only)
+    if model_only and compiled is not config:
+        raise ValueError("目标项目缺少逐层渐变所需的耗材配方。请导出完整 3MF 并在 Studio 打开。 / The target lacks the filaments required by this gradient. Export the full project 3MF and open it in Studio.")
     model_rows = {g["modelObject"]: row for row, g in enumerate(groups) if "modelObject" in g}
     def part_slot(obj):
         if obj["id"] in model_rows:
@@ -849,7 +887,7 @@ def export(mesh, grouping, palette_dir, request, dest, model_only=False):
                     xml.write((prefix + f'<resources><m:colorgroup id="{assembly_id}">{colors}</m:colorgroup>').encode())
                     for n, source in enumerate(objects, 1):
                         material = f' pid="{assembly_id}" pindex="{part_slot(source) - 1}"'
-                        write_part(xml, n, source, v, f, labels, part_paint(source), center, scale, material)
+                        write_part(xml, n, source, v, f, labels, part_paint(source), center, scale, material, gradients)
                     items = "".join(f'<item objectid="{n}"/>' for n in range(1, len(objects) + 1))
                     xml.write(f'</resources><build>{items}</build></model>'.encode())
             else:
@@ -858,7 +896,7 @@ def export(mesh, grouping, palette_dir, request, dest, model_only=False):
                 for n, (source, path) in enumerate(zip(objects, parts), 1):
                     with z.open(path, "w", force_zip64=True) as xml:
                         xml.write((prefix + meta_xml + '<resources>').encode())
-                        write_part(xml, n, source, v, f, labels, part_paint(source), center, scale)
+                        write_part(xml, n, source, v, f, labels, part_paint(source), center, scale, gradients=gradients)
                         xml.write(b"</resources><build/></model>")
             if not model_only:
                 z.writestr(
@@ -867,7 +905,8 @@ def export(mesh, grouping, palette_dir, request, dest, model_only=False):
                 )
                 z.writestr(
                     "Metadata/project_settings.config",
-                    (palette_dir / "project.config").read_bytes(),
+                    (palette_dir / "project.config").read_bytes() if compiled is config
+                    else json.dumps(compiled, ensure_ascii=False),
                 )
                 z.writestr(
                     "Metadata/color_match.json",

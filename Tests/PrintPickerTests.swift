@@ -114,13 +114,13 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
         precondition(messages.choice?["slot"] as? Int == 1 && messages.choice?["tray"] as? String == "6")
         precondition(messages.requests.count==4 && Set(messages.requests).count==4)
         try await check("""
-            const rect=by('gl').getBoundingClientRect();
-            const mod=(held,standalone,time)=>window.pandaKitPreviewModifier({held,standalone,time,x:rect.x+100,y:rect.y+80});
-            mod(true,true,10);mod(false,true,105);
-            mode==='inspect' && by('pickMode').getAttribute('aria-pressed')==='true'
+            const tab = (mods={})=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',
+                {key:'Tab',bubbles:true,cancelable:true,...mods}));
+            by('gl').focus();
+            !tab() && mode==='inspect' && by('pickMode').getAttribute('aria-pressed')==='true'
             && getComputedStyle(by('gl')).cursor==='default'
-            && by('pickShortcut').textContent.includes('⌘') && by('stage').contains(by('previewModes'))
-            ""","A quick Command tap toggles the shared overlay")
+            && by('pickShortcut').textContent.includes('Tab') && by('stage').contains(by('previewModes'))
+            ""","Tab on the preview toggles inspect mode")
         try await check("""
             const peer=by('peerCursor');
             function pointsToPeer(x,y){
@@ -142,12 +142,16 @@ private final class PickerMessages: NSObject, WKScriptMessageHandler {
             fromLeft && fromRight && leftStage && overControls && getComputedStyle(peer).pointerEvents==='none'
             ""","The other pane mirrors the system pointer in either direction and clears it over controls or outside the preview")
         try await check("""
-            mod(true,true,200);mod(true,false,230);mod(false,true,280);
-            mod(true,true,500);mod(false,true,1000);
-            openPicker(2);mod(true,true,1200);mod(false,true,1250);
+            by('gl').focus();
+            const chords=[{shiftKey:true},{ctrlKey:true},{metaKey:true},{altKey:true},{isComposing:true}];
+            const pass=chords.every(mods=>tab(mods)) && !tab({repeat:true}) && mode==='inspect';
+            by('sources').focus();
+            const sourceTab=tab();
+            openPicker(2);
+            const modalTab=tab();
             by('picker').dispatchEvent(new Event('cancel',{cancelable:true}));
-            mode==='inspect' && !by('picker').open
-            ""","Chords, long presses and editing a modal must not toggle the preview mode")
+            pass && sourceTab && modalTab && mode==='inspect' && !by('picker').open
+            ""","Modified Tab, repeats, form focus and the modal preserve the preview mode")
         try await check("""
             by('swatches').querySelector('[data-slot="2"]').click();
             const filtered=selection===2 && !by('allColors').hidden;

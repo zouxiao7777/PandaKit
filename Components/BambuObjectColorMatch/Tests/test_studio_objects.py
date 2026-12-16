@@ -85,6 +85,41 @@ class StudioObjects(unittest.TestCase):
         project.dump(request, dict(mapping=mapping, regions=edits, limit=2))
         object_workspace.save(src, *dirs, request, dest)
 
+    def test_copy_uses_loaded_archive_after_an_external_edit_or_move(self):
+        self.fixture()
+        dirs = self.open(self.src, "2")
+        request = self.root / "edits.json"
+        project.dump(request, dict(mapping=[1, 2, 3], regions=[
+            dict(parent=0, faces=faces64(0)), dict(renameRegion=2, name="蹄")], limit=2))
+        staged = self.root / ".pandakit-staged.3mf"
+        object_workspace.save(self.src, *dirs, request, staged)
+        with ZipFile(self.src, "a") as archive:
+            archive.writestr("Metadata/external.bin", b"later edit")
+        external = self.src.read_bytes()
+        with self.assertRaises(project.ProjectChangedError):
+            project.apply(self.src, dirs[0], None, staged=staged)
+        with self.assertRaises(project.ProjectChangedError):
+            object_workspace.save(self.src, *dirs, request, self.src)
+        with self.assertRaises(ValueError):
+            object_workspace.save(self.src, *dirs, request, self.src, copy=True)
+        self.assertEqual(self.src.read_bytes(), external)
+        for moved in (False, True):
+            with self.subTest(moved=moved):
+                if moved:
+                    self.src.rename(self.root / "moved.3mf")
+                copy = self.root / f"copy-{moved}.3mf"
+                object_workspace.save(self.src, *dirs, request, copy, copy=True)
+                with ZipFile(copy) as archive:
+                    self.assertIsNone(archive.testzip())
+                    self.assertNotIn("Metadata/external.bin", archive.namelist())
+                    self.assertEqual(archive.read("Metadata/unrelated.bin"), b"unchanged")
+                mesh, grouping, _ = self.open(copy, "2")
+                self.assertEqual(project.load(grouping / "groups.json")[2]["regionName"], "蹄")
+                self.assertEqual(project.load(grouping / "restore.json")["mapping"], [1, 2, 3])
+                self.assertEqual((mesh / "slots.bin").read_bytes()[0], 3)
+        self.assertFalse(self.src.exists())
+        self.assertEqual((self.root / "moved.3mf").read_bytes(), external)
+
     def test_shared_mesh_edits_roundtrip_as_a_set_and_subset(self):
         self.fixture()
         rels = "3D/_rels/3dmodel.model.rels"

@@ -18,6 +18,7 @@ const filamentPicker = (() => {
     el.className = 'fp-chip'
     if (f) {
       el.style.backgroundColor = f.hex
+      if (f.gradient?.stops?.length) el.style.backgroundImage = gradientFill(f.gradient.stops)
       el.dataset.hex = f.hex
       const rgb = [1, 3, 5]
         .map((i) => parseInt(f.hex.slice(i, i + 2), 16) / 255)
@@ -45,17 +46,18 @@ const filamentPicker = (() => {
     return wheel
   }
   const english = () => document.documentElement.lang === 'en'
-  const mixedName = f => (english() ? 'Mixed · ' : '混色·') + colorName(f.hex,english())
+  const gradientFill = stops => 'linear-gradient(to top,' + stops.join(',') + ')'
+  const mixedName = f => f.gradient?.chain ? (english() ? 'Multi-color gradient' : '多色渐变') : f.gradient ? (english() ? 'Gradient' : '渐变耗材') : (english() ? 'Mixed · ' : '混色·') + colorName(f.hex,english())
   const displayName = f => f.mixed ? mixedName(f) : registeredName(f) || colorName(f.hex,english())
   const seriesName = f => (f.name || '').replace(/\s*@BBL.*$/, '').trim()
-  const mixedLabel = f => mixedName(f) + ' · ' + f.hex
+  const mixedLabel = f => mixedName(f) + ' · ' + (f.gradient?.chain ? '#' + f.gradient.chain.slots.join(' → #') : f.gradient ? '#' + f.components.split(',').join(' + #') : f.hex)
   function details(f, filaments) {
     let series = seriesName(f)
     if (f.mixed && f.components) {
-      const bases = f.components.split(',').map(id => filaments.find(base => base.id === Number(id)))
+      const bases = (f.gradient?.chain?.slots || f.components.split(',')).map(id => filaments.find(base => base.id === Number(id)))
       series = [...new Set(bases.filter(Boolean).map(seriesName).filter(Boolean))].join(' / ')
     }
-    return {hex:f.hex, series, name:displayName(f)}
+    return {hex:f.hex, series, name:displayName(f), gradient:f.gradient}
   }
   function createCard(className) {
     const card = document.createElement('div')
@@ -63,15 +65,28 @@ const filamentPicker = (() => {
     card.innerHTML = '<i></i><div><small></small><strong></strong><code></code></div>'
     return card
   }
-  function fillCard(card, {hex, series, name}) {
+  function fillCard(card, {hex, series, name, gradient}) {
     const sample = card.querySelector('i')
     sample.hidden = !hex
     sample.style.backgroundColor = hex || ''
+    sample.style.backgroundImage = gradient?.stops?.length ? gradientFill(gradient.stops) : ''
     card.querySelector('small').textContent = series || ''
     card.querySelector('strong').textContent = name
-    card.querySelector('code').textContent = hex || ''
+    card.querySelector('code').textContent = gradient?.stops?.length ? [gradient.stops[0],gradient.stops.at(-1)].join(' → ') : hex || ''
+  }
+  function gradientEnds(f) {
+    const {range, points} = f.gradient
+    return points?.length ? [points[0][1], points.at(-1)[1]] : range
   }
   function colorLabel(f) {
+    if (f.gradient?.chain) {
+      const {slots,positions} = f.gradient.chain
+      return mixedName(f) + ' · ' + slots.map((id,i) => '#' + id + ' (' + Number((positions[i]*100).toFixed(2)) + '%)').join(' → ')
+    }
+    if (f.gradient) {
+      const range = gradientEnds(f).map(n => Math.round(n * 100) + '%').join(' → ')
+      return mixedLabel(f) + ' · #' + f.components.split(',')[0] + ' ' + range
+    }
     if (f.mixed && f.components && f.ratios) {
       const slots = f.components.split(','), ratios = f.ratios.split(',')
       const recipe = slots.map((slot,i) => '#' + slot + ' ' + Math.round(Number(ratios[i])*100) + '%')
@@ -81,8 +96,9 @@ const filamentPicker = (() => {
   }
   function recipeChips(f, filaments) {
     if (!f?.mixed || !f.components || !f.ratios) return null
-    const parts = f.components.split(',').map(id=>filaments.find(base=>base.id === Number(id)))
-    const weights = f.ratios.split(',').map(Number)
+    const chain = f.gradient?.chain
+    const parts = (chain?.slots || f.components.split(',')).map(id=>filaments.find(base=>base.id === Number(id)))
+    const weights = chain?.positions || f.ratios.split(',').map(Number)
     if (parts.length !== weights.length || !parts.every(Boolean) || !weights.every(Number.isFinite)) return null
     const recipe = document.createElement('span')
     recipe.className = 'fp-recipe'
@@ -94,8 +110,12 @@ const filamentPicker = (() => {
       card.dataset.name = info.name
       card.dataset.series = info.series
       card.setAttribute('aria-label', [info.series,info.name,info.hex].filter(Boolean).join(' · '))
-      part.append(card, document.createTextNode(Math.round(weights[i] * 100) + '%'))
-      recipe.append(i ? ' + ' : '= ', part)
+      const endpoints = !chain && f.gradient && gradientEnds(f)
+      const label = endpoints
+        ? endpoints.map(n => Math.round((i ? 1-n : n)*100) + '%').join('→')
+        : Math.round(weights[i] * 100) + '%'
+      part.append(card, document.createTextNode(label))
+      recipe.append(i ? (chain ? ' → ' : ' + ') : f.gradient ? '' : '= ', part)
     })
     return recipe
   }
@@ -165,7 +185,8 @@ const filamentPicker = (() => {
       if (actions?.mix && f?.mixed && String(id) === select.value) {
         const pair = document.createElement('div')
         pair.className = 'fp-mix-option'
-        pair.append(el,command(actions.regenerateLabel,actions.mix))
+        const edit = f.gradient && actions.gradient
+        pair.append(el,edit ? command(actions.editGradientLabel,() => actions.gradient(true)) : command(actions.regenerateLabel,actions.mix))
         panel.append(pair)
       } else panel.append(el)
     }
@@ -189,6 +210,7 @@ const filamentPicker = (() => {
       footer.className = 'fp-actions'
       footer.append(command(actions.addLabel,actions.add))
       if (actions.mix) footer.append(command(actions.mixLabel,actions.mix))
+      if (actions.gradient) footer.append(command(actions.gradientLabel,() => actions.gradient(false)))
       panel.append(footer)
     }
     if (!options.length) return
@@ -323,5 +345,5 @@ const filamentPicker = (() => {
     },
     true,
   )
-  return { sync, close, colorLabel, details, createCard, fillCard, colorWheel }
+  return { sync, close, colorLabel, details, createCard, fillCard, colorWheel, gradientFill }
 })()

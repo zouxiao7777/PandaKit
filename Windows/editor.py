@@ -73,7 +73,7 @@ class Editor(QMainWindow):
     def send(self, event, data=None):
         self.call("receive", dict(data or {}, type=event))
 
-    def job(self, work, success, failure=None):
+    def job(self, work, success, failure=None, *, conflict=None):
         if self.busy:
             return
         self.busy = True
@@ -81,7 +81,8 @@ class Editor(QMainWindow):
             try:
                 result = work()
             except Exception as exc:
-                self.done.emit(failure or self.error, str(exc), None)
+                handler = conflict if conflict and isinstance(exc, ws.project.ProjectChangedError) else failure
+                self.done.emit(handler or self.error, str(exc), None)
             else:
                 self.done.emit(success, result, None)
         self.executor.submit(run)
@@ -136,6 +137,27 @@ class Editor(QMainWindow):
                     data.update(savedName=saved_name, applied=applied, pendingReload=self.pending_reload is not None)
                 self.send(event, data)
         self.job(lambda:self.session.load(self.kind, ids, blender, step, palette, self.engine), loaded)
+
+    def reload_object_project(self):
+        if self.busy or not self.confirm_leave():
+            return
+        replacement = ws.ColorSession(self.root, self.source, self.session.studio)
+        self.send("reloadingObject")
+        def read():
+            messages = replacement.load("object", self.ids, None, None)
+            return replacement.catalog(replacement.mesh / "source.3mf"), messages
+        def loaded(result):
+            objects, messages = result
+            self.session = replacement
+            self.snapshots.clear()
+            self.pending_reload = self.result = None
+            self.dirty = self.drafting = self.paused_draft = False
+            self.send("reading", dict(name=self.source.name, path=str(self.source)))
+            self.send("objects", dict(objects=objects))
+            self.send("selection", dict(ids=self.ids))
+            for event, data in messages:
+                self.send(event, data)
+        self.job(read, loaded, lambda err: self.send("error", dict(channel="objectReload", message=err)))
 
     def open_objects(self, objects):
         self.send("objects", dict(objects=objects))
@@ -287,6 +309,8 @@ class Editor(QMainWindow):
                     self.read_palette(Path(file),"file",False)
         elif a in ("export","applyObject","copyObject","mixProject","add"):
             self.save(a,m)
+        elif a == "reloadObjectProject" and self.kind == "object" and m.get("projectPath") == str(self.source):
+            self.reload_object_project()
         elif a == "retryObjectReload" and self.pending_reload:
             target, receipt_path = self.pending_reload
             def retry():
@@ -359,7 +383,7 @@ class Editor(QMainWindow):
         written = []
         def write():
             if not (edit and dest == self.source):
-                return self.session.save(dest,msg,edit)
+                return self.session.save(dest,msg,edit,copy=edit)
             staged = dest.with_name(".pandakit-" + uuid4().hex + ".3mf")
             try:
                 self.session.save(staged,msg,True)
@@ -381,7 +405,7 @@ class Editor(QMainWindow):
                 self.object_bound = loaded
                 self.load_model(self.ids, applied=loaded is not None, saved_name=dest.name)
             else:
-                self.send("saved",dict(name=dest.name))
+                self.send("saved",dict(name=str(dest) if edit else dest.name))
             if action == "mixProject":
                 self.home.open_studio(dest)
         def failed(message):
@@ -391,7 +415,8 @@ class Editor(QMainWindow):
                 self.load_model(self.ids,saved_name=dest.name)
             else:
                 self.send("error",dict(channel="export",message=message))
-        self.job(write,saved,failed)
+        self.job(write,saved,failed, conflict=lambda err: self.send("error", dict(
+            channel="export", code="projectChanged", message=err)))
 
     def load_slice(self):
         out = ws.folder(self.root)

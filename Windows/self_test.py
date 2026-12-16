@@ -172,9 +172,37 @@ def exercise(home, report):
         else:
             later()
     def rendered(ok):
-        if ok:
-            checks.append("render sliced G-code toolpaths")
-            finish()
-        else:
+        if not ok:
             later()
+            return
+        editor.page.runJavaScript("""(() => {
+            const c = viewer.canvas, box = c.getBoundingClientRect()
+            const point = {clientX:box.left+box.width/4, clientY:box.top+box.height/2}
+            const mouse = (type, dx, mods={}) => c.dispatchEvent(new PointerEvent(type, {
+                ...point, clientX:point.clientX+dx, button:2, pointerId:1, pointerType:'mouse', bubbles:true, ...mods
+            }))
+            // Scripted events have no device capture token. Real WebEngine capture is left intact after the test.
+            c.setPointerCapture = () => {}
+            try {
+                c.focus()
+                const tab = new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true})
+                if (c.dispatchEvent(tab) || mode!=='inspect') return false
+                const az = viewer.az
+                mouse('pointerdown',0); mouse('pointermove',12); mouse('pointerup',12)
+                if (Math.abs(viewer.az-az+.108)>.0001 || selection!==-1) return false
+                const orbit = viewer.az, x = viewer.pan[0]
+                mouse('pointerdown',0,{shiftKey:true}); mouse('pointermove',12); mouse('pointerup',12)
+                if (viewer.az!==orbit || viewer.pan[0]===x) return false
+                c.dispatchEvent(new WheelEvent('wheel',{...point,deltaX:8,deltaY:4,cancelable:true}))
+                return viewer.az!==orbit && document.activeElement===c && by('pickShortcut').textContent.includes('Tab')
+            } finally {
+                delete c.setPointerCapture
+            }
+        })()""", checked_plate)
+    def checked_plate(ok):
+        if not ok:
+            finish("Print check failed Tab, right-drag orbit, Shift-pan or touchpad orbit")
+            return
+        checks.append("render sliced G-code and navigate print check in inspect mode")
+        finish()
     later()

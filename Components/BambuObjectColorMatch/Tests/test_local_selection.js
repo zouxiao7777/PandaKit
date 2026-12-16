@@ -34,14 +34,68 @@ test('source groups and exact samples protect a thin seam for flood, toggle, era
   s.setExclusions(new Set([1]),new Set([0xffffff]))
   for (const operation of ['add','toggle','subtract']) {
     const draft = new RegionDraft(4,new Uint8Array([1,1,1,1]))
-    for (const [precision,boundary] of [[1,0],[0,1]]) {
-      assert.deepEqual(Array.from(s.candidate(1,precision,draft,operation,false,boundary).faces),[1])
-      assert.equal(s.candidate(0,precision,draft,operation,false,boundary),null)
+    for (const pick of [seed => s.candidate(seed,1,draft,operation,false), seed => s.surfaceCandidate(seed,45,draft,operation)]) {
+      assert.deepEqual(Array.from(pick(1).faces),[1])
+      assert.equal(pick(0),null)
     }
   }
   assert.deepEqual(Array.from(s.brushFaces([0,0,0],1)),[1,3])
   s.setExclusions(new Set(),new Set())
   assert.equal(s.candidate(1,0,null,'add',false).faces.length,4)
+})
+
+// A planar surface with vertical color bands, with two triangles per band.
+function stripedBrush(xs, labels) {
+  const v = [], f = [], owners = [], adjacent = []
+  for (const x of xs) v.push(x,-2,0,x,2,0)
+  labels.forEach((id,i) => {
+    const j = i*2
+    f.push(j,j+2,j+3, j,j+3,j+1)
+    owners.push(id,id)
+    adjacent.push(-1,i+1<labels.length?j+3:-1,j+1, j,-1,i?j-2:-1)
+  })
+  const s = brushSelection(v,f,owners)
+  s.neighbors.set(adjacent)
+  owners.forEach((id,face) => s.rgb.set(id?[170,55,50]:[235,230,220],face*3))
+  return s
+}
+
+test('gap brush clips area to the sphere and admits a thin band only above its local share', () => {
+  const s = stripedBrush([-20,-.04,.04,20],[0,1,0]), center = [0,0,0]
+  const probe = (p,pane='reduced',materials) => Array.from(s.probeGaps(center,1,p,pane,materials)).sort()
+  // This band covers 5.09% of a unit disk. The triangle count gives 33%, and
+  // counting full triangle areas gives 0.2%.
+  assert.deepEqual(probe(5),[])
+  assert.deepEqual(probe(6),[2,3])
+  assert.deepEqual(probe(6,'raw'),[2,3])
+  assert.deepEqual(probe(6,'after',['#FFF','#FFF']),[])
+  assert.deepEqual(probe(6,'after',['#FFF','#F00']),[2,3])
+  s.groups[0].locked=true
+  assert.deepEqual(probe(6),[2,3])
+  s.setExclusions(new Set([1]),new Set())
+  assert.deepEqual(probe(6),[])
+  assert.ok(Math.abs(s.geometry.brush.coveredArea(2,center,1) + s.geometry.brush.coveredArea(3,center,1) -
+    2*(.04*Math.sqrt(1-.04**2)+Math.asin(.04))) < 1e-7)
+})
+
+test('gap brush separates disconnected islands, joins split edges and honors a strict percentage', () => {
+  const s = stripedBrush([-2,-1,-.75,.75,1,2],[0,1,0,1,0])
+  const probe = (p,pane) => Array.from(s.probeGaps([0,0,0],10,p,pane)).sort()
+  // Each stripe is exactly 6.25%. Together they would be 12.5%.
+  s.splitNeighbors.set(8,[3]); s.splitNeighbors.set(9,[2])
+  s.neighbors[8]=s.neighbors[9]=-1
+  assert.deepEqual(probe(6.25,'reduced'),[])
+  assert.deepEqual(probe(7,'reduced'),[2,3,6,7])
+  s.rgb.fill(230); s.rgb[7]=226
+  assert.deepEqual(probe(20,'raw'),[])
+})
+
+test('gap brush skips the edge of a broad neighboring color grazed by the brush', () => {
+  const s = stripedBrush([-10,.8,10],[0,1])
+  assert.deepEqual(Array.from(s.probeGaps([0,0,0],1,20,'reduced')),[])
+  const brush = s.geometry.brush
+  const submergedArea = Array.from({length:4},(_,face)=>brush.coveredArea(face,[0,0,.6],1)).reduce((a,b)=>a+b)
+  assert.ok(Math.abs(submergedArea-Math.PI*.64)<1e-9)
 })
 
 test('brush diameter uses the farthest vertex from the AABB center in raw model units', () => {
@@ -436,53 +490,50 @@ test('precision follows connected texture colors along a stripe, independent of 
   assert.deepEqual(faces(100,false),[0])
 })
 
-test('boundary precision stops at local texture steps while color precision limits drift from the seed', () => {
-  const values = [10,20,30,40,80,85]
+test('color tolerance limits cumulative drift from the seed', () => {
   const neighbors = Int32Array.of(1,-1,-1, 0,2,-1, 1,3,-1, 2,4,-1, 3,5,-1, 4,-1,-1)
-  const raw = Uint8Array.from(values.flatMap(v => [v,v,v]))
-  const s = makeSelection(values.map(() => 0),neighbors,new Float32Array(6),[{hex:'#555555'}],raw)
-  const faces = (seed,color,edge) => Array.from(s.candidate(seed,color,null,'add',true,edge).faces).sort((a,b) => a-b)
-  assert.deepEqual(faces(0,0,50),[0,1,2,3,4,5])
-  assert.deepEqual(faces(0,0,75),[0,1,2,3])
-  assert.deepEqual(faces(3,0,75),[0,1,2,3])
-  assert.deepEqual(faces(4,0,75),[4,5])
-  assert.deepEqual(faces(0,80,75),[0,1,2])
-  assert.deepEqual(faces(2,80,75),[0,1,2,3])
-  assert.deepEqual(faces(0,0,100),[0])
-  assert.deepEqual(faces(0,0,0),[0,1,2,3,4,5])
+  const raw = Uint8Array.from([10,20,30,40,80,85].flatMap(v => [v,v,v]))
+  const s = makeSelection([0,0,0,0,0,0],neighbors,new Float32Array(6),[{hex:'#555555'}],raw)
+  const faces = seed => Array.from(s.candidate(seed,80).faces).sort((a,b)=>a-b)
+  assert.deepEqual(faces(0),[0,1,2])
+  assert.deepEqual(faces(2),[0,1,2,3])
 })
 
-test('a face rejected at a sharp edge remains reachable via a gentle split edge', () => {
+test('an angular barrier can be bypassed through a smoother split edge, subject to draft and lock masks', () => {
   const groups = [{hex:'#888888'},{hex:'#999999'}]
   const neighbors = Int32Array.of(1,2,-1, 0,3,-1, 0,-1,-1, 1,-1,-1)
-  const raw = Uint8Array.from([100,90,110,121].flatMap(v => [v,v,v]))
-  const s = new LocalSelection([0,0,1,0],neighbors,new Float32Array(4),groups,null,raw,[7,3,10,2])
+  // Paths 0 → 1 → 3 and 0 → 2 → 3 turn by (20°,60°) and (20°,20°).
+  const faceNormals = Float32Array.from([0,-20,20,40].flatMap(deg =>
+    [0, Math.sin(deg*Math.PI/180), Math.cos(deg*Math.PI/180)]))
+  const s = new LocalSelection([0,0,1,0],neighbors,new Float32Array(4),groups,null,new Uint8Array(12),
+    [7,3,10,2],[],null,{faceNormals})
   const draft = new RegionDraft(4,Uint8Array.of(1,1,0,1))
-  const faces = (op,same) => Array.from(s.candidate(0,0,draft,op,same,75).faces)
-  assert.deepEqual(faces('toggle',false),[0,1,2,3])
-  assert.deepEqual(faces('toggle',true),[0,1])
-  assert.deepEqual(faces('subtract',false),[0,1])
+  const faces = op => Array.from(s.surfaceCandidate(0,25,draft,op).faces)
+  assert.deepEqual(faces('toggle'),[0,1,2,3])
+  assert.deepEqual(faces('subtract'),[0,1])
   draft.add(2,{faces:Uint32Array.of(2)})
-  assert.deepEqual(faces('subtract',false),[0,1,2,3])
+  assert.deepEqual(faces('subtract'),[0,1,2,3])
   s.setLocked(1,true)
-  assert.deepEqual(faces('toggle',false),[0,1])
-  assert.equal(s.candidate(2,0,draft,'toggle',false,75),null)
+  assert.deepEqual(faces('toggle'),[0,1])
+  assert.equal(s.surfaceCandidate(2,25,draft,'toggle'),null)
 })
 
-test('boundary precision detects folds even when adjoining triangles have identical paint', () => {
-  const geometry = {
-    v:Float32Array.of(0,0,0, 1,0,0, 0,1,0, 1,1,0, 1,0,1).buffer,
-    f:Uint32Array.of(0,1,2, 2,1,3, 3,1,4).buffer
-  }
-  const neighbors = Int32Array.of(-1,1,-1, 0,2,-1, 1,-1,-1)
-  const s = new LocalSelection([0,0,0],neighbors,new Float32Array(3),[{hex:'#888888'}],
-    null,new Uint8Array(9).fill(128),[],[],null,geometry)
-  const faces = (seed,edge) => Array.from(s.candidate(seed,0,null,'add',true,edge).faces)
-  assert.deepEqual(faces(0,0),[0,1,2])
-  assert.deepEqual(faces(0,50),[0,1])
-  assert.deepEqual(faces(2,100),[2])
-  assert.deepEqual(faces(0,100),[0,1])
-  assert.deepEqual(faces(0,10),[0,1,2])
+test('surface angle crosses different paint on a plane and stops at a same-color right angle', () => {
+  const geometry = {v:Float32Array.of(0,0,0, 1,0,0, 0,1,0, 1,1,0, 1,0,1),
+    f:Uint32Array.of(0,1,2, 2,1,3, 3,1,4, 1,1,1)}
+  const neighbors = Int32Array.of(-1,1,-1, 0,2,-1, 1,3,-1, 2,-1,-1)
+  const groups = [{hex:'#2D0F0A'},{hex:'#EB7855'}]
+  const rgb = Uint8Array.of(45,15,10, 235,120,85, 235,120,85, 235,120,85)
+  const s = new LocalSelection([0,1,1,1],neighbors,new Float32Array(4),groups,null,rgb,[],[],null,geometry)
+  const faces = (seed,angle) => Array.from(s.surfaceCandidate(seed,angle).faces)
+  assert.deepEqual(faces(0,0),[0,1])
+  assert.deepEqual(faces(0,89),[0,1])
+  assert.deepEqual(faces(2,89),[2])
+  assert.deepEqual(faces(0,90),[0,1,2])
+  assert.deepEqual(faces(0,180),[0,1,2])
+  assert.equal(s.surfaceCandidate(3,180),null)
+  assert.deepEqual(Array.from(s.candidate(0,0).faces),[0])
+  assert.deepEqual(faces(0,0),[0,1])
 })
 
 test('each toggle inverts the full candidate and undo and redo restore its anchor and original membership', () => {
@@ -573,4 +624,19 @@ test('the original model column measures raw RGB independently of target colors 
   s.saveDraft(edit)
   assert.deepEqual([...original()[local].colors],['#FF5000','#FF5400'])
   assert.equal(original()[local].count,2)
+})
+
+test('color range follows the pointer pane across texture, target and filament boundaries', () => {
+  const groups = [{hex:'#F3DFD2',faces:2,ratio:2/3},{hex:'#FF0088',faces:1,ratio:1/3}]
+  const s = makeSelection([0,0,1],[1,-1,-1,0,2,-1,1,-1,-1],[1/3,1/3,1/3],groups,
+    Uint8Array.from([247,206,52, 243,223,210, 243,223,210]))
+  const pick = (pane, same = true, materials, seed = 0) =>
+    Array.from(s.candidate(seed,95,null,'add',same,pane,materials)?.faces || [])
+  assert.deepEqual(pick('raw'),[0])
+  assert.deepEqual(pick('reduced'),[0,1])
+  assert.deepEqual(pick('raw'),[0])
+  assert.deepEqual(pick('after',true,['#123456','#123456']),[0,1,2])
+  assert.deepEqual(pick('after',true,['#123456','#123457']),[0,1])
+  assert.deepEqual(pick('after',false,['#123456','#123457']),[0,1,2])
+  assert.deepEqual(pick('after',false,['#123456',null],2),[])
 })

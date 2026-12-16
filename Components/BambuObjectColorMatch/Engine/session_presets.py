@@ -1,5 +1,6 @@
 """Expand the initiating Studio session's published selections with its installed presets."""
 import json
+import csv
 from studio_paths import resources, studio_binary, support_dir
 from pathlib import Path
 import re
@@ -130,10 +131,19 @@ def export_session(source, studio):
         if stored in presets:
             config[field] = presets[stored].split(",")
     for key, separator in (("filament_is_mixed", ","), ("filament_mixed_components", "|"),
-                           ("filament_mixed_gradient", ","), ("filament_mixed_gradient_curve", ";"),
+                           ("filament_mixed_gradient", ","),
                            ("filament_mixed_gradient_per_part", ","), ("filament_mixed_gradient_range", "|"),
                            ("filament_mixed_sublayer_ratios", "|"), ("flush_volumes_matrix", "|"),
                            ("flush_volumes_vector", "|")):
         if key in presets:
             config[key] = presets[key].split(separator)
+    if "filament_mixed_gradient_curve" in presets:
+        raw = presets["filament_mixed_gradient_curve"]
+        curves = next(csv.reader([raw], delimiter=";", escapechar="\\"), [])
+        if len(curves) != len(colors):
+            # Older Studio snapshots joined slots and anchors using the same pipe.
+            # PresetBundle clears single-anchor remnants and uses the saved linear range.
+            curves = raw.split("|")
+        config["filament_mixed_gradient_curve"] = [
+            curve if "|" in curve else "" for curve in (curves + [""] * len(colors))[:len(colors)]]
     return json.dumps(config).encode()

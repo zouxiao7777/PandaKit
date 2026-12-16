@@ -1,7 +1,9 @@
 // Render one rounded extrusion per instance. Coordinates stay in millimetres.
-class PathViewer {
+class PathViewer extends PreviewCamera {
+  get paneCount() { return this.tables?.length || 2; }
+  get panUnit() { return this.radius * .88; }
   constructor(canvas) {
-    this.canvas=canvas;
+    super(canvas);
     const g=this.g=canvas.getContext('webgl2',{alpha:true,antialias:true});
     if(!g) throw Error('webglFailed');
     const vs=`#version 300 es
@@ -38,7 +40,12 @@ class PathViewer {
       uniform int selected,picking;
       out vec4 frag;
       void main(){
-        if(picking==1){frag=vec4(vec3(float(slot+1),float((slot*83+29)%251),float((slot*191+47)%253))/255.,1.);return;}
+        if(picking==1){
+          // Keep both the filament ID and the visible bead's 16-bit window depth.
+          uint z=uint(round(gl_FragCoord.z*65535.0));
+          frag=vec4(float(slot),float(z>>8u),float(z&255u),255.0)/255.0;
+          return;
+        }
         vec3 base=texelFetch(palette,ivec2(slot,0),0).rgb;
         float diffuse=.72+.28*max(0.0,dot(normalize(normal),light));
         base=max(base,vec3(.13));vec3 color=base*diffuse+vec3(.018)*max(0.,dot(normalize(normal),light));
@@ -85,29 +92,44 @@ class PathViewer {
   }
   colors(list){ this.tables=[this.colorTable(list)];this.draw(); }
   compare(project, actual){this.tables=[this.colorTable(project),actual && this.colorTable(actual)];this.draw();}
-  reset(){this.az=-1.17;this.el=.30;this.zoom=1;this.pan=[0,0];this.draw();}
+  reset(){this.scrollOrbit=null;this.az=-1.17;this.el=.30;this.zoom=1;this.pan=[0,0];this.draw();}
   draw(){
     if(this.scheduled)return;
     this.scheduled=true;requestAnimationFrame(()=>{this.scheduled=false;this.paint();});
   }
   frameTool(id){
     const bounds=this.bounds.get(id);if(!bounds)return false;
-    const ca=Math.cos(this.az),sa=Math.sin(this.az),ce=Math.cos(this.el),se=Math.sin(this.el);
-    const basis=[[-sa,ca,0],[-ca*se,-sa*se,ce]];
+    const {right,up}=this.cameraAxes(), basis=[right,up];
     const center=[0,1,2].map(i=>(bounds[i]+bounds[i+3])/2-this.center[i]);
     const size=[0,1,2].map(i=>bounds[i+3]-bounds[i]);
     this.pan=basis.map(v=>v.reduce((s,c,i)=>s+c*center[i],0));
     const span=Math.max(...basis.map(v=>v.reduce((s,c,i)=>s+Math.abs(c)*size[i],0)));
     this.zoom=Math.max(1,Math.min(10,this.radius*1.42/Math.max(1,span)));this.draw();return true;
   }
-  pick(x,y){
+  pickPixel(x,y){
     const c=this.canvas,b=c.getBoundingClientRect(),g=this.g,out=new Uint8Array(4);
     const key=[b.width,b.height,window.devicePixelRatio,this.az,this.el,this.zoom,...this.pan,this.count,...(this.tables||[]).map(Boolean)].join(',');
     if(this.pickKey!==key){this.paint(undefined,undefined,true);this.pickKey=key;}
     else g.bindFramebuffer(g.FRAMEBUFFER,this.pickFB);
-    g.readPixels(Math.min(c.width-1,Math.floor((x-b.left)/b.width*c.width)),Math.min(c.height-1,Math.floor((b.bottom-y)/b.height*c.height)),1,1,g.RGBA,g.UNSIGNED_BYTE,out);
-    g.bindFramebuffer(g.FRAMEBUFFER,null);const id=out[0]-1;return out[3]===255 && out[1]===(id*83+29)%251 && out[2]===(id*191+47)%253?id:-1;
+    const [w,h]=this.pickSize, px=Math.floor((x-b.left)*w/b.width), py=h-1-Math.floor((y-b.top)*h/b.height);
+    if(px>=0 && px<w && py>=0 && py<h)g.readPixels(px,py,1,1,g.RGBA,g.UNSIGNED_BYTE,out);
+    g.bindFramebuffer(g.FRAMEBUFFER,null);
+    return out[3]===255 ? {slot:out[0],depth:((out[1]<<8)|out[2])/65535,px,py,w,h} : null;
   }
+  pick(x,y){ return this.pickPixel(x,y)?.slot ?? -1; }
+  orbitPivotAt(event){
+    const hit=this.pickPixel(event.clientX,event.clientY);
+    if(!hit)return null;
+    const {px,py,w,h,depth}=hit;
+    // Invert the same pane viewport, depth scale and pixel center as paint().
+    const pane=Math.ceil((px+.5)*this.paneCount/w)-1;
+    const left=Math.round(w*pane/this.paneCount), width=Math.round(w*(pane+1)/this.paneCount)-left;
+    const scale=2*this.panUnit/(this.zoom*Math.min(width,h));
+    const x=this.pan[0]+(px+.5-left-width/2)*scale, y=this.pan[1]+(py+.5-h/2)*scale;
+    const z=(1-2*depth)*this.depthSpan, {right,up,eye}=this.cameraAxes();
+    return right.map((v,i)=>v*x+up[i]*y+eye[i]*z);
+  }
+  get depthSpan(){ return Math.max(10,this.radius*2); }
   paint(forceW,forceH,picking=false){
     const g=this.g,c=this.canvas;if(!c.clientWidth||!c.clientHeight)return;
     const dpr=Math.min(window.devicePixelRatio||1,2),w=forceW||Math.round(c.clientWidth*dpr),h=forceH||Math.round(c.clientHeight*dpr);
@@ -120,14 +142,13 @@ class PathViewer {
     }
     if(picking)g.disable(g.DITHER);else g.enable(g.DITHER);
     g.viewport(0,0,w,h);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);if(!this.count)return;
-    const ca=Math.cos(this.az),sa=Math.sin(this.az),ce=Math.cos(this.el),se=Math.sin(this.el);
-    const right=[-sa,ca,0],up=[-ca*se,-sa*se,ce],eye=[ca*ce,sa*ce,se];
+    const {right,up,eye}=this.cameraAxes();
     const target=this.center.map((v,i)=>v+right[i]*this.pan[0]+up[i]*this.pan[1]);
-    const tables=this.tables||[], unit=this.radius*.88/this.zoom;
+    const tables=this.tables||[], unit=this.panUnit/this.zoom;
     for(const [k,v] of Object.entries({target,right,up,eye,light:[-.35,-.48,.804]}))g.uniform3fv(this.uniform[k],v);
 
     g.uniform1i(this.uniform.selected,this.selected);g.uniform1i(this.uniform.picking,picking?1:0);
-    g.uniform1f(this.uniform.depth,Math.max(10,this.radius*2));for(let i=0;i<tables.length;i++){
+    g.uniform1f(this.uniform.depth,this.depthSpan);for(let i=0;i<tables.length;i++){
       if(!tables[i])continue;
       const left=Math.round(w*i/tables.length),width=Math.round(w*(i+1)/tables.length)-left, aspect=width/h;
       g.viewport(left,0,width,h);

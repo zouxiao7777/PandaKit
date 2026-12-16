@@ -11,39 +11,34 @@ previewModes.innerHTML = `<div class="modeSegments">
                 </div>
                 <small id="pickShortcut"></small>`;
 
-function bindPreviewModes(canvas, available, toggle, onPointer) {
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
-  const native = ['match:', 'plate:'].includes(location.protocol);
-  let started = null;
-  function reset() { started = null; }
-  function update(held, within, standalone, time) {
-    if (!standalone || !within || !available() || document.querySelector('dialog[open]')) {
-      reset();
-    } else if (held) {
-      started ??= time;
-    } else {
-      const tap = started !== null && time >= started && time - started < 350;
-      reset();
-      if (tap) toggle();
-    }
-  }
-  function key(event) {
-    if (native || event.repeat) return;
-    if (event.key !== (mac ? 'Meta' : 'Control')) { reset(); return; }
-    const within = canvas.matches(':hover') || previewModes.matches(':hover,:has(:focus-visible)');
-    const alone = !event.altKey && !event.shiftKey && !(mac ? event.ctrlKey : event.metaKey);
-    update(event.type === 'keydown', within, alone, event.timeStamp);
-  }
-  window.pandaKitPreviewModifier = event => {
-    const hit = document.elementFromPoint(event.x, event.y);
-    const overCanvas = hit === canvas;
-    update(event.held, overCanvas || previewModes.contains(hit) || previewModes.matches(':has(:focus-visible)'), event.standalone, event.time);
-    onPointer?.(overCanvas ? {clientX:event.x, clientY:event.y} : null);
-  };
-  window.addEventListener('keydown', key, true);
-  window.addEventListener('keyup', key);
-  window.addEventListener('blur', reset);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
-  document.addEventListener('pointerdown', reset, true);
-  return {reset, keyLabel: mac ? '⌘' : 'Ctrl'};
+function isPreviewModeTab(event, canvas) {
+  if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.metaKey ||
+      event.altKey || event.isComposing || document.querySelector('dialog[open]')) return false;
+  const focus = document.activeElement;
+  return focus === canvas || previewModes.contains(focus) ||
+    ((canvas.matches(':hover') || previewModes.matches(':hover')) &&
+     !focus?.matches('input,select,textarea,[contenteditable],:focus-visible'));
 }
+
+// Draw the primary marker in the same coordinate space as the mirrored panes.
+// WebKit and WebEngine can otherwise substitute a system cursor for SVG URLs.
+function attachPreviewPointer(surface) {
+  const marker = document.createElement('i')
+  marker.className = 'previewPointer'
+  marker.setAttribute('aria-hidden','true')
+  surface.after(marker)
+  const hide = () => surface.classList.remove('hasPointer')
+  function move(e) {
+    if (e.pointerType === 'touch') return hide()
+    const rect = surface.getBoundingClientRect()
+    const x = e.clientX-rect.left, y = e.clientY-rect.top
+    if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return hide()
+    marker.style.transform = 'translate('+x+'px,'+y+'px)'
+    surface.classList.add('hasPointer')
+  }
+  for (const type of ['pointerenter','pointermove','pointerdown','pointerup']) surface.addEventListener(type,move)
+  for (const type of ['pointerleave','pointercancel']) surface.addEventListener(type,hide)
+  window.addEventListener('blur',hide)
+  document.addEventListener('visibilitychange',() => { if (document.hidden) hide() })
+}
+attachPreviewPointer(document.querySelector('canvas[data-preview-scroll]'))

@@ -116,7 +116,6 @@ main {
   inset: 0;
   width: 100%;
   height: 100%;
-  cursor: default;
   touch-action: none;
 }
 .split {
@@ -279,6 +278,19 @@ footer {
   max-height: 56px;
   overflow: auto;
 }
+#projectConflict {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 9px 16px;
+  background: #fff7e8;
+  border-top: 1px solid #e2c89d;
+  color: #61461d;
+}
+#projectConflict > div { flex: 1 1 280px; }
+#projectConflict p { margin: 3px 0 0; font-size: 12px; }
 .feedback.error {
   color: #9b351d;
 }
@@ -345,7 +357,7 @@ footer { flex-wrap:wrap; }
 }
 #pickTools, #draftControls { display:contents; }
 /* Reserve room for stroke actions so the model stays under the brush on press. */
-#pickTools:has(#brushPanel:not([hidden])):has(#precisionControl:not([hidden])) #draftControls[hidden] {
+#pickTools:has(:is(#brushPanel,#guidePanel):not([hidden])):has(#precisionControl:not([hidden])) #draftControls[hidden] {
   display:contents !important; visibility:hidden;
 }
 .scopeTools,.toolGroup {
@@ -382,16 +394,58 @@ footer { flex-wrap:wrap; }
 .pickRangeChoice { min-width:0; max-width:100%; grid-template-columns:minmax(0,1fr); }
 .pickRangeChoice label,#selectedRegions strong { font-size:12px; font-weight:600; }
 #selectedRegions { align-self:center; padding-inline-end:10px; border-inline-end:1px solid var(--edge); }
+#selectionEdgesControl { align-self:center; }
+#prepaintTools { align-self:center; max-width:100%; flex-wrap:wrap; }
+#prepaintColor {
+  display:inline-flex; align-items:center; gap:7px; height:auto; min-height:36px;
+  max-width:min(24em,100%); padding:4px 8px; text-align:start; white-space:normal;
+}
+#prepaintColor .swatch { width:22px; height:22px; flex:none; border-radius:5px; }
+#prepaintColor .paintDetails { display:grid; gap:2px; min-width:0; line-height:1.2; overflow-wrap:anywhere; }
+#prepaintColor .paintHeading { display:flex; align-items:baseline; gap:2px 8px; flex-wrap:wrap; }
+#prepaintColor strong { font-size:12px; font-weight:600; }
+#prepaintColor .code { color:#53665a; font:11px ui-monospace,monospace; }
+#prepaintColor small { color:#53665a; font-size:11px; }
 #regionCount { font-size:12px; font-variant-numeric:tabular-nums; }
-#exclusionTools { align-self:center; flex-wrap:wrap; max-width:100%; font-size:12px; }
-#exclusionTools label,#exclusionOptions label { display:flex; align-items:center; gap:5px; cursor:pointer; }
-#sampleExclusion[aria-pressed=true] { background:var(--accent); color:white; }
-#model.samplingExclusions { cursor:crosshair; }
-#exclusionOptions { display:grid; gap:4px; max-height:50vh; overflow:auto; }
-#exclusionOptions label { padding:5px; gap:8px; overflow-wrap:anywhere; }
-#exclusionOptions label:has(:checked) { background:#e5f2eb; border-radius:5px; }
-#exclusionOptions strong { margin-top:6px; }
-#regionNameInput { box-sizing:border-box; width:100%; margin-top:4px; }
+#gapTools { align-self:center; flex-wrap:wrap; gap:8px; }
+#guideActions { align-self:center; flex-wrap:wrap }
+.guidePenGroup {display:grid; gap:3px}
+#guideStatus {font-size:11px; color:#53665a}
+.guidePens { display:inline-flex; gap:1px; padding:2px; border:1px solid var(--edge); border-radius:7px }
+.guidePens button { display:inline-flex; gap:5px; align-items:center; border:0; background:transparent; color:inherit }
+.guidePens button::before { content:""; display:inline-block; width:8px; height:8px; background:#087648; border-radius:50% }
+#guideProtect::before { background:#c83255; border-radius:2px }
+.guidePens button[aria-pressed=true] { background:#dceee4; color:#18513b; font-weight:650 }
+#guideProtect[aria-pressed=true] { background:#f8e6eb; color:#85243d }
+
+#exclusionTools { align-self:center; flex-wrap:wrap; gap:5px; max-width:100%; }
+#exclusionTools label { display:inline-flex; align-items:center; gap:5px; min-height:var(--tool-height); margin-inline-end:2px; font-weight:600; color:inherit; cursor:pointer; }
+#exclusionTools input,#exclusionOptions input {
+  flex:none; width:15px; height:15px; min-width:0; min-height:0; margin:0; padding:0;
+  accent-color:var(--accent); cursor:pointer;
+}
+#sampleExclusion { display:inline-flex; align-items:center; gap:4px; }
+#sampleExclusion svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+#sampleExclusion[aria-pressed=true] { border-color:var(--accent); background:var(--accent); color:white; }
+#model.samplingExclusions + .previewPointer::before {
+  width:32px; height:32px; left:-4px; top:-28px;
+  border:0; border-radius:0; box-shadow:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 25l2-6 10-10 4 4-10 10Z M16 8l8 8 M19 9l5-5a3 3 0 0 1 4 4l-5 5' fill='white' stroke='white' stroke-width='5'/%3E%3Cpath d='M7 25l2-6 10-10 4 4-10 10Z' fill='%23ccf7eb' stroke='%2311342d' stroke-width='2'/%3E%3Cpath d='M19 9l5-5a3 3 0 0 1 4 4l-5 5Z M16 8l8 8' fill='%230b816b' stroke='%2311342d' stroke-width='2.5'/%3E%3Cpath d='M11 21l5-5' stroke='%230b816b' stroke-width='2'/%3E%3Ccircle cx='4' cy='28' r='2.8' fill='%2311342d' stroke='white' stroke-width='1.5'/%3E%3C/g%3E%3C/svg%3E") no-repeat;
+}
+/* Off the mesh the sphere has no surface to project onto. */
+#model.brushing + .previewPointer::before {
+  width:12px; height:12px; top:-7px; left:-7px; border:1px solid #2865bc;
+  background:radial-gradient(circle at 32% 26%,#e0f8ff,#5fb6f9aa 45%,#2156cac4);
+  box-shadow:0 0 0 1px #fff9;
+}
+#model.brushing.brushContact + .previewPointer::before { content:none; }
+#exclusionToast {
+  position:absolute; z-index:9; top:64px; left:50%; transform:translateX(-50%);
+  display:flex; align-items:center; gap:7px; max-width:calc(100% - 12px); padding:7px 12px;
+  border:1px solid #c2cfc7; border-radius:8px; background:#fff; color:#203c30;
+  box-shadow:0 3px 14px #203c3026; font-size:12px; pointer-events:none; white-space:nowrap;
+}
+#exclusionToast .swatch { width:17px; height:17px; border-radius:4px; }
 .originalEntry .renameRegion { min-height:24px; padding:0 5px; flex:none; font-size:16px; }
 .pickRangeSettings { max-width:100%; }
 #brushUnits { color:#53665a; }
@@ -581,8 +635,7 @@ body > header,body > footer,.steps { flex:none; }
 #peerPointers { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
 .peerPointer {
   position:absolute; left:0; top:0; width:8px; height:8px; margin:-4px;
-  border:1.5px solid white; border-radius:50%; background:#118fad;
-  box-shadow:0 0 0 1px #124453bd,0 0 4px #efffff80;
+  border-radius:50%;
 }
 /* Give the filament assignment and its controls their own space in the side panel. */
 #workspace[data-layout=side] .target .fp-name {
@@ -658,6 +711,35 @@ body > header,body > footer,.steps { flex:none; }
 .objectDialog::backdrop { background:rgba(29,48,37,.25); }
 .objectDialog h2 { font-size:16px; margin:0 0 12px; }
 .objectDialog .dialogActions { margin-top:14px; gap:8px; }
+.selectionDialog.objectDialog {
+  width:min(390px,calc(100vw - 24px)); padding:0; margin:auto; border-radius:12px;
+  background:white; box-shadow:0 15px 55px #18372c35;
+}
+.selectionDialog .dialogHeading { padding:18px 18px 12px; }
+.selectionDialog .dialogHeading h2 { margin:0; line-height:1.3; }
+.selectionDialog .dialogHeading p { margin:6px 0 0; color:#53665d; line-height:1.45; font-size:12px; }
+.selectionDialog .dialogActions { margin:0; padding:12px 18px; border-top:1px solid var(--edge); background:#f8faf8; }
+.selectionDialog .dialogActions button { min-width:60px; }
+#exclusionsDialog[open] { display:flex; flex-direction:column; }
+#exclusionOptions { min-height:0; overflow:auto; padding:0 12px 10px; }
+#exclusionOptions label {
+  display:grid; grid-template-columns:15px 22px minmax(0,1fr) auto;
+  gap:9px; align-items:center; min-height:41px; padding:5px 8px; margin:1px 0;
+  border-radius:6px; color:inherit; white-space:normal; cursor:pointer;
+}
+#exclusionOptions label:hover { background:#f3f6f3; }
+#exclusionOptions label:has(:checked) { background:#e5f1e9; }
+#exclusionOptions .swatch { width:22px; height:22px; border-radius:5px; }
+.exclusionName { min-width:0; overflow-wrap:anywhere; font-size:13px; font-weight:600; }
+.exclusionName small { display:block; margin-top:1px; color:#52675c; font-size:10px; font-weight:400; }
+#exclusionOptions code { color:#53665d; font-size:11px; }
+#exclusionOptions strong { display:block; padding:10px 8px 5px; color:#52675c; font-size:12px; }
+#clearExclusions { margin-inline-end:auto; }
+#renameDialog { width:min(350px,calc(100vw - 24px)); }
+#renameDialog form { display:grid; grid-template-columns:minmax(0,1fr); margin:0; }
+.renameField { display:grid; gap:5px; padding:0 18px 18px; min-width:0; }
+.renameField label { font-weight:600; }
+#regionNameInput { width:100%; min-width:0; height:34px; padding:5px 9px; text-align:start; }
 #chooseObjectsDialog { width:50vw; height:50vh; margin:auto; overflow:hidden; }
 #chooseObjectsDialog:focus { outline:none; }
 #chooseObjectsDialog form { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr); }
@@ -701,6 +783,9 @@ body > header,body > footer,.steps { flex:none; }
 #regionPalette .swatch { width:19px; height:19px; border-radius:4px; }
 #regionPalette code { margin-inline-start:auto; color:#52655a; font:11px ui-monospace,monospace; }
 #regionOverlapMessage { line-height:1.6; overflow-wrap:anywhere; }
+#regionOverlapDialog .dialogActions { display:grid; grid-template-columns:minmax(0,1fr); }
+#regionOverlapDialog button { display:grid; gap:3px; padding:9px 12px; text-align:start; white-space:normal; }
+#regionOverlapDialog button span { font-size:12px; line-height:1.45; }
 
 /* The source rows and their identities are shared across both steps. */
 #tableArea.sourcesOnly .material,
@@ -730,7 +815,7 @@ body > header,body > footer,.steps { flex:none; }
 .fp-mix-option,.fp-actions { display:flex; align-items:center; gap:5px; }
 .fp-mix-option .fp-option { flex:1; min-width:0; }
 .fp-mix-option > button:last-child { flex:none; font-size:11px; padding:3px 6px; }
-.fp-actions { grid-column:1/-1; border-top:1px solid var(--edge); padding:6px 2px 0; }
+.fp-actions { grid-column:1/-1; flex-wrap:wrap; border-top:1px solid var(--edge); padding:6px 2px 0; }
 #physicalDialog { width:min(490px,94vw); max-height:90vh; overflow:auto; }
 #physicalDialog label { display:flex; align-items:center; gap:7px; }
 #physicalDialog select,#physicalDialog input[type=search] { min-width:0; }

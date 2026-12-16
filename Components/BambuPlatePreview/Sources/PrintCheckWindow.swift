@@ -25,7 +25,6 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
     var live=[Input](),extra=[Input](),selected:Input?,token="",header:Header?,ready=false
     var pendingURL:URL?,pendingShot:URL?,exportURL:URL?,exportFocus = -1,lastScan=false,actualOnly=false
     var autoRead=true,lastImageHash:SHA256.Digest?,mapRequest=UUID()
-    private var modeShortcut: PreviewModeShortcut?
     var watch:Timer?
     private var captureDenied = false
     private var editInProgress = false
@@ -206,7 +205,6 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         web.navigationDelegate=self
         window=PandaKitWindow(size: NSSize(width: 1050, height: 810), minimum: NSSize(width: 440, height: 340))
         window.configurePreviewScroll(web)
-        modeShortcut = PreviewModeShortcut(window:window,web:web)
         window.contentView=web;window.delegate=self;window.positionOnOpen(maximized: false)
         updateNativeLanguage()
         let args=arguments
@@ -235,7 +233,6 @@ final class PrintCheckWindow:NSObject,WKScriptMessageHandler,NSWindowDelegate,WK
         onClose?()
     }
     func shutdown() {
-        modeShortcut=nil
         watch?.invalidate()
         sliceRendered=false
         autoRead=false
