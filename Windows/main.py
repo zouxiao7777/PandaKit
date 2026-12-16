@@ -11,6 +11,7 @@ if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
     log = open(sys.argv[2] + ".log", "w", encoding="utf-8", buffering=1)
     sys.stdout = sys.stderr = log
     faulthandler.enable(log)
+    faulthandler.dump_traceback_later(75, file=log)
 
 from PySide6.QtCore import QSettings, Qt, QTimer, QLocale
 from PySide6.QtGui import QIcon, QPixmap
@@ -435,7 +436,11 @@ class Home(QMainWindow):
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--self-test":
         from PySide6.QtCore import qInstallMessageHandler
-        qInstallMessageHandler(lambda mode, context, msg: print(f"Qt {mode}: {msg}", flush=True))
+        # Keep repetitive Direct3D frame diagnostics out of the install test log.
+        def log_message(mode, context, message):
+            if mode or not str(context.category).startswith("qt.webengine"):
+                print(f"Qt {mode}: {message}", flush=True)
+        qInstallMessageHandler(log_message)
         print("Starting installed GUI test", flush=True)
     prefs = QSettings("PandaKit","PandaKit Windows")
     if sys.argv[1:] == ["--check-blender"]:

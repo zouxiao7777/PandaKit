@@ -52,9 +52,16 @@ def exercise(home, report):
     started = time.monotonic()
     checks = []
     def finish(err=None):
+        print("Finished checks", checks, "error:", err, flush=True)
         QFileDialog.getSaveFileName = original_save
         report.write_text(json.dumps(dict(checks=checks, blender=dependency_checks, engine=home.engine, error=err),ensure_ascii=False),encoding="utf-8")
         QApplication.exit(1 if err else 0)
+    def timeout():
+        modal = QApplication.activeModalWidget()
+        print("Timeout at", checks, "modal:", type(modal).__name__,
+              getattr(modal, "text", lambda: "")(), flush=True)
+        finish("Installed editor did not complete all four checks")
+    QTimer.singleShot(105000, timeout)
     def poll():
         if time.monotonic() - started > 90:
             editor.page.runJavaScript("document.body.innerText.slice(-1400)", lambda msg:finish(f"Timeout: {msg}"))
@@ -81,6 +88,7 @@ def exercise(home, report):
             editor.page.runJavaScript("typeof pathOK!=='undefined' && pathOK && viewer.count>0", rendered)
     def switch(kind):
         nonlocal editor
+        print("Opening", kind, flush=True)
         editor = home.open_file(out if kind=="restore" else slice_path)
         later()
     def later():
@@ -89,6 +97,7 @@ def exercise(home, report):
         if not ok:
             later()
             return
+        print("Model imported, testing local selection and orbit", flush=True)
         editor.page.runJavaScript("""(() => {
             const canvas = $('model')
             canvas.focus()
@@ -113,6 +122,8 @@ def exercise(home, report):
             wheel(0, -64)
             if (color.valueAsNumber !== adjusted || edge.valueAsNumber <= edgeStart) return false
             if (!$('sameColorControl').hidden) return false
+            choose('guided')
+            if ($('guidePanel').hidden || $('guideActions').hidden) return false
             choose('brush')
             const brush = $('brushDiameter'), diameter = brush.valueAsNumber
             wheel(0, -64)
@@ -162,7 +173,8 @@ def exercise(home, report):
         if not ok:
             finish("The installed editor failed the local selection, Ctrl-scroll or cursor-centered orbit check")
             return
-        checks.append("load mesh and palette, render WebGL and exercise all three selection methods and verify brush undo and cursor-centered orbit")
+        checks.append("load mesh and palette, render WebGL and exercise all four selection methods and verify brush undo and cursor-centered orbit")
+        print("Exporting the fixture through the editor", flush=True)
         editor.page.runJavaScript("document.getElementById('step2').click();document.getElementById('save').click()")
         later()
     def restored(ok):
@@ -175,6 +187,7 @@ def exercise(home, report):
         if not ok:
             later()
             return
+        print("Testing print preview controls", flush=True)
         editor.page.runJavaScript("""(() => {
             const c = viewer.canvas, box = c.getBoundingClientRect()
             const point = {clientX:box.left+box.width/4, clientY:box.top+box.height/2}
