@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="64" viewBox="0 0 236 64" role="img" aria-label="Windows · x64  ·  EXE">
+<rect x=".5" y=".5" width="235" height="63" rx="12" fill="#0e725b" stroke="#85cabb" stroke-opacity=".45"/>
+<g transform="translate(19 16)"><path fill="#fbffff" d="M0 5L12 3V15H0ZM14 2.7L30 0V15H14ZM0 17H12V29L0 27ZM14 17H30V32L14 29.3Z"/></g>
+<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif">
+<text x="65" y="29" font-size="21" font-weight="700" fill="white">Windows</text>
+<text x="66" y="48" font-size="12.8" font-weight="500" fill="#d8f7ee">x64  ·  EXE</text></g>
+<path d="M205 21V37M198 30L205 37L212 30M195 43H215" fill="none" stroke="#e7fff5" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

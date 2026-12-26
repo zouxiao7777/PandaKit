@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="64" viewBox="0 0 236 64" role="img" aria-label="macOS · Apple silicon  ·  DMG">
+<rect x=".5" y=".5" width="235" height="63" rx="12" fill="#233740" stroke="#85cabb" stroke-opacity=".45"/>
+<g transform="translate(19 16)"><g fill="none" stroke="white" stroke-width="2.5"><rect x="1" y="4" width="29" height="20" rx="2.5"/><path d="M-2 27h35l-3 2H1Z" stroke-linejoin="round"/></g></g>
+<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-serif">
+<text x="65" y="29" font-size="21" font-weight="700" fill="white">macOS</text>
+<text x="66" y="48" font-size="12.8" font-weight="500" fill="#d8f7ee">Apple silicon  ·  DMG</text></g>
+<path d="M205 21V37M198 30L205 37L212 30M195 43H215" fill="none" stroke="#e7fff5" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

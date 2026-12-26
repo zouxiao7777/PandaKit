@@ -1,52 +1,87 @@
-# PandaKit
+<p align="center"><b>简体中文</b>　·　<a href="README.en.md">English</a></p>
 
-[English](README.en.md) · [安装与更新](#install) · [Bambu Studio 服务菜单](#studio-services) · [macOS 0.8.103 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.103/PandaKit-0.8.103-macOS-arm64.dmg) · [Windows 0.8.103 x64 安装包](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.103/PandaKit-0.8.103-Windows-x64-Setup.exe) · [问题反馈](https://github.com/zouxiao7777/PandaKit/issues)
+<h1 align="center"><picture><source media="(max-width: 600px)" srcset="Docs/readme/workflow-zh-mobile.svg"><img src="Docs/readme/workflow-zh.svg" width="100%" alt="PandaKit 多色打印流程。熊猫模型的 52,998 种颜色简化为 8 色，匹配到 5 种耗材。单独给瓜瓤换色，导出 3MF，在 Bambu Studio 切片后核对 AMS 槽位。"></picture></h1>
 
-Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安装包，从开始菜单打开 PandaKit。Windows 0.8.103 支持模型配色、3MF 对象编辑、打印配色核对和 Studio 项目自动保存。核对后如需改槽，在 Studio 发送窗口中操作。下文按 macOS 0.8.103 的界面介绍。[Windows 安装与使用](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.103/Windows/README.md) · [Windows 发布说明与校验值](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.103)
+<p align="center">
+  <a href="https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.103/PandaKit-0.8.103-Windows-x64-Setup.exe"><img src="Docs/readme/download-windows.svg" width="222" alt="下载 PandaKit 0.8.103 · Windows x64"></a>
+  <a href="https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.103/PandaKit-0.8.103-macOS-arm64.dmg"><img src="Docs/readme/download-macos.svg" width="222" alt="下载 PandaKit 0.8.103 · macOS Apple silicon"></a>
+</p>
+<p align="center">
+  <a href="#install">安装说明</a> · <a href="#guide">使用指南</a> · <a href="#updates">0.8.103 更新</a> · <a href="https://github.com/zouxiao7777/PandaKit/issues">反馈</a>
+</p>
 
-> 🐼「我从小的梦想就是拍张彩色照片」
+## 西瓜瓤怎么变成粉色了？
 
-拓竹推出 H3C、P3C 这两款多头打印机后，用几种颜色一次打完整个模型方便多了。我想，像下面这只抱着西瓜的熊猫，以后会越来越常见。
+PandaKit 是为 **Bambu Studio** 做的多色打印工具。点一下模型上的瓜瓤，就能找到它用的那卷料。换一卷，马上能在模型上看到变化。
 
-我在 Mac 上用 Bambu Studio 配色时，总想直接点一下瓜瓤，看看这块红色配的是哪卷料。模型预览里没法这样选颜色，碰上面数多的模型，转个角度也会卡顿。于是我做了 PandaKit。有了它，我可以在模型上点选颜色，换一卷耗材，当场看看效果。
+从左往右看，原贴图里的瓜瓤是鲜红色，简化到 **8 色** 后依然是红的。最右边这张图换成了手头 **5 种耗材** 的预览，匹配到瓜瓤的是 **4 号粉色 PLA**。
 
-从左到右看瓜瓤，原贴图是鲜红色，简化成 8 色后仍然是红的，配到手头最接近的单色耗材就成了粉色。
+![同一只熊猫，从左到右依次是原贴图、8 色目标和匹配到的 5 种单色耗材。第三张图的瓜瓤变成了粉色。](Docs/screenshots/panda/overview-zh.webp)
 
-![同一只熊猫的三图对照，从左至右为原贴图、8 个目标色、实际匹配到的 5 种单色耗材](Docs/screenshots/panda/overview-zh.webp)
+想保留熊猫舌头上的粉色？用[局部选取](#select)单独选中瓜瓤，再换上红色耗材。手边没有合适的红色，也可以[用几卷料调出新颜色](#mix)，把配方存进 3MF。
 
-## 0.8.103 更新
+## 发送前，看看 AMS 会用哪一卷
 
-- **选取细节**。用引导选取分离缝隙和细线，排除不想改的颜色，边涂边看配色效果。
-- **沿高度渐变**。默认使用双色渐变。手动切换到多色渐变 Beta 可增加色标，连续两次选择同一耗材就能留出纯色段。
-- **保护项目**。Studio 项目发生变化时可另存当前配色。修复了多盘项目共用网格时，编辑一盘可能导致其他盘丢失实体的问题。
+换好颜色，还要看打印机准备用哪一卷。下面是这只熊猫的另一次切片预览。把鼠标移到瓜瓤上，左右两幅图会指向同一个位置。左边是项目色，右边是当前 AMS 槽位登记的颜色。
 
-[macOS 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.103) · [Windows 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.103) · [升级说明、演示步骤与逐版记录](Docs/upgrade-0.8.103.zh-CN.md)
+![打印前双窗核对。瓜瓤对应项目耗材 6，发送窗口映射到槽 4，右图呈现粉色。](Docs/screenshots/panda/pointer-zh.webp)
 
-<a id="studio-services"></a>
-## 从 Bambu Studio 的「服务」打开 PandaKit
-
-在官方 Bambu Studio 中点一下要操作的项目窗口，打开 **Bambu Studio → 服务 → PandaKit** 即可进入首页，再选择导入配色、调整对象配色、打印核对或自动保存。可以在 **系统设置 → 键盘 → 键盘快捷键 → 服务** 中为 PandaKit 首页指定快捷键。
-
-进入配色编辑器后，还可以[只改瓜瓤、果皮或整个对象](#select)，或[用已有卷料调出新颜色并导出 3MF](#mix)。
+这次，**项目里的 6 号红色** 指向了 **登记为粉色的 4 号槽**。发现颜色不对，可以在发送前[核对并调整槽位](#check)。Windows 版请在 Studio 的发送窗口里改槽。
 
 <a id="安装和打开工程"></a>
 <a id="install"></a>
+
+## 安装与更新
+
+| 系统 | 安装 PandaKit 0.8.103 |
+| --- | --- |
+| Windows 10 1809 及以上、Windows 11（x64） | [下载 EXE](https://github.com/zouxiao7777/PandaKit/releases/download/windows-v0.8.103/PandaKit-0.8.103-Windows-x64-Setup.exe)，运行安装程序，从开始菜单打开 PandaKit。[Windows 指南](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.103/Windows/README.md) · [校验值](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.103) |
+| macOS 14 及以上（Apple 芯片） | [下载 DMG](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.103/PandaKit-0.8.103-macOS-arm64.dmg)，打开 **PandaKit Installer**，点 **安装 PandaKit**。[Mac 版说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.103) |
+
+Mac 版使用临时签名，未经 Apple 公证。首次打开可能提示无法验证开发者。自动操作 Studio 和读取发送窗口需要相应的辅助功能、录屏权限。授权步骤见下方。
+
+<details>
+<summary><strong>Mac 安装、授权、更新与工作台</strong></summary>
+
 ## 安装、更新与工作台
 
 1. 在 **Apple 芯片 Mac、macOS 14 或更高版本**上，下载并打开 DMG，运行 **PandaKit Installer**，点 **安装 PandaKit**。安装位置是 `~/Applications/PandaKit.app`，同一个安装器也可更新或卸载。[下载 PandaKit-0.8.103-macOS-arm64.dmg](https://github.com/zouxiao7777/PandaKit/releases/download/v0.8.103/PandaKit-0.8.103-macOS-arm64.dmg) · [v0.8.103 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.103)
    **PandaKit 0.8.103**随包提供内置引擎，新安装默认使用它。安装时可选择 Blender，也可在首页的「3D渲染引擎」中切换。选择 Blender 后，PandaKit 会检查已有的 Blender 4.5+，缺少时可取消安装提示。
 
 2. 此版本使用临时签名，未经 Apple 公证。macOS 首次打开可能提示无法验证开发者。辅助功能用于操作 Studio 的保存和槽位选择，录屏用于读取发送窗口的耗材卡与画布选区。在工作台点 **添加系统授权**，可分别查看两项权限，红色的「未授权」表示该项还需在 macOS 系统设置中开启。打开授权面板或从系统设置切回面板时，PandaKit 会检查录屏权限并同步工作台状态。也可以点录屏这一行的 **刷新** 立即复查。两项都开启后，工作台按钮显示 **已完成系统授权**。更新后，macOS 可能要求重新授权。
-3. **0.8.44 起**可在工作台左下角点 **检查更新**，也可在应用菜单的 **软件更新** 中开启自动下载与安装。**0.8.45 起**，旁边的 **下载源** 默认先连 GitHub，连接失败时依次尝试 `gh-proxy.com` 和 `ghproxy.net`，也可手动指定。Sparkle 会验证更新清单与更新包的签名。[正式版更新订阅](Updates/stable.xml)
+3. **0.8.44 起**可在工作台左下角点 **检查更新**，也可在应用菜单的 **软件更新** 中开启自动下载与安装。**0.8.45 起**，旁边的 **下载源** 默认先连 GitHub，连接失败时依次尝试 `gh-proxy.com` 和 `ghproxy.net`，也可手动指定。Sparkle 会验证更新清单与更新包的签名。[正式版更新订阅](https://github.com/zouxiao7777/PandaKit/blob/main/Updates/stable.xml)
 4. 打开 **PandaKit 工作台**，选择正在运行的 Studio 项目、最近 10 个项目或磁盘上的 3MF。也可以新建空白项目。圆形箭头刷新列表，Studio 图标打开所选文件或切回对应窗口。地球仪切换简体中文和 English。同名项目可用进程号区分。从工作台或 Studio 打开工具，都会回到同一个 PandaKit 实例。
 
 ![工作台选中“吃西瓜的熊猫-PandaKit演示”，下方可切换语言、检查更新和选择下载源](Docs/screenshots/panda/workspace-zh.webp)
 
-悬浮工具条也能打开配色和自动保存。拖动熊猫移动工具条，点箭头收起，在 PandaKit 菜单栏图标里切换显示。进入发送窗口后，盘面缩略图上方会出现单独的 **核对配色** 按钮。自行构建 Studio 的用户还可以把命令加入「文件」菜单。[Studio 菜单接入说明](Integrations/AppKit/README.md)
+悬浮工具条也能打开配色和自动保存。拖动熊猫移动工具条，点箭头收起，在 PandaKit 菜单栏图标里切换显示。进入发送窗口后，盘面缩略图上方会出现单独的 **核对配色** 按钮。自行构建 Studio 的用户还可以把命令加入「文件」菜单。[Studio 菜单接入说明](https://github.com/zouxiao7777/PandaKit/blob/main/Integrations/AppKit/README.md)
 
 ![Studio 悬浮工具条，自动保存按钮显示每 5 分钟](Docs/screenshots/panda/toolbar-zh.webp)
 
+</details>
+
+<a id="studio-services"></a>
+<details>
+<summary><strong>Mac 快捷入口 · 从 Bambu Studio 的「服务」打开</strong></summary>
+
+在官方 Bambu Studio 中点一下要操作的项目窗口，打开 **Bambu Studio → 服务 → PandaKit** 即可进入首页，再选择导入配色、调整对象配色、打印核对或自动保存。可以在 **系统设置 → 键盘 → 键盘快捷键 → 服务** 中为 PandaKit 首页指定快捷键。
+
+进入配色编辑器后，还可以[只改瓜瓤、果皮或整个对象](#select)，或[用已有卷料调出新颜色并导出 3MF](#mix)。
+
+</details>
+
+<a id="guide"></a>
+
+## 使用指南
+
+第一次试用，可以把[灯塔 OBJ](https://raw.githubusercontent.com/zouxiao7777/PandaKit/main/Examples/Harbor-Light/Harbor-Light.obj) 和[配套 MTL](https://raw.githubusercontent.com/zouxiao7777/PandaKit/main/Examples/Harbor-Light/Harbor-Light.mtl) 放在同一个文件夹，再打开「导入并配色」。已经有上过色的 3MF？直接从「修改已有项目」开始。
+
+以下截图以 macOS 为例。[Windows 安装与操作说明](https://github.com/zouxiao7777/PandaKit/blob/windows-v0.8.103/Windows/README.md)
+
 <a id="import"></a>
+<details>
+<summary><strong>导入模型 · 贴图、支持格式与颜色简化</strong></summary>
+
 ## 从带贴图的 OBJ 开始
 
 1. 打开 **导入并配色**，将 OBJ 拖入窗口或点 **选择文件**。本例把 `吃西瓜的熊猫-原模型.obj`、它引用的 `.mtl` 与 `熊猫3d模型_basecolor.jpg` 放在同一目录。换用自己的模型时，保持 MTL 中的贴图相对路径有效。
@@ -56,11 +91,16 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 
 ![熊猫原贴图和 8 色简化结果；眼圈、西瓜籽、红瓤与两种绿色瓜皮仍可分辨](Docs/screenshots/panda/simplify-zh.webp)
 
-手边没有带贴图的模型时，也可以把仓库里的灯塔 OBJ 和 MTL 下载到同一文件夹，从导入步骤练习。[示例 OBJ](Examples/Harbor-Light/Harbor-Light.obj) · [配套 MTL](Examples/Harbor-Light/Harbor-Light.mtl)
+手边没有带贴图的模型时，也可以把仓库里的灯塔 OBJ 和 MTL 下载到同一文件夹，从导入步骤练习。[示例 OBJ](https://raw.githubusercontent.com/zouxiao7777/PandaKit/main/Examples/Harbor-Light/Harbor-Light.obj) · [配套 MTL](https://raw.githubusercontent.com/zouxiao7777/PandaKit/main/Examples/Harbor-Light/Harbor-Light.mtl)
 
-内置引擎读取 OBJ（含 MTL 和基础色贴图）、GLB/glTF、PLY 和 STL。STL 通常只含几何。两个引擎共用 3MF/AMF 读取器和 Studio 3MF 配色编辑器。普通 3MF 支持基础材质和颜色组；纹理或复合材质 3MF 请先在 Studio 导入并保存项目。FBX、SVG 使用 Blender，STEP/STP 另需 Open CASCADE。[STEP 组件安装脚本](Components/BambuObjectColorMatch/setup-step.sh)
+内置引擎读取 OBJ（含 MTL 和基础色贴图）、GLB/glTF、PLY 和 STL。STL 通常只含几何。两个引擎共用 3MF/AMF 读取器和 Studio 3MF 配色编辑器。普通 3MF 支持基础材质和颜色组；纹理或复合材质 3MF 请先在 Studio 导入并保存项目。FBX、SVG 使用 Blender，STEP/STP 另需 Open CASCADE。[STEP 组件安装脚本](https://github.com/zouxiao7777/PandaKit/blob/main/Components/BambuObjectColorMatch/setup-step.sh)
+
+</details>
 
 <a id="match"></a>
+<details>
+<summary><strong>匹配耗材 · 从项目或打印机读取颜色</strong></summary>
+
 ## 用项目里的耗材匹配
 
 点 **下一步 · 匹配耗材**，在 **耗材来源 → 从 3MF 读取耗材** 选择 `吃西瓜的熊猫-PandaKit演示.3mf`。这份 H3C 项目有 **12 个耗材条目**，含一项已有混色。默认先推荐单色，8 个目标色在本例中共用了 **5 种单色耗材**。例如占表面积 7.0% 的瓜瓤红 `#F21A13` 匹配到 **4 号粉色 PLA Basic** `#F55A74`。点这一行的耗材下拉框即可改选，右侧模型会随之更新。
@@ -69,7 +109,12 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 
 耗材还可取自运行中的项目、已连接打印机或内置 P1S PLA 示例色卡。读取设备耗材需要 Studio 已登录、设备在线及本机的网络插件。设备列表不可用时，可尝试 **Studio 当前设备**。来自 3MF 的耗材编号属于项目，发送时对应的 AMS 槽号在打印核对页读取。
 
+</details>
+
 <a id="select"></a>
+<details>
+<summary><strong>局部换色 · 分开同色区域、细线和接缝</strong></summary>
+
 ## 只改模型的一部分
 
 在 **对象配色** 中打开 **选择项目对象**，弹窗的宽和高各占当前窗口的一半。对象名称过长时会换行，可在列表中纵向滚动。
@@ -105,7 +150,12 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 
 颜色列表的 **颜色匹配** 标题与 **简化颜色** 同级。点标题栏的 **多选颜色对象** 时，当前选中的可合并颜色对象会自动勾选。继续勾选其他行后，可在 **采用颜色** 菜单按区域名、目标色和耗材识别要保留的对象。点颜色列表下方的空白处或 **全部颜色** 可清除筛选。列表支持锁定和删除，整个对象的耗材分配将覆盖已有表面配色时会请你确认。底栏的 **撤销对象操作** 和 **重做对象操作** 在简化、匹配两步共用。
 
+</details>
+
 <a id="mix"></a>
+<details>
+<summary><strong>混色与渐变 · 调配颜色，导出可编辑的 3MF</strong></summary>
+
 ## 调配颜色，导出可编辑的 3MF
 
 打开 **启用混色** 时，选 **仅启用** 可保留当前分配，再手动选择或创建混色。选 **启用并进行自动匹配** 会用包含混色的候选耗材执行一次自动匹配。**使用官方混色套装** 会补齐官方 PLA Palette 的五种基色；若此前关闭了混色，也会开启并给出同样的选择。
@@ -130,7 +180,12 @@ Windows 10（1809 或更高版本）和 Windows 11 x64 用户可运行上方安�
 
 OBJ 没有固有长度单位。在底部确认 **模型高度**，本例取 **100 mm**，点 **另存 3MF**。重新读入导出文件，可恢复 8 个目标色、单独保存的瓜瓤局部选区及混色分配。也可用 **添加到当前项目** 把新对象交给目标 Studio 项目；需要独立承载混色配方时，按钮会切换为 **保存并打开混色项目**。
 
+</details>
+
 <a id="edit"></a>
+<details>
+<summary><strong>修改已有项目 · 保留原来的 3MF 表面涂色</strong></summary>
+
 ## 修改已经涂好的项目
 
 1. 先在 Studio 保存可编辑的 3MF 并选中对象，打开 **调整选择对象配色**。编辑器顶部先显示 **当前项目** 的文件名、路径和 **更换项目**，再显示 **当前所选对象**。点击对象名称或数量可重新勾选。从 Studio 进入时，弹窗会勾选能识别的当前选区。项目只有一个可编辑对象时，该对象默认勾选。核对缩略图和名称，点 **确定** 开始配色。多个对象的选区无法唯一匹配时，可手动勾选。手动选择对象无需录屏权限。
@@ -141,7 +196,12 @@ OBJ 没有固有长度单位。在底部确认 **模型高度**，本例取 **10
 
 ![重新打开 Studio 项目，在组合体上核对原有耗材分配与表面涂色](Docs/screenshots/panda/existing-zh.webp)
 
+</details>
+
 <a id="check"></a>
+<details>
+<summary><strong>打印前核对 · 从切片定位到 AMS 槽位</strong></summary>
+
 ## 在发送打印前核对 AMS
 
 1. 在 Studio **切片单盘**，再点 **打印单盘**。授权齐全时，**发送打印任务** 窗口第一次打开，模型缩略图上方就会出现 **核对配色** 按钮。点它进入，也可从工作台打开 **打印配色核对**。左侧按切片的项目色显示外表面路径，右侧在读取发送任务后按当前选定的槽色显示。
@@ -149,20 +209,42 @@ OBJ 没有固有长度单位。在底部确认 **模型高度**，本例取 **10
 3. 保持发送窗口打开，点 **读取耗材**。将鼠标移到瓜瓤上，两幅图会同步标出对应位置。右键拖动绕光标下的表面点旋转，Shift + 右键拖动平移，滚轮缩放。切到 **查看颜色** 后，点击表面即可定位项目耗材与 AMS 槽位。
 4. 点一张耗材卡，两边只显示用到它的部位，点 **全部颜色** 恢复。蓝色标签标出明显色差。悬停可查看耗材名称、色号和余量。只打开离线切片时，右侧会等待槽位数据。[同一项目的离线切片](Docs/screenshots/panda/slice-zh.webp)
 
-![v0.8.47 双窗核对，右图的圆点标出左图鼠标对应的位置，下方显示项目耗材和对应槽位](Docs/screenshots/panda/pointer-zh.webp)
+[查看双窗核对截图](Docs/screenshots/panda/pointer-zh.webp)
 
-上图用 v0.8.47 重新读取了同一盘切片和保存的发送窗口截图。鼠标指向瓜瓤时，底部显示 **耗材 6 → 槽 4**，可对照项目的暗红色和槽位的粉色。演示验证了槽色读取，改槽写回需要实时发送窗口。[当时的实时核对画面](Docs/screenshots/panda/print-check-zh.webp)
+这张截图用 v0.8.47 重新读取了同一盘切片和保存的发送窗口截图。鼠标指向瓜瓤时，底部显示 **耗材 6 → 槽 4**，可对照项目的暗红色和槽位的粉色。演示验证了槽色读取，改槽写回需要实时发送窗口。[当时的实时核对画面](Docs/screenshots/panda/print-check-zh.webp)
 
-**如何改槽。** 点耗材卡下方的铅笔，查看当前任务允许的槽位、线盘余量和 Studio 提供的喷嘴信息。灰色项不可选，**刷新** 会重读候选。选槽后点 **确定** 先看效果，**保存** 将映射写回此次发送任务，**关闭** 放弃本次更改。如果提示任务或槽位已变化，先回到对应盘的发送窗口再重新读取。
+**Windows 用户请在 Studio 发送窗口中改槽。**
+
+**Mac 版改槽。** 点耗材卡下方的铅笔，查看当前任务允许的槽位、线盘余量和 Studio 提供的喷嘴信息。灰色项不可选，**刷新** 会重读候选。选槽后点 **确定** 先看效果，**保存** 将映射写回此次发送任务，**关闭** 放弃本次更改。如果提示任务或槽位已变化，先回到对应盘的发送窗口再重新读取。
+
+</details>
 
 <a id="autosave"></a>
+<details>
+<summary><strong>自动保存 · 为每个 Studio 项目设置间隔</strong></summary>
+
 ## 为项目设置自动保存
 
 新项目先在 Studio 手动保存一次。打开 **自动保存**，在顶部下拉菜单选择正在运行的熊猫项目。点 **刷新** 重读列表，点 **打开当前项目** 切回所选 Studio 窗口。要单独设置该项目的定时保存，勾选 **启用项目定时保存**，输入 **5 分钟** 并点 **确定**。再次打开可看到已保存的间隔，悬浮工具条也会显示「每 5 分」。可按分钟或小时输入，范围为 1 分钟至 30 天。未单独设置的项目沿用原默认间隔。**立即保存项目** 对当前目标执行 Studio 的保存命令。对话框打开或正在输入时，定时保存会推迟。**取消** 或关闭面板可放弃本次设置改动。
 
 ![工作台自动保存面板，已启用每 5 分钟保存，并提供立即保存按钮](Docs/screenshots/panda/autosave-zh.webp)
 
+</details>
+
+<a id="updates"></a>
+
+## 0.8.103 更新
+
+- **选取细节**。用引导选取分离缝隙和细线，排除不想改的颜色，边涂边看配色效果。
+- **沿高度渐变**。默认使用双色渐变。手动切换到多色渐变 Beta 可增加色标，连续两次选择同一耗材就能留出纯色段。
+- **保护项目**。Studio 项目发生变化时可另存当前配色。修复了多盘项目共用网格时，编辑一盘可能导致其他盘丢失实体的问题。
+
+[macOS 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/v0.8.103) · [Windows 发布说明](https://github.com/zouxiao7777/PandaKit/releases/tag/windows-v0.8.103) · [升级说明、演示步骤与逐版记录](https://github.com/zouxiao7777/PandaKit/blob/main/Docs/upgrade-0.8.103.zh-CN.md)
+
 <a id="build"></a>
+<details>
+<summary><strong>开发者 · 源码构建、测试与打包</strong></summary>
+
 ## 从源码构建
 
 在 Apple 芯片 Mac 上安装 Xcode 或 Command Line Tools，使用支持 ScreenCaptureKit 的近期 macOS SDK。在仓库根目录运行以下命令。
@@ -182,6 +264,10 @@ build/Development.noindex/PandaKit.app/Contents/Resources/Runtime/bin/python3 -B
 ./Scripts/package.sh --adhoc
 ```
 
-正式版依次运行 `./Scripts/package.sh --adhoc-stable` 和 `./Scripts/publish-update.sh --adhoc-stable`，将签名清单同步到正式与测试订阅。维护测试版时，打包后用 `./Scripts/publish-update.sh --adhoc` 和本机钥匙串中的更新密钥签名。将配套的 `*-update.zip` 上传到对应 GitHub Release，再同步测试订阅。预发布只更新测试订阅。[发布脚本](Scripts/publish-update.sh) · [测试订阅](Updates/testing.xml)
+正式版依次运行 `./Scripts/package.sh --adhoc-stable` 和 `./Scripts/publish-update.sh --adhoc-stable`，将签名清单同步到正式与测试订阅。维护测试版时，打包后用 `./Scripts/publish-update.sh --adhoc` 和本机钥匙串中的更新密钥签名。将配套的 `*-update.zip` 上传到对应 GitHub Release，再同步测试订阅。预发布只更新测试订阅。[发布脚本](https://github.com/zouxiao7777/PandaKit/blob/main/Scripts/publish-update.sh) · [测试订阅](https://github.com/zouxiao7777/PandaKit/blob/main/Updates/testing.xml)
 
-PandaKit 由 Zou Xiao 开发，使用 MIT 许可证。色料混合模型保留 Justin Hayes 的 MIT 声明。[许可证](LICENSE) · [作者](https://github.com/zouxiao7777)
+</details>
+
+---
+
+PandaKit 由 Zou Xiao 开发，使用 MIT 许可证。色料混合模型保留 Justin Hayes 的 MIT 声明。[许可证](https://github.com/zouxiao7777/PandaKit/blob/main/LICENSE) · [作者](https://github.com/zouxiao7777)
